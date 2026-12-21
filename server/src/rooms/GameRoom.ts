@@ -39,6 +39,8 @@ import { releaseCode, reserveCode } from "./roomCodes";
 
 /** 프로필·도구 지급 뒤 살인마를 통보하기까지의 지연 */
 const KILLER_REVEAL_DELAY_MS = 3000;
+/** 시야(StateView) 갱신 주기: 틱 20ms x 5 = 100ms */
+const VIEW_EVERY_TICKS = 5;
 
 interface JoinOptions {
   code?: string;
@@ -48,6 +50,7 @@ interface JoinOptions {
 type Msg = Record<string, unknown> | undefined;
 
 export class GameRoom extends Room<{ state: GameState }> {
+  private viewTick = 0;
   maxClients = 6;
 
   private hostId: string | null = null;
@@ -198,7 +201,9 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepDrying(ctx, dt * 1000);
     for (const msg of stepBracelets(ctx, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     checkWin(ctx, now);
-    updateViews(ctx, this.views, now);
+    // 시야 계산(레이캐스트)은 비싸서 5틱(100ms)마다 한다. VISION_MARGIN 여유로 시야 가장자리 지연을 덮는다.
+    this.viewTick = (this.viewTick + 1) % VIEW_EVERY_TICKS;
+    if (this.viewTick === 0) updateViews(ctx, this.views, now);
     if (this.state.phase === "RESULT" && now >= this.state.phaseEndsAt) this.backToLobby();
     while (ctx.announcements.length > 0) this.sendSystem(ctx.announcements.shift()!);
   }

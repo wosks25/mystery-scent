@@ -1,13 +1,29 @@
 # 배포 안내 (DEPLOYMENT.md)
 
-구성: **서버**(Colyseus, `server/`) → Colyseus Cloud / **클라이언트**(Vite 정적 파일, `client/`) → Cloudflare Pages / 선택: **디스코드 액티비티**
+## 현재 배포 (2026-12-21, 모두 무료)
+| 구분 | 서비스 | 주소 |
+| --- | --- | --- |
+| 게임 화면(클라이언트) | Cloudflare Workers (정적 파일) | https://mystery-scent.wosks25.workers.dev |
+| 게임 서버 | Render 무료 Web Service (Singapore) | https://mystery-scent.onrender.com (`/health` → `{"ok":true}`) |
+| 코드 저장소 | GitHub (비공개) | wosks25/mystery-scent |
 
-## 0. 로컬 실행 (변경 없음)
-```bash
-npm install
-npm run dev          # 서버 127.0.0.1:2567 + 클라이언트 127.0.0.1:5173
-npm run typecheck    # 서버·클라이언트 타입 검사
-```
+**업데이트 방법:** 코드 수정 → `git add .` → `git commit -m "내용"` → `git push`. GitHub 에 올라가면 Render(서버)와 Cloudflare(화면)가 각각 자동으로 다시 배포합니다.
+
+### Render (서버) 설정값
+- Root Directory: 비움 / Build Command: `npm install` / Start Command: `npm start` / Instance: Free
+- 환경변수 `NODE_VERSION=22` (루트 `.nvmrc` 도 22)
+- 무료 플랜은 15분 동안 접속·메시지가 없으면 잠들고, 다음 접속 때 깨어나는 데 약 50초 걸림. 게임 중(웹소켓 메시지가 오가는 동안)에는 잠들지 않음.
+- 서버 주소가 바뀌면 `client/src/net/endpoint.ts` 의 `DEPLOYED_SERVER_URL` 도 바꿔야 함.
+
+### Cloudflare (화면) 설정값
+- Workers 프로젝트 `mystery-scent`, Git 연결, 빌드 명령 `npm run build`, 배포 명령 `npx wrangler deploy`(기본값)
+- 루트의 `wrangler.jsonc` 가 `client/dist` 만 올리도록 지정 (이 파일이 없으면 "root of a workspace" 오류로 배포 실패)
+- 환경변수 불필요: 배포 빌드는 `endpoint.ts` 의 Render 주소를 기본으로 사용
+
+---
+
+## (참고) 다른 배포 방법
+아래는 처음 계획했던 Colyseus Cloud(유료, 월 18달러~) / Cloudflare Pages 방식입니다.
 
 ## 1. 서버 → Colyseus Cloud
 1. 저장소를 GitHub 에 올립니다 (`node_modules`, `.env` 는 올리지 않음 — `.gitignore` 에 포함).

@@ -18,6 +18,8 @@ export class ActorSprite {
   private targetY: number;
   private dir: Dir = "down";
   private walking = false;
+  /** 내 캐릭터: 서버 좌표 보간 대신 예측 좌표(place)로 직접 움직인다. */
+  private predicted = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, clothColor: number, text: string, onSelect?: () => void) {
     this.targetX = x;
@@ -49,8 +51,30 @@ export class ActorSprite {
     }
   }
 
+  setDepth(depth: number): void {
+    this.container.setDepth(depth);
+    this.label.setDepth(depth + 1);
+  }
+
+  setPredicted(predicted: boolean): void {
+    this.predicted = predicted;
+  }
+
+  /** 예측 좌표로 바로 옮기고 걷기 애니메이션을 맞춘다 (내 캐릭터 전용, 매 프레임) */
+  place(x: number, y: number): void {
+    const c = this.container;
+    const dx = x - c.x;
+    const dy = y - c.y;
+    this.targetX = x;
+    this.targetY = y;
+    c.setPosition(x, y);
+    this.label.setPosition(x, y - 30);
+    this.animate(dx, dy, Math.hypot(dx, dy) > 0.3);
+  }
+
   /** 매 프레임 호출: 보간 이동 + 애니메이션 */
   step(deltaMs: number): void {
+    if (this.predicted) return;
     const c = this.container;
     const dx = this.targetX - c.x;
     const dy = this.targetY - c.y;
@@ -58,7 +82,10 @@ export class ActorSprite {
     const k = Math.min(1, (deltaMs / 1000) * 14);
     c.setPosition(c.x + dx * k, c.y + dy * k);
     this.label.setPosition(c.x, c.y - 30);
-    const moving = dist > 1.5;
+    this.animate(dx, dy, dist > 1.5);
+  }
+
+  private animate(dx: number, dy: number, moving: boolean): void {
     if (moving) {
       this.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
     }

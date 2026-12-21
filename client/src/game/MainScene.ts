@@ -6,6 +6,7 @@ import {
   BLOOD_PUDDLE_RADIUS,
   DOORS,
   VISION_RADIUS,
+  doorMoveBlockers,
   doorSightBlockers,
   INTERACT_RADIUS,
   INVESTIGATE_RADIUS,
@@ -27,6 +28,7 @@ import {
 import Phaser from "phaser";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
 import { ActorSprite } from "./ActorSprite";
+import { LocalPrediction } from "./Prediction";
 import { createAnimations, preloadAssets } from "./assets";
 import { drawFloorScene, label as makeLabel } from "./WorldView";
 
@@ -42,6 +44,8 @@ interface CorpseGraphic {
 }
 
 const NPC_CLOTH = 0x94a3b8;
+/** 키를 뗀 뒤 서버 좌표로 맞추기 시작할 때까지 기다리는 시간 (왕복 지연보다 넉넉히) */
+const SETTLE_DELAY_MS = 500;
 const PATROL_CLOTH = 0x3b82f6;
 
 export class MainScene extends Phaser.Scene {
@@ -64,6 +68,16 @@ export class MainScene extends Phaser.Scene {
   private visionKey = "";
   private fog?: Phaser.GameObjects.RenderTexture;
   private visionShape?: Phaser.GameObjects.Graphics;
+  /** 시야 밖 어둠 위에 흐릿하게 남겨 둘 벽·문 윤곽 */
+  private wallGhost?: Phaser.GameObjects.Graphics;
+  /** 닫힌 문 테두리·손잡이 (벽과 구분) */
+  private doorMarks?: Phaser.GameObjects.Graphics;
+  /** 현재 층의 문 이동 차단물 (닫힌 문) — 내 캐릭터 예측 이동용 */
+  private moveWalls: Wall[] = [];
+  private readonly prediction = new LocalPrediction();
+  private lastStepAt = 0;
+  private lastMoveAt = 0;
+  private me: RoomView["players"][number] | undefined;
   private sessionId = "";
   private chatFocused = false;
   private axisX = 0;
@@ -112,6 +126,8 @@ export class MainScene extends Phaser.Scene {
     // 시야 밖 어둠: 월드 크기 렌더텍스처를 검게 채운 뒤 시야 다각형만큼 지운다.
     this.fog = this.add.renderTexture(0, 0, WORLD_W, WORLD_H).setOrigin(0, 0).setDepth(20);
     this.visionShape = this.add.graphics().setVisible(false);
+    this.wallGhost = this.add.graphics().setVisible(false);
+    this.doorMarks = this.add.graphics().setDepth(1.25);
     this.unsubscribe.push(eventBus.on("state", (view) => this.apply(view)));
     this.unsubscribe.push(eventBus.on("identity", ({ isKiller }) => {
       this.isKiller = isKiller;
@@ -160,9 +176,37 @@ export class MainScene extends Phaser.Scene {
       }
     }
     this.publishAxis(x, y);
+    this.stepPrediction();
+  }
+
+  /** 내 캐릭터를 입력 즉시 움직이고(예측), 시야도 예측 위치 기준으로 다시 그린다. */
+  private stepPrediction() {
+    // Phaser 의 delta 는 느린 프레임에서 잘려(smoothStep) 실제 경과 시간보다 작다.
+    // 서버와 같은 속도로 움직이도록 실제 시계로 잰다.
+    const now = performance.now();
+    const elapsed = this.lastStepAt ? now - this.lastStepAt : 0;
+    this.lastStepAt = now;
+    const me = this.me;
+    const actor = me ? this.actors.get(me.sessionId) : undefined;
+    if (!me || !actor || this.prediction.floor !== me.floor) return;
+    this.prediction.step(this.axisX, this.axisY, elapsed / 1000, {
+      fast: me.profileReady && me.job === "STUDENT",
+      killer: this.isKiller,
+      blockers: this.moveWalls,
+    });
+    actor.place(this.prediction.x, this.prediction.y);
+    this.updateVision(this.predictedMe());
+  }
+
+  /** 서버 좌표 대신 예측 좌표를 쓴 내 정보 */
+  private predictedMe(): RoomView["players"][number] | undefined {
+    const me = this.me;
+    if (!me || this.prediction.floor !== me.floor) return me;
+    return { ...me, x: this.prediction.x, y: this.prediction.y };
   }
 
   private publishAxis(x: number, y: number) {
+    if (x !== 0 || y !== 0 || this.axisX !== 0 || this.axisY !== 0) this.lastMoveAt = performance.now();
     if (x === this.axisX && y === this.axisY) return;
     this.axisX = x;
     this.axisY = y;
@@ -193,7 +237,13 @@ export class MainScene extends Phaser.Scene {
       this.isKiller = false;
       this.flashlightUntil = 0;
     }
-    const me = view.players.find((player) => player.sessionId === this.sessionId);
+    const serverMe = view.players.find((player) => player.sessionId === this.sessionId);
+    this.me = serverMe;
+    // 키를 뗀 직후에는 서버 좌표가 아직 따라오는 중이므로 잠시 '움직이는 중'으로 본다.
+    const moving = this.axisX !== 0 || this.axisY !== 0 || performance.now() - this.lastMoveAt < SETTLE_DELAY_MS;
+    if (serverMe) this.prediction.reconcile(serverMe.floor, serverMe.x, serverMe.y, moving);
+    else this.prediction.reset();
+    const me = this.predictedMe();
     const floor = me?.floor ?? "FLOOR_1";
     if (floor !== this.drawnFloor) this.drawFloor(floor);
     this.syncDoors(view, floor);
@@ -212,7 +262,7 @@ export class MainScene extends Phaser.Scene {
     // 정전: 실내 1~4층만 어두워진다. 살인마는 영향 없음, 손전등 사용 중에도 정상 시야.
     const dark = Boolean(me && this.blackout && BLACKOUT_FLOORS.includes(me.floor) && !this.isKiller && this.flashlightUntil <= now);
     const radius = dark ? BLACKOUT_VISION_RADIUS : VISION_RADIUS;
-    const key = me && limited ? `${me.floor}:${Math.round(me.x)}:${Math.round(me.y)}:${this.doorKey}:${radius}` : "free";
+    const key = me && limited ? `${me.floor}:${Math.round(me.x / 2)}:${Math.round(me.y / 2)}:${this.doorKey}:${radius}` : "free";
     if (key === this.visionKey) return;
     this.visionKey = key;
     this.vision = me && limited ? visibilityPolygon(me.floor, me.x, me.y, radius, this.sightWalls) : null;
@@ -224,7 +274,9 @@ export class MainScene extends Phaser.Scene {
       fog.render();
       return;
     }
-    fog.fill(0x000000, 0.94);
+    // 시야 밖: 완전히 검게 칠한 뒤 벽·문 윤곽만 흐릿하게 남긴다.
+    fog.fill(0x000000, 1);
+    if (this.wallGhost) fog.draw([this.wallGhost]);
     shape.clear();
     shape.fillStyle(0xffffff, 1);
     shape.beginPath();
@@ -232,6 +284,7 @@ export class MainScene extends Phaser.Scene {
     for (const point of this.vision) shape.lineTo(point.x, point.y);
     shape.closePath();
     shape.fillPath();
+    this.revealFacingWalls(shape, me!.floor, me!.x, me!.y, radius);
     fog.erase([shape]);
     fog.render();
   }
@@ -242,6 +295,8 @@ export class MainScene extends Phaser.Scene {
     if (key === this.doorKey) return;
     this.doorKey = key;
     this.sightWalls = doorSightBlockers(floor, (id) => open.has(id));
+    this.moveWalls = doorMoveBlockers(floor, (id) => open.has(id));
+    this.visionKey = "";
     for (const rect of this.doors.values()) rect.destroy();
     this.doors.clear();
     for (const def of DOORS) {
@@ -251,6 +306,70 @@ export class MainScene extends Phaser.Scene {
       const tile = this.add.tileSprite(r.x, r.y, r.w, r.h, "door").setOrigin(0, 0).setDepth(1.2);
       if (isOpen) tile.setTint(0xfde68a);
       this.doors.set(def.id, tile);
+    }
+    this.drawDoorMarks(floor, open);
+  }
+
+  /**
+   * 닫힌 문은 밝은 테두리와 손잡이로 벽과 구분하고,
+   * 시야 밖 어둠에 남길 벽·문 윤곽(wallGhost)도 함께 다시 그린다.
+   */
+  private drawDoorMarks(floor: FloorId, open: Set<string>) {
+    const marks = this.doorMarks;
+    const ghost = this.wallGhost;
+    if (!marks || !ghost) return;
+    marks.clear();
+    ghost.clear();
+    ghost.fillStyle(0x64748b, 0.4);
+    for (const wall of ZONES[floor].walls) ghost.fillRect(wall.x, wall.y, wall.w, wall.h);
+    for (const def of DOORS) {
+      if (def.floor !== floor) continue;
+      if (open.has(def.id)) {
+        const r = def.open;
+        ghost.fillStyle(0xfbbf24, 0.3);
+        ghost.fillRect(r.x, r.y, r.w, r.h);
+        continue;
+      }
+      const r = def.closed;
+      marks.lineStyle(3, 0xfbbf24, 0.95);
+      marks.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+      const horizontal = r.w >= r.h;
+      const hx = horizontal ? r.x + r.w * 0.78 : r.x + r.w / 2;
+      const hy = horizontal ? r.y + r.h / 2 : r.y + r.h * 0.78;
+      marks.fillStyle(0xfde68a, 1);
+      marks.fillCircle(hx, hy, 3.5);
+      ghost.fillStyle(0xd97706, 0.55);
+      ghost.fillRect(r.x, r.y, r.w, r.h);
+      ghost.lineStyle(2, 0xfbbf24, 0.6);
+      ghost.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    }
+  }
+
+  /**
+   * 시야 다각형은 벽 면에서 멈추므로 벽 자체는 어둠에 덮인다.
+   * 내 쪽을 향한 면이 보이는 벽·닫힌 문은 시야 반경 안 부분만 또렷하게 드러낸다.
+   */
+  private revealFacingWalls(shape: Phaser.GameObjects.Graphics, floor: FloorId, x: number, y: number, radius: number) {
+    const vision = this.vision;
+    if (!vision) return;
+    const left = x - radius;
+    const top = y - radius;
+    const right = x + radius;
+    const bottom = y + radius;
+    for (const wall of [...ZONES[floor].walls, ...this.sightWalls]) {
+      const cx = Math.min(Math.max(x, wall.x), wall.x + wall.w);
+      const cy = Math.min(Math.max(y, wall.y), wall.y + wall.h);
+      const d = Math.hypot(x - cx, y - cy);
+      if (d > radius || d === 0) continue;
+      // 벽 면 바로 앞(내 쪽으로 4px) 지점이 시야 안이면 그 면이 보이는 것이다.
+      const px = cx + ((x - cx) / d) * 4;
+      const py = cy + ((y - cy) / d) * 4;
+      if (!pointInPolygon(vision, px, py)) continue;
+      const rx = Math.max(wall.x, left);
+      const ry = Math.max(wall.y, top);
+      const rw = Math.min(wall.x + wall.w, right) - rx;
+      const rh = Math.min(wall.y + wall.h, bottom) - ry;
+      if (rw > 0 && rh > 0) shape.fillRect(rx, ry, rw, rh);
     }
   }
 
@@ -367,7 +486,11 @@ export class MainScene extends Phaser.Scene {
         id: player.sessionId,
         name: player.characterName || player.nickname,
       });
-      actor.setTarget(player.x, player.y);
+      actor.setPredicted(mine);
+      // 벽에 붙어 서도 내 캐릭터가 어둠에 잘리지 않게 어둠(깊이 20) 위에 그린다.
+      if (mine) actor.setDepth(21);
+      if (mine) actor.place(this.prediction.x, this.prediction.y);
+      else actor.setTarget(player.x, player.y);
       actor.setClothColor(hexColor(player.color));
       actor.setAlpha(!player.isAlive ? 0.45 : mine && this.stealthUntil > Date.now() ? 0.5 : 1);
       actor.setMine(mine);
