@@ -124,7 +124,6 @@ export function App() {
         else if (target.type === "farm") eventBus.emit("ui:farm", { spotId: target.spotId });
         else if (target.type === "trash") setTrashBinId(target.binId);
         else if (target.type === "corpse") eventBus.emit("ui:inspectCorpse", { corpseId: target.corpseId });
-        else if (target.type === "door") eventBus.emit("ui:toggleDoor", { doorId: target.doorId });
         else if (target.type === "furniture") {
           const item = findFurniture(target.furnitureId);
           if (item && item.lines.length > 0) {

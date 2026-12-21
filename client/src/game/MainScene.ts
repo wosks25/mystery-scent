@@ -6,7 +6,7 @@ import {
   BLOOD_PUDDLE_RADIUS,
   DOORS,
   VISION_RADIUS,
-  doorMoveBlockers,
+  nearDoor,
   FURNITURE,
   distanceToFurniture,
   doorSightBlockers,
@@ -80,8 +80,8 @@ export class MainScene extends Phaser.Scene {
   private wallGhost?: Phaser.GameObjects.Graphics;
   /** 닫힌 문 테두리·손잡이 (벽과 구분) */
   private doorMarks?: Phaser.GameObjects.Graphics;
-  /** 현재 층의 문 이동 차단물 (닫힌 문) — 내 캐릭터 예측 이동용 */
-  private moveWalls: Wall[] = [];
+  /** 열린 문 id (서버 상태) — 내 캐릭터 예측 이동용 */
+  private openDoors = new Set<string>();
   private readonly prediction = new LocalPrediction();
   private lastStepAt = 0;
   private lastMoveAt = 0;
@@ -203,7 +203,7 @@ export class MainScene extends Phaser.Scene {
     this.prediction.step(this.axisX, this.axisY, elapsed / 1000, {
       fast: me.profileReady && me.job === "STUDENT",
       killer: this.isKiller,
-      blockers: this.moveWalls,
+      blockers: this.predictedDoorBlockers(me),
     });
     actor.place(this.prediction.x, this.prediction.y);
     this.sendPosition(now, me.warp);
@@ -225,6 +225,16 @@ export class MainScene extends Phaser.Scene {
     this.sentX = x;
     this.sentY = y;
     eventBus.emit("pos", { x, y, floor, warp });
+  }
+
+  /**
+   * 내 이동을 막는 닫힌 문. 자동문이라 내가 반경 안에 들어가면 서버가 열어 줄 것이므로 막지 않는다.
+   * 유령은 문을 통과한다. (서버 GameRoom.handlePosition 과 같은 규칙)
+   */
+  private predictedDoorBlockers(me: RoomView["players"][number]): Wall[] {
+    if (!me.isAlive) return [];
+    const { x, y } = this.prediction;
+    return DOORS.filter((door) => door.floor === me.floor && !this.openDoors.has(door.id) && !nearDoor(door, x, y)).map((door) => door.closed);
   }
 
   /** 서버 좌표 대신 예측 좌표를 쓴 내 정보 */
@@ -322,7 +332,7 @@ export class MainScene extends Phaser.Scene {
     if (key === this.doorKey) return;
     this.doorKey = key;
     this.sightWalls = doorSightBlockers(floor, (id) => open.has(id));
-    this.moveWalls = doorMoveBlockers(floor, (id) => open.has(id));
+    this.openDoors = open;
     this.visionKey = "";
     for (const rect of this.doors.values()) rect.destroy();
     this.doors.clear();
@@ -567,9 +577,7 @@ export class MainScene extends Phaser.Scene {
           ? `f:${next.spotId}:${next.stock}`
           : next.type === "trash"
             ? `t:${next.binId}`
-            : next.type === "door"
-              ? `d:${next.doorId}:${next.open}`
-              : next.type === "landmark"
+            : next.type === "landmark"
                 ? `l:${next.kind}:${next.label}`
                 : next.type === "furniture"
                   ? `u:${next.furnitureId}`
@@ -674,15 +682,6 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
       if (d <= INTERACT_RADIUS && d < bestDist && hasLineOfSight(me.floor, me.x, me.y, item.x, item.y, walls)) {
         bestDist = d;
         best = { type: "furniture", furnitureId: item.id, label: `${item.label} 살펴보기` };
-      }
-    }
-    for (const door of DOORS) {
-      if (door.floor !== me.floor) continue;
-      const d = Math.hypot(door.cx - me.x, door.cy - me.y);
-      if (d <= INTERACT_RADIUS && d < bestDist) {
-        bestDist = d;
-        const open = view.doors.some((item) => item.id === door.id && item.open);
-        best = { type: "door", doorId: door.id, label: `${door.roomName} 문 ${open ? "닫기" : "열기"}`, open };
       }
     }
   }

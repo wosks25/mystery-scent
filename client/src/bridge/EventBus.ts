@@ -27,7 +27,6 @@ export type NearbyTarget =
   | { type: "farm"; spotId: string; label: string; stock: number }
   | { type: "trash"; binId: string; label: string }
   | { type: "corpse"; corpseId: string; label: string; hasBloodPuddle: boolean }
-  | { type: "door"; doorId: string; label: string; open: boolean }
   | { type: "landmark"; kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink"; label: string }
   | { type: "furniture"; furnitureId: string; label: string };
 
@@ -69,7 +68,6 @@ export interface BusEvents {
   "ui:trashTake": { binId: string; slotUid: string };
   "ui:useItem": { slotUid: string; targetType: "npc" | "player" | "corpse" | "slot" | "none"; targetId: string };
   "ui:inspectCorpse": { corpseId: string };
-  "ui:toggleDoor": { doorId: string };
   "ui:wash": null;
   "ui:fuse": null;
   "ui:breaker": null;

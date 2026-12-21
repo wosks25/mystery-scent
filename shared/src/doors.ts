@@ -3,6 +3,10 @@ import { DOOR_WIDTH, FLOOR_LABEL, WALL_T, ZONES, type Wall } from "./world";
 
 /** 문짝 두께(열렸을 때) */
 const LEAF_T = 8;
+/** 자동문: 살아 있는 사람이 문 중심에서 이 거리 안에 오면 열린다. */
+export const AUTO_DOOR_RADIUS = 84;
+/** 자동문: 아무도 없게 된 뒤 이만큼 지나면 닫힌다. */
+export const AUTO_DOOR_CLOSE_MS = 700;
 
 export interface DoorDef {
   id: string;
@@ -51,6 +55,11 @@ export function findDoor(id: string): DoorDef | undefined {
 }
 
 export type DoorOpenLookup = (doorId: string) => boolean;
+
+/** 자동문 반경 안인지 (문 중심 기준) */
+export function nearDoor(door: DoorDef, x: number, y: number): boolean {
+  return Math.hypot(door.cx - x, door.cy - y) <= AUTO_DOOR_RADIUS;
+}
 
 /** 닫힌 문만 이동을 막는다. (열린 문짝은 끼임 방지를 위해 통과 가능) */
 export function doorMoveBlockers(floor: FloorId, isOpen: DoorOpenLookup): Wall[] {

@@ -20,7 +20,7 @@ import { stepBloodPuddles } from "../systems/BloodSystem";
 import { createBombLedger, forgetBombOwner, myBombView } from "../systems/BombSystem";
 import { canReceive, channelFor, parseChatText } from "../systems/ChatSystem";
 import { forgetClues } from "../systems/CorpseSystem";
-import { initDoors, moveBlockers, sightBlockers, toggleDoor } from "../systems/DoorSystem";
+import { initDoors, moveBlockers, openDoorsNear, sightBlockers, stepAutoDoors } from "../systems/DoorSystem";
 import { useBreaker, useFuse, useSink, useWasher } from "../systems/FacilitySystem";
 import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
 import { chooseStealth, giveItem, stealItem } from "../systems/KillerSkillSystem";
@@ -51,6 +51,8 @@ type Msg = Record<string, unknown> | undefined;
 
 export class GameRoom extends Room<{ state: GameState }> {
   private viewTick = 0;
+  /** 자동문: 문마다 마지막으로 사람이 가까이 있었던 시각 */
+  private readonly doorNearAt = new Map<string, number>();
   maxClients = 6;
 
   private hostId: string | null = null;
@@ -113,7 +115,6 @@ export class GameRoom extends Room<{ state: GameState }> {
       c.send("myBomb", myBombView(this.ctx.bombs, c.sessionId));
       return res;
     }));
-    this.onMessage("toggleDoor", (c, m: Msg) => this.withPlayer(c, (p) => toggleDoor(this.state, p, m?.doorId)));
     this.onMessage("inspectCorpse", (c, m: Msg) => this.withPlayer(c, (p) => (typeof m?.corpseId === "string" ? inspectCorpseBasic(this.ctx, p, m.corpseId) : null)));
     this.onMessage("wash", (c) => this.withPlayer(c, (p) => useWasher(this.ctx, p, Date.now())));
     this.onMessage("fuse", (c) => this.withPlayer(c, (p) => useFuse(this.ctx, p, Date.now())));
@@ -197,6 +198,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     for (const note of stepBloodPuddles(this.state.players.values(), this.state.corpses.values(), ctx.hadBloodEver, ctx.bloodGrace, now)) {
       this.sockets.get(note.sessionId)?.send("notice", { text: note.text });
     }
+    stepAutoDoors(this.state, now, this.doorNearAt);
     stepDrying(ctx, dt * 1000);
     for (const msg of stepBracelets(ctx, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     checkWin(ctx, now);
@@ -211,14 +213,20 @@ export class GameRoom extends Room<{ state: GameState }> {
   private handlePosition(client: Client, msg: Msg) {
     const player = this.state.players.get(client.sessionId);
     if (!player) return;
+    const now = Date.now();
+    const target = msg as { x?: unknown; y?: unknown } | null;
+    // 살아 있는 사람이 다가가는 문은 이동 검사 전에 연다 (자동문). 유령은 문을 통과한다.
+    if (player.isAlive && typeof target?.x === "number" && typeof target?.y === "number" && Math.hypot(target.x - player.x, target.y - player.y) < 400) {
+      openDoorsNear(this.state, player.floor, target.x, target.y, now, this.doorNearAt);
+    }
     applyClientPosition({
       player,
       msg,
-      now: Date.now(),
+      now,
       budgets: this.moveBudgets,
       riding: this.rides.has(client.sessionId),
       allowKillerRoom: this.ctx.killers.get(client.sessionId) === true,
-      blockers: moveBlockers(this.state, player.floor as FloorId),
+      blockers: player.isAlive ? moveBlockers(this.state, player.floor as FloorId) : [],
     });
   }
 
@@ -259,6 +267,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     }
     initWorldItems(state, this.spotQueues);
     initDoors(state);
+    this.doorNearAt.clear();
     ctx.killers.clear();
     ctx.hadBloodEver.clear();
     ctx.bloodGrace.clear();

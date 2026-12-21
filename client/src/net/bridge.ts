@@ -123,7 +123,6 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:trashTake", (payload) => next.send("trashTake", payload)));
   offs.push(eventBus.on("ui:useItem", (payload) => next.send("useItem", payload)));
   offs.push(eventBus.on("ui:inspectCorpse", (payload) => next.send("inspectCorpse", payload)));
-  offs.push(eventBus.on("ui:toggleDoor", (payload) => next.send("toggleDoor", payload)));
   offs.push(eventBus.on("ui:wash", () => next.send("wash")));
   offs.push(eventBus.on("ui:fuse", () => next.send("fuse")));
   offs.push(eventBus.on("ui:breaker", () => next.send("breaker")));
