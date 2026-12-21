@@ -1,0 +1,533 @@
+import {
+  ITEMS,
+  isItemId,
+  BLACKOUT_FLOORS,
+  BLACKOUT_VISION_RADIUS,
+  BLOOD_PUDDLE_RADIUS,
+  DOORS,
+  VISION_RADIUS,
+  doorSightBlockers,
+  INTERACT_RADIUS,
+  INVESTIGATE_RADIUS,
+  LANDMARKS,
+  PLAYER_SIZE,
+  WORLD_H,
+  WORLD_W,
+  ZONES,
+  hasLineOfSight,
+  nearestPortal,
+  pointInPolygon,
+  visibilityPolygon,
+  type FloorId,
+  type MyBombMessage,
+  type RoomView,
+  type VisionPoint,
+  type Wall,
+} from "@mystery/shared";
+import Phaser from "phaser";
+import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
+import { ActorSprite } from "./ActorSprite";
+import { createAnimations, preloadAssets } from "./assets";
+import { drawFloorScene, label as makeLabel } from "./WorldView";
+
+interface PropNode {
+  body: Phaser.GameObjects.Image;
+  label: Phaser.GameObjects.Text;
+}
+
+interface CorpseGraphic {
+  puddle?: Phaser.GameObjects.Image;
+  body: Phaser.GameObjects.Container;
+  label: Phaser.GameObjects.Text;
+}
+
+const NPC_CLOTH = 0x94a3b8;
+const PATROL_CLOTH = 0x3b82f6;
+
+export class MainScene extends Phaser.Scene {
+  private actors = new Map<string, ActorSprite>();
+  private props = new Map<string, PropNode>();
+  private corpses = new Map<string, CorpseGraphic>();
+  private bombs = new Map<string, Phaser.GameObjects.Image>();
+  private doors = new Map<string, Phaser.GameObjects.TileSprite>();
+  /** 현재 층의 문 시야 차단물 (닫힌 문 / 열린 문짝) */
+  private sightWalls: Wall[] = [];
+  private doorKey = "";
+  private isKiller = false;
+  private stealthUntil = 0;
+  private flashlightUntil = 0;
+  private blackout = false;
+  private myBomb: MyBombMessage["bomb"] = null;
+  private lastView: RoomView | null = null;
+  /** 벽에 막히는 시야 다각형. null 이면 시야 제한 없음(유령/접속 전). */
+  private vision: VisionPoint[] | null = null;
+  private visionKey = "";
+  private fog?: Phaser.GameObjects.RenderTexture;
+  private visionShape?: Phaser.GameObjects.Graphics;
+  private sessionId = "";
+  private chatFocused = false;
+  private axisX = 0;
+  private axisY = 0;
+  private joyX = 0;
+  private joyY = 0;
+  private drawnFloor = "";
+  private lastNearbyKey = "";
+  private selected: SelectedActor | null = null;
+  private mapNodes: Phaser.GameObjects.GameObject[] = [];
+  private followed?: Phaser.GameObjects.Container;
+  private unsubscribe: Array<() => void> = [];
+  private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasd?: {
+    W: Phaser.Input.Keyboard.Key;
+    A: Phaser.Input.Keyboard.Key;
+    S: Phaser.Input.Keyboard.Key;
+    D: Phaser.Input.Keyboard.Key;
+  };
+  private interactKey?: Phaser.Input.Keyboard.Key;
+
+  constructor() {
+    super("main");
+  }
+
+  preload() {
+    preloadAssets(this.load);
+  }
+
+  create() {
+    createAnimations(this.anims);
+    const keyboard = this.input.keyboard;
+    if (keyboard) {
+      this.cursors = keyboard.createCursorKeys();
+      this.wasd = keyboard.addKeys("W,A,S,D") as MainScene["wasd"];
+      this.interactKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E);
+      // JustDown 폴링은 한 프레임 안에 눌렀다 떼면 입력을 잃는다(onUp 이 _justDown 을 지움).
+      // 키가 눌리는 순간의 이벤트로 받아 짧은 입력도 놓치지 않는다.
+      this.interactKey.on(Phaser.Input.Keyboard.Events.DOWN, () => {
+        if (!this.chatFocused && this.lastNearbyKey) eventBus.emit("ui:interact", null);
+      });
+    }
+    this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
+    this.scale.on("resize", () => this.fitZoom());
+    this.fitZoom();
+    // 시야 밖 어둠: 월드 크기 렌더텍스처를 검게 채운 뒤 시야 다각형만큼 지운다.
+    this.fog = this.add.renderTexture(0, 0, WORLD_W, WORLD_H).setOrigin(0, 0).setDepth(20);
+    this.visionShape = this.add.graphics().setVisible(false);
+    this.unsubscribe.push(eventBus.on("state", (view) => this.apply(view)));
+    this.unsubscribe.push(eventBus.on("identity", ({ isKiller }) => {
+      this.isKiller = isKiller;
+    }));
+    this.unsubscribe.push(eventBus.on("stealth", ({ stealthUntil }) => {
+      this.stealthUntil = stealthUntil;
+    }));
+    this.unsubscribe.push(eventBus.on("flashlight", ({ until }) => {
+      this.flashlightUntil = until;
+    }));
+    this.unsubscribe.push(eventBus.on("myBomb", ({ bomb }) => {
+      this.myBomb = bomb;
+      if (this.lastView) this.apply(this.lastView);
+    }));
+    this.unsubscribe.push(eventBus.on("ui:joystick", ({ x, y }) => {
+      this.joyX = x;
+      this.joyY = y;
+    }));
+    this.unsubscribe.push(eventBus.on("session", ({ sessionId }) => {
+      this.sessionId = sessionId;
+    }));
+    this.unsubscribe.push(eventBus.on("ui:chatFocus", (focused) => {
+      this.chatFocused = focused;
+      if (focused) this.publishAxis(0, 0);
+    }));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      for (const off of this.unsubscribe) off();
+    });
+    eventBus.emit("game:ready", null);
+  }
+
+  update(_time: number, delta: number) {
+    for (const actor of this.actors.values()) actor.step(delta);
+    if (!this.cursors || !this.wasd) return;
+    let x = 0;
+    let y = 0;
+    if (!this.chatFocused) {
+      if (this.cursors.left.isDown || this.wasd.A.isDown) x -= 1;
+      if (this.cursors.right.isDown || this.wasd.D.isDown) x += 1;
+      if (this.cursors.up.isDown || this.wasd.W.isDown) y -= 1;
+      if (this.cursors.down.isDown || this.wasd.S.isDown) y += 1;
+      // 키보드 입력이 없으면 모바일 조이스틱 축을 쓴다.
+      if (x === 0 && y === 0) {
+        x = this.joyX;
+        y = this.joyY;
+      }
+    }
+    this.publishAxis(x, y);
+  }
+
+  private publishAxis(x: number, y: number) {
+    if (x === this.axisX && y === this.axisY) return;
+    this.axisX = x;
+    this.axisY = y;
+    eventBus.emit("input", { x, y });
+  }
+
+  /**
+   * 화면에 존 전체의 1/3 이하만 보이게 하되(기획), 시야 원(반경 320px)이 화면 짧은 변에 꽉 차도록 맞춘다.
+   * 휴대폰처럼 작은 화면에서도 캐릭터가 너무 작아지지 않는다.
+   */
+  private fitZoom() {
+    const camera = this.cameras.main;
+    const third = Math.sqrt((camera.width * camera.height) / ((WORLD_W * WORLD_H) / 3));
+    const vision = Math.min(camera.width, camera.height) / (VISION_RADIUS * 2 * 1.1);
+    camera.setZoom(Math.max(third, vision, 0.2));
+  }
+
+  private drawFloor(floor: FloorId) {
+    for (const node of this.mapNodes) node.destroy();
+    this.mapNodes = drawFloorScene(this, floor);
+    this.drawnFloor = floor;
+  }
+
+  private apply(view: RoomView) {
+    this.lastView = view;
+    this.blackout = view.blackout && view.phase !== "LOBBY";
+    if (view.phase === "LOBBY") {
+      this.isKiller = false;
+      this.flashlightUntil = 0;
+    }
+    const me = view.players.find((player) => player.sessionId === this.sessionId);
+    const floor = me?.floor ?? "FLOOR_1";
+    if (floor !== this.drawnFloor) this.drawFloor(floor);
+    this.syncDoors(view, floor);
+    this.updateVision(me);
+
+    this.syncProps(view, floor);
+    this.syncCorpses(view, floor);
+    this.syncBombs(view, floor);
+    this.syncActors(view, floor);
+    this.syncNearby(view, me, this.sightWalls);
+  }
+
+  private updateVision(me: RoomView["players"][number] | undefined) {
+    const limited = Boolean(me && me.isAlive);
+    const now = Date.now();
+    // 정전: 실내 1~4층만 어두워진다. 살인마는 영향 없음, 손전등 사용 중에도 정상 시야.
+    const dark = Boolean(me && this.blackout && BLACKOUT_FLOORS.includes(me.floor) && !this.isKiller && this.flashlightUntil <= now);
+    const radius = dark ? BLACKOUT_VISION_RADIUS : VISION_RADIUS;
+    const key = me && limited ? `${me.floor}:${Math.round(me.x)}:${Math.round(me.y)}:${this.doorKey}:${radius}` : "free";
+    if (key === this.visionKey) return;
+    this.visionKey = key;
+    this.vision = me && limited ? visibilityPolygon(me.floor, me.x, me.y, radius, this.sightWalls) : null;
+    const fog = this.fog;
+    const shape = this.visionShape;
+    if (!fog || !shape) return;
+    fog.clear();
+    if (!this.vision) {
+      fog.render();
+      return;
+    }
+    fog.fill(0x000000, 0.94);
+    shape.clear();
+    shape.fillStyle(0xffffff, 1);
+    shape.beginPath();
+    shape.moveTo(this.vision[0].x, this.vision[0].y);
+    for (const point of this.vision) shape.lineTo(point.x, point.y);
+    shape.closePath();
+    shape.fillPath();
+    fog.erase([shape]);
+    fog.render();
+  }
+
+  private syncDoors(view: RoomView, floor: FloorId) {
+    const open = new Set(view.doors.filter((d) => d.open).map((d) => d.id));
+    const key = `${floor}|${[...open].filter((id) => id.startsWith(`door:${floor}:`)).sort().join(",")}`;
+    if (key === this.doorKey) return;
+    this.doorKey = key;
+    this.sightWalls = doorSightBlockers(floor, (id) => open.has(id));
+    for (const rect of this.doors.values()) rect.destroy();
+    this.doors.clear();
+    for (const def of DOORS) {
+      if (def.floor !== floor) continue;
+      const isOpen = open.has(def.id);
+      const r = isOpen ? def.open : def.closed;
+      const tile = this.add.tileSprite(r.x, r.y, r.w, r.h, "door").setOrigin(0, 0).setDepth(1.2);
+      if (isOpen) tile.setTint(0xfde68a);
+      this.doors.set(def.id, tile);
+    }
+  }
+
+  /** 시야 다각형 안에 있는지. 시야 제한이 없으면 항상 true. */
+  private canSee(x: number, y: number): boolean {
+    return !this.vision || pointInPolygon(this.vision, x, y);
+  }
+
+  private syncProps(view: RoomView, floor: FloorId) {
+    const seen = new Set<string>();
+    for (const spot of view.farmSpots) {
+      if (spot.floor !== floor) continue;
+      const key = `farm:${spot.id}`;
+      seen.add(key);
+      const node = this.prop(key, spot.x, spot.y, "prop_cabinet", spot.label);
+      node.body.setTexture(spot.stock > 0 ? "prop_cabinet" : "prop_cabinet_empty");
+      node.label.setText(`${spot.label} (${spot.stock})`);
+    }
+    for (const bin of view.trashBins) {
+      if (bin.floor !== floor) continue;
+      const key = `bin:${bin.id}`;
+      seen.add(key);
+      const node = this.prop(key, bin.x, bin.y, "prop_trash", bin.label);
+      node.label.setText(bin.itemsKnown ? `${bin.label} [${bin.items.length}]` : bin.label);
+    }
+    for (const [id, node] of this.props) {
+      if (seen.has(id)) continue;
+      node.body.destroy();
+      node.label.destroy();
+      this.props.delete(id);
+    }
+  }
+
+  private syncCorpses(view: RoomView, floor: FloorId) {
+    const seen = new Set<string>();
+    for (const corpse of view.corpses) {
+      if (!corpse.inSight || corpse.floor !== floor) continue;
+      seen.add(corpse.id);
+      let node = this.corpses.get(corpse.id);
+      if (!node) {
+        // 피웅덩이 이미지(96px)는 접촉 판정 반경 48px 과 같은 크기
+        const puddle = corpse.hasBloodPuddle
+          ? this.add.image(corpse.x, corpse.y, "blood").setDisplaySize(BLOOD_PUDDLE_RADIUS * 2, BLOOD_PUDDLE_RADIUS * 2).setDepth(3)
+          : undefined;
+        const victim = view.players.find((p) => p.sessionId === corpse.victimId);
+        const clothColor = corpse.isNpc ? NPC_CLOTH : hexColor(victim?.color ?? "#94a3b8");
+        const cloth = this.add.image(0, 0, "corpse_cloth").setScale(1.35).setTint(clothColor);
+        const base = this.add.image(0, 0, "corpse_base").setScale(1.35);
+        const body = this.add.container(corpse.x, corpse.y, [cloth, base]).setDepth(4);
+        const dropped = corpse.droppedWeapon && isItemId(corpse.droppedWeapon) ? `\n옆에 버려진 ${ITEMS[corpse.droppedWeapon].name}` : "";
+        const label = makeLabel(this, corpse.x, corpse.y - 22, `${corpse.name} (시체)${dropped}`, "#fecaca", 13).setDepth(4);
+        node = { puddle, body, label };
+        this.corpses.set(corpse.id, node);
+      } else if (!corpse.hasBloodPuddle && node.puddle) {
+        node.puddle.destroy();
+        node.puddle = undefined;
+      }
+      const seenNow = this.canSee(corpse.x, corpse.y);
+      node.puddle?.setVisible(seenNow);
+      node.body.setVisible(seenNow);
+      node.label.setVisible(seenNow);
+    }
+    for (const [id, node] of this.corpses) {
+      if (seen.has(id)) continue;
+      node.puddle?.destroy();
+      node.body.destroy();
+      node.label.destroy();
+      this.corpses.delete(id);
+    }
+  }
+
+  private syncBombs(view: RoomView, floor: FloorId) {
+    const seen = new Set<string>();
+    for (const bomb of view.bombs) {
+      if (!bomb.inSight || bomb.floor !== floor) continue;
+      seen.add(bomb.id);
+      let mark = this.bombs.get(bomb.id);
+      if (!mark) {
+        mark = this.add.image(bomb.x, bomb.y, "prop_timebomb").setDepth(3);
+        this.bombs.set(bomb.id, mark);
+      }
+      mark.setVisible(this.canSee(bomb.x, bomb.y));
+    }
+    // 원격폭탄은 서버가 설치자 본인에게만 위치를 알려준다.
+    const mine = this.myBomb;
+    if (mine && mine.floor === floor) {
+      const key = "my-remote-bomb";
+      seen.add(key);
+      let mark = this.bombs.get(key);
+      if (!mark) {
+        mark = this.add.image(mine.x, mine.y, "prop_remotebomb").setDepth(3);
+        this.bombs.set(key, mark);
+      }
+      mark.setPosition(mine.x, mine.y);
+    }
+    for (const [id, mark] of this.bombs) {
+      if (seen.has(id)) continue;
+      mark.destroy();
+      this.bombs.delete(id);
+    }
+  }
+
+  private syncActors(view: RoomView, floor: FloorId) {
+    const seen = new Set<string>();
+    const viewerAlive = view.players.find((p) => p.sessionId === this.sessionId)?.isAlive !== false;
+    for (const player of view.players) {
+      if (!player.inSight || player.floor !== floor) continue;
+      const mine = player.sessionId === this.sessionId;
+      // 살아 있는 사람에게는 유령과 시야 밖 플레이어를 보여주지 않는다.
+      if (!mine && ((viewerAlive && !player.isAlive) || !this.canSee(player.x, player.y))) continue;
+      seen.add(player.sessionId);
+      const actor = this.actor(player.sessionId, player.x, player.y, hexColor(player.color), player.nickname, mine ? null : {
+        type: "player",
+        id: player.sessionId,
+        name: player.characterName || player.nickname,
+      });
+      actor.setTarget(player.x, player.y);
+      actor.setClothColor(hexColor(player.color));
+      actor.setAlpha(!player.isAlive ? 0.45 : mine && this.stealthUntil > Date.now() ? 0.5 : 1);
+      actor.setMine(mine);
+      actor.setSelected(this.selected?.type === "player" && this.selected.id === player.sessionId);
+      const caption = player.profileReady ? `${player.nickname}\n${player.characterName}` : player.nickname;
+      actor.setText(player.isAlive ? caption : `${caption}\n(유령)`);
+      if (mine) this.follow(actor.container);
+    }
+    for (const npc of view.npcs) {
+      if (!npc.inSight || npc.floor !== floor || !npc.isAlive || !this.canSee(npc.x, npc.y)) continue;
+      const key = `npc:${npc.id}`;
+      seen.add(key);
+      const actor = this.actor(key, npc.x, npc.y, npc.patrol ? PATROL_CLOTH : NPC_CLOTH, npc.name, {
+        type: "npc",
+        id: npc.id,
+        name: npc.name,
+      });
+      actor.setTarget(npc.x, npc.y);
+      actor.setSelected(this.selected?.type === "npc" && this.selected.id === npc.id);
+      actor.setText(npc.name);
+    }
+    for (const [id, actor] of this.actors) {
+      if (seen.has(id)) continue;
+      if (this.followed === actor.container) this.followed = undefined;
+      actor.destroy();
+      this.actors.delete(id);
+    }
+    if (this.selected) {
+      const key = this.selected.type === "npc" ? `npc:${this.selected.id}` : this.selected.id;
+      const stillAlive = seen.has(key) && (this.selected.type === "npc"
+        ? view.npcs.some((n) => n.id === this.selected?.id && n.isAlive && n.floor === floor)
+        : view.players.some((p) => p.sessionId === this.selected?.id && p.isAlive && p.floor === floor));
+      if (!stillAlive) {
+        this.selected = null;
+        eventBus.emit("selected", null);
+      }
+    }
+  }
+
+  private syncNearby(view: RoomView, me: RoomView["players"][number] | undefined, walls: Wall[]) {
+    const next = me ? findClosestInteractable(view, me, walls) : null;
+    const key = next
+      ? next.type === "portal"
+        ? `p:${next.portal.id}`
+        : next.type === "farm"
+          ? `f:${next.spotId}:${next.stock}`
+          : next.type === "trash"
+            ? `t:${next.binId}`
+            : next.type === "door"
+              ? `d:${next.doorId}:${next.open}`
+              : next.type === "landmark"
+                ? `l:${next.kind}:${next.label}`
+              : `c:${next.corpseId}`
+      : "";
+    if (key === this.lastNearbyKey) return;
+    this.lastNearbyKey = key;
+    eventBus.emit("nearby", next);
+  }
+
+  private prop(id: string, x: number, y: number, texture: string, name: string): PropNode {
+    const existing = this.props.get(id);
+    if (existing) return existing;
+    const body = this.add.image(x, y, texture).setScale(1.25).setDepth(2);
+    const label = makeLabel(this, x, y - 24, name, "#cbd5e1", 13);
+    const node = { body, label };
+    this.props.set(id, node);
+    return node;
+  }
+
+  private actor(id: string, x: number, y: number, color: number, name: string, selectable: SelectedActor | null): ActorSprite {
+    const existing = this.actors.get(id);
+    if (existing) return existing;
+    const actor = new ActorSprite(this, x, y, color, name, selectable
+      ? () => {
+          this.selected = selectable;
+          eventBus.emit("selected", selectable);
+        }
+      : undefined);
+    this.actors.set(id, actor);
+    return actor;
+  }
+
+  private follow(target: Phaser.GameObjects.Container) {
+    if (this.followed === target) return;
+    this.followed = target;
+    this.cameras.main.startFollow(target, true, 0.16, 0.16);
+    this.fitZoom();
+  }
+}
+
+function findClosestInteractable(view: RoomView, me: RoomView["players"][number], walls: Wall[]): NearbyTarget | null {
+  let bestDist = Number.POSITIVE_INFINITY;
+  let best: NearbyTarget | null = null;
+
+  const portal = nearestPortal(me.floor, me.x, me.y);
+  if (portal) {
+    bestDist = Math.hypot(portal.x - me.x, portal.y - me.y);
+    best = {
+      type: "portal",
+      portal: { id: portal.id, kind: portal.kind, label: portal.label, floor: portal.floor },
+      label: portal.label,
+    };
+  }
+  for (const spot of view.farmSpots) {
+    if (spot.floor !== me.floor || !hasLineOfSight(me.floor, me.x, me.y, spot.x, spot.y, walls)) continue;
+    const d = Math.hypot(spot.x - me.x, spot.y - me.y);
+    if (d <= INTERACT_RADIUS && d < bestDist) {
+      bestDist = d;
+      best = { type: "farm", spotId: spot.id, label: `${spot.label} (${spot.stock})`, stock: spot.stock };
+    }
+  }
+  for (const bin of view.trashBins) {
+    if (bin.floor !== me.floor || !hasLineOfSight(me.floor, me.x, me.y, bin.x, bin.y, walls)) continue;
+    const d = Math.hypot(bin.x - me.x, bin.y - me.y);
+    if (d <= INTERACT_RADIUS && d < bestDist) {
+      bestDist = d;
+      best = { type: "trash", binId: bin.id, label: bin.label };
+    }
+  }
+  for (const corpse of view.corpses) {
+    if (!corpse.inSight || corpse.floor !== me.floor || !hasLineOfSight(me.floor, me.x, me.y, corpse.x, corpse.y, walls)) continue;
+    const d = Math.hypot(corpse.x - me.x, corpse.y - me.y);
+    if (d <= INVESTIGATE_RADIUS && d < bestDist) {
+      bestDist = d;
+      best = { type: "corpse", corpseId: corpse.id, label: `${corpse.name} 시체 확인`, hasBloodPuddle: corpse.hasBloodPuddle };
+    }
+  }
+  if (me.isAlive) {
+    for (const mark of LANDMARKS) {
+      if (mark.floor !== me.floor) continue;
+      const d = Math.hypot(mark.x - me.x, mark.y - me.y);
+      if (d <= INTERACT_RADIUS && d < bestDist) {
+        bestDist = d;
+        const blackout = view.blackout;
+        const label = mark.kind === "laundry"
+          ? "세탁기 사용"
+          : mark.kind === "fuse"
+            ? (blackout ? "배전반 퓨즈 올리기" : "배전반 퓨즈 내리기")
+            : mark.kind === "breaker"
+              ? (blackout ? "차단기 올리기 (전기 복구)" : "차단기 (정상)")
+              : mark.kind === "sink"
+                ? "관리실 세면대 · 흙 씻기"
+                : "추리대 · 추리 소집";
+        best = { type: "landmark", kind: mark.kind, label };
+      }
+    }
+    for (const door of DOORS) {
+      if (door.floor !== me.floor) continue;
+      const d = Math.hypot(door.cx - me.x, door.cy - me.y);
+      if (d <= INTERACT_RADIUS && d < bestDist) {
+        bestDist = d;
+        const open = view.doors.some((item) => item.id === door.id && item.open);
+        best = { type: "door", doorId: door.id, label: `${door.roomName} 문 ${open ? "닫기" : "열기"}`, open };
+      }
+    }
+  }
+  return best;
+}
+
+function hexColor(value: string): number {
+  const parsed = Number.parseInt(value.replace("#", ""), 16);
+  return Number.isFinite(parsed) ? parsed : 0x38bdf8;
+}

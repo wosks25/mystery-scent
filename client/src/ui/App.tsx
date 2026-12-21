@@ -1,0 +1,265 @@
+import { useEffect, useRef, useState } from "react";
+import type {
+  ChatMessage,
+  ClueMessage,
+  CoopRequestMessage,
+  FriskResultMessage,
+  IdentityMessage,
+  RoomView,
+  SurveillanceMessage,
+} from "@mystery/shared";
+import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
+import { Blueprint } from "./Blueprint";
+import { BodyStatusModal } from "./BodyStatusModal";
+import { FloorNav } from "./FloorNav";
+import { CoopModal, DeductionModal, FriskModal, ResultModal, SurveillanceOverlay, useNow } from "./GameOverlays";
+import { Hud } from "./Hud";
+import { InAppBanner } from "./InAppBanner";
+import { ItemInfoModal } from "./ItemInfoModal";
+import { ManualModal } from "./ManualModal";
+import { TouchControls, useTouchDevice } from "./TouchControls";
+import { ProfileModal } from "./ProfileModal";
+import { SidePanel } from "./SidePanel";
+import { TrashModal } from "./TrashModal";
+
+interface NetStatus {
+  status: "idle" | "connecting" | "inroom" | "error";
+  error?: string;
+}
+
+export function App() {
+  const [net, setNet] = useState<NetStatus>({ status: "idle" });
+  const [room, setRoom] = useState<RoomView | null>(null);
+  const [sessionId, setSessionId] = useState("");
+  const [identity, setIdentity] = useState<IdentityMessage | null>(null);
+  const [chats, setChats] = useState<ChatMessage[]>([]);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [blueprintOpen, setBlueprintOpen] = useState(false);
+  const [bodyOpen, setBodyOpen] = useState(false);
+  const [nearby, setNearby] = useState<NearbyTarget | null>(null);
+  const [selected, setSelected] = useState<SelectedActor | null>(null);
+  const [travelOpen, setTravelOpen] = useState(false);
+  const [trashBinId, setTrashBinId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [hasRemoteBomb, setHasRemoteBomb] = useState(false);
+  const [clues, setClues] = useState<ClueMessage[]>([]);
+  const [killReadyAt, setKillReadyAt] = useState(0);
+  const [frisk, setFrisk] = useState<FriskResultMessage | null>(null);
+  const [coop, setCoop] = useState<CoopRequestMessage | null>(null);
+  const [watch, setWatch] = useState<SurveillanceMessage | null>(null);
+  const phaseRef = useRef("");
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [itemInfoOpen, setItemInfoOpen] = useState(false);
+  const [stealth, setStealth] = useState({ offerUntil: 0, stealthUntil: 0 });
+  const stealthNow = useNow(stealth.offerUntil > Date.now() || stealth.stealthUntil > Date.now());
+  const touch = useTouchDevice();
+  const sessionRef = useRef("");
+  const nearbyRef = useRef<NearbyTarget | null>(null);
+
+  useEffect(() => {
+    if (sessionRef.current === sessionId) return;
+    sessionRef.current = sessionId;
+    setIdentity(null);
+    setChats([]);
+    setSelected(null);
+  }, [sessionId]);
+
+  useEffect(() => {
+    const offs = [
+      eventBus.on("net:status", (status) => {
+        setNet(status);
+        if (status.status === "idle") {
+          setIdentity(null);
+          setChats([]);
+          setSessionId("");
+          setSelected(null);
+          setTrashBinId(null);
+          setTravelOpen(false);
+          setHasRemoteBomb(false);
+          setClues([]);
+        }
+      }),
+      eventBus.on("clue", (clue) => setClues((prev) => [...prev, clue].slice(-60))),
+      eventBus.on("friskResult", (data) => setFrisk(data)),
+      eventBus.on("coopRequest", (data) => setCoop(data)),
+      eventBus.on("surveillance", (data) => setWatch(data)),
+      eventBus.on("killCooldown", ({ until }) => setKillReadyAt(until)),
+      eventBus.on("stealth", (data) => setStealth(data)),
+      eventBus.on("myBomb", ({ bomb }) => setHasRemoteBomb(bomb !== null)),
+      eventBus.on("state", (next) => {
+        setRoom(next.roomCode ? next : null);
+        // 로비로 돌아오면 지난 판의 비밀 정보를 비운다.
+        if (next.phase === "LOBBY" && phaseRef.current && phaseRef.current !== "LOBBY") {
+          setIdentity(null);
+          setClues([]);
+          setFrisk(null);
+          setCoop(null);
+          setWatch(null);
+          setSelected(null);
+          setKillReadyAt(0);
+          setStealth({ offerUntil: 0, stealthUntil: 0 });
+        }
+        phaseRef.current = next.phase;
+      }),
+      eventBus.on("session", ({ sessionId: nextId }) => {
+        setSessionId((current) => (current === nextId ? current : nextId));
+      }),
+      eventBus.on("identity", (next) => setIdentity(next)),
+      eventBus.on("chat", (message) => setChats((prev) => [...prev, message].slice(-50))),
+      eventBus.on("notice", ({ text }) => setNotice(text)),
+      eventBus.on("ui:toggleProfile", () => setProfileOpen((open) => !open)),
+      eventBus.on("selected", (actor) => setSelected(actor)),
+      eventBus.on("nearby", (target) => {
+        nearbyRef.current = target;
+        setNearby(target);
+        if (!target || target.type !== "portal") setTravelOpen(false);
+        if (!target || target.type !== "trash") setTrashBinId(null);
+      }),
+      eventBus.on("ui:interact", () => {
+        const target = nearbyRef.current;
+        if (!target) return;
+        if (target.type === "portal") setTravelOpen(true);
+        else if (target.type === "farm") eventBus.emit("ui:farm", { spotId: target.spotId });
+        else if (target.type === "trash") setTrashBinId(target.binId);
+        else if (target.type === "corpse") eventBus.emit("ui:inspectCorpse", { corpseId: target.corpseId });
+        else if (target.type === "door") eventBus.emit("ui:toggleDoor", { doorId: target.doorId });
+        else if (target.type === "landmark") {
+          if (target.kind === "laundry") eventBus.emit("ui:wash", null);
+          else if (target.kind === "fuse") eventBus.emit("ui:fuse", null);
+          else if (target.kind === "breaker") eventBus.emit("ui:breaker", null);
+          else if (target.kind === "sink") eventBus.emit("ui:sink", null);
+          else eventBus.emit("ui:callDeduction", null);
+        }
+      }),
+    ];
+    const onKey = (event: KeyboardEvent) => {
+      const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+      if (event.key === "Tab") {
+        event.preventDefault();
+        eventBus.emit("ui:toggleProfile", null);
+        return;
+      }
+      if (typing) return;
+      if (event.key === "F7") {
+        event.preventDefault();
+        setBodyOpen((open) => !open);
+        return;
+      }
+      if (event.key === "F5") {
+        event.preventDefault();
+        setManualOpen((open) => !open);
+        return;
+      }
+      if (event.key === "F8") {
+        event.preventDefault();
+        setItemInfoOpen((open) => !open);
+        return;
+      }
+      if (event.key === "F6" || event.key === "m" || event.key === "M") {
+        event.preventDefault();
+        setBlueprintOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      for (const off of offs) off();
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const me = room?.players.find((player) => player.sessionId === sessionId) ?? null;
+  const inRoom = net.status === "inroom" && Boolean(room);
+  const activeBin = trashBinId ? room?.trashBins.find((bin) => bin.id === trashBinId) ?? null : null;
+  const isFarming = Boolean(me && me.farmingUntil > Date.now());
+
+  return (
+    <div className="relative flex h-full flex-col">
+      <InAppBanner />
+      <Hud
+        room={room}
+        me={me}
+        inRoom={inRoom}
+        onLeave={() => eventBus.emit("ui:leave", null)}
+        onProfile={() => setProfileOpen(true)}
+        onBlueprint={() => setBlueprintOpen(true)}
+        onBodyStatus={() => setBodyOpen(true)}
+        onTogglePanel={() => setPanelOpen((open) => !open)}
+        onManual={() => setManualOpen(true)}
+        onItemInfo={() => setItemInfoOpen(true)}
+      />
+      <div className="relative flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1">
+          <div id="game-root" className="h-full" />
+          {isFarming && (
+            <div className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-sky-400/70 bg-slate-950/90 px-3 py-1 text-xs font-semibold text-sky-200">
+              파밍 중...
+            </div>
+          )}
+          {touch && inRoom && <TouchControls nearby={nearby} />}
+          {nearby && !travelOpen && !activeBin && !touch && (
+            <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-amber-400/70 bg-slate-950/90 px-3 py-1 text-xs font-semibold text-amber-100">
+              E · {nearby.label}
+            </div>
+          )}
+        </div>
+        {/* 넓은 화면: 오른쪽 고정 패널 / 좁은 화면: 버튼으로 여닫는 서랍 (입장 전에는 항상 표시) */}
+        <div
+          className={`${!inRoom || panelOpen ? "absolute inset-0 z-30 flex justify-end bg-slate-950/60" : "hidden"} lg:static lg:inset-auto lg:z-auto lg:flex lg:bg-transparent`}
+        >
+          {inRoom && (
+            <button
+              type="button"
+              aria-label="패널 닫기"
+              onClick={() => setPanelOpen(false)}
+              className="absolute top-2 right-2 z-10 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold text-slate-200 sm:static sm:m-2 sm:self-start lg:hidden"
+            >
+              ✕
+            </button>
+          )}
+          <SidePanel status={net.status} error={net.error} room={room} me={me} identity={identity} selected={selected} chats={chats} hasRemoteBomb={hasRemoteBomb} clues={clues} killReadyAt={killReadyAt} />
+        </div>
+      </div>
+      {profileOpen && <ProfileModal room={room} me={me} identity={identity} onClose={() => setProfileOpen(false)} />}
+      {blueprintOpen && <Blueprint floor={me?.floor ?? "FLOOR_1"} onClose={() => setBlueprintOpen(false)} />}
+      {bodyOpen && <BodyStatusModal me={me} onClose={() => setBodyOpen(false)} />}
+      {travelOpen && nearby?.type === "portal" && <FloorNav portal={nearby.portal} onClose={() => setTravelOpen(false)} />}
+      {manualOpen && <ManualModal onClose={() => setManualOpen(false)} />}
+      {itemInfoOpen && <ItemInfoModal me={me} onClose={() => setItemInfoOpen(false)} />}
+      {stealth.offerUntil > stealthNow && (
+        <button
+          type="button"
+          onClick={() => {
+            eventBus.emit("ui:stealth", null);
+            setStealth((s) => ({ ...s, offerUntil: 0 }));
+          }}
+          className="absolute top-16 right-4 z-30 rounded-xl border border-violet-400 bg-violet-700/90 px-4 py-2 text-sm font-extrabold text-white shadow-xl"
+        >
+          은신하기 ({Math.ceil((stealth.offerUntil - stealthNow) / 1000)}초)
+        </button>
+      )}
+      {stealth.stealthUntil > stealthNow && (
+        <div className="pointer-events-none absolute top-16 right-4 z-20 rounded-lg bg-violet-950/90 px-3 py-1.5 text-xs font-bold text-violet-200">
+          은신 중 {Math.ceil((stealth.stealthUntil - stealthNow) / 1000)}초 · 감시에는 보임
+        </div>
+      )}
+      {watch && <SurveillanceOverlay data={watch} onClose={() => setWatch(null)} />}
+      {frisk && <FriskModal data={frisk} onClose={() => setFrisk(null)} />}
+      {coop && <CoopModal data={coop} onClose={() => setCoop(null)} />}
+      {room?.phase === "DEDUCTION" && me && <DeductionModal key={room.phaseEndsAt} room={room} me={me} />}
+      {room?.phase === "RESULT" && <ResultModal room={room} />}
+      {activeBin && me && <TrashModal bin={activeBin} me={me} onClose={() => setTrashBinId(null)} />}
+      {notice && (
+        <div className="pointer-events-none absolute bottom-4 left-1/2 z-40 max-w-md -translate-x-1/2 rounded-lg border border-amber-500/70 bg-slate-950/95 px-4 py-2 text-center text-xs font-semibold text-amber-100">
+          {notice}
+        </div>
+      )}
+    </div>
+  );
+}

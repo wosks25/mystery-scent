@@ -1,0 +1,446 @@
+import {
+  MIN_PLAYERS,
+  NPCS,
+  PLAYER_COLORS,
+  drawSpawns,
+  isPlayerKillMode,
+  killModeLabel,
+  lobbySpot,
+  sanitizeNickname,
+  type ChatMessage,
+  type FloorId,
+  type ItemId,
+  type PlayerKillMode,
+} from "@mystery/shared";
+import { StateView } from "@colyseus/schema";
+import { Room, type Client } from "colyseus";
+import { GameState, NpcState, PlayerState } from "../schema/GameState";
+import { dispatchItemUse, inspectCorpseBasic } from "../systems/ActionSystem";
+import { stepBloodPuddles } from "../systems/BloodSystem";
+import { createBombLedger, forgetBombOwner, myBombView } from "../systems/BombSystem";
+import { canReceive, channelFor, parseChatText } from "../systems/ChatSystem";
+import { forgetClues } from "../systems/CorpseSystem";
+import { initDoors, moveBlockers, sightBlockers, toggleDoor } from "../systems/DoorSystem";
+import { useBreaker, useFuse, useSink, useWasher } from "../systems/FacilitySystem";
+import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
+import { chooseStealth, giveItem, stealItem } from "../systems/KillerSkillSystem";
+import { replyCoop } from "../systems/FriskSystem";
+import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
+import { sanitizeAxis, type Axis } from "../systems/MovementSystem";
+import { registerSelf, updateViews } from "../systems/VisionSystem";
+import { NO_KILL_LIMIT_MS, callDeduction, castVote, checkWin, killWinDeathsFor } from "../systems/PhaseSystem";
+import { assignProfiles } from "../systems/ProfileSystem";
+import type { ActionResult, RoomContext } from "../systems/RoomContext";
+import { playersNearElevator, stepSimulation } from "../systems/SimulationSystem";
+import { applyClientTravel, elevatorLanding, type Ride } from "../systems/TravelSystem";
+import { formatAlert, stepHazards } from "../systems/HazardSystem";
+import type { SoundAlert } from "../systems/WeaponSystem";
+import { releaseCode, reserveCode } from "./roomCodes";
+
+/** 프로필·도구 지급 뒤 살인마를 통보하기까지의 지연 */
+const KILLER_REVEAL_DELAY_MS = 3000;
+
+interface JoinOptions {
+  code?: string;
+  nickname?: string;
+}
+
+type Msg = Record<string, unknown> | undefined;
+
+export class GameRoom extends Room<{ state: GameState }> {
+  maxClients = 6;
+
+  private hostId: string | null = null;
+  private readonly sockets = new Map<string, Client>();
+  private readonly moveInputs = new Map<string, Axis>();
+  private readonly rides = new Map<string, Ride>();
+  private readonly patrolIndex = new Map<string, number>();
+  private readonly spotQueues = new Map<string, ItemId[]>();
+  private readonly farmJobs = new Map<string, FarmJob>();
+  /** 클라이언트별 서버 권위 시야 */
+  private readonly views = new Map<string, StateView>();
+  private ctx!: RoomContext;
+  private killerTimer?: { clear: () => void };
+
+  onCreate(options: JoinOptions) {
+    const code = String(options.code ?? "").trim().toUpperCase();
+    if (!reserveCode(code)) throw new Error("방 코드가 올바르지 않거나 이미 사용 중입니다.");
+
+    const state = new GameState();
+    state.roomCode = code;
+    state.phase = "LOBBY";
+    state.playerKillMode = "ALLOWED";
+    this.state = state;
+    this.ctx = {
+      state,
+      killers: new Map(),
+      hadBloodEver: new Set(),
+      bloodGrace: new Map(),
+      poisons: new Map(),
+      bombs: createBombLedger(),
+      laundryLog: [],
+      coop: new Map(),
+      votes: new Map(),
+      fuseReadyAt: { value: 0 },
+      announcements: [],
+      killCooldown: new Map(),
+      flashlightUntil: new Map(),
+      stealthOffers: new Map(),
+      stealthUntil: new Map(),
+      stealReadyAt: new Map(),
+      wetLeft: new Map(),
+      surveillanceReadyAt: new Map(),
+      bracelets: [],
+    };
+    this.resetWorld();
+
+    this.onMessage("input", (c, m: Msg) => this.moveInputs.set(c.sessionId, sanitizeAxis(m?.x, m?.y)));
+    this.onMessage("setKillMode", (c, m: Msg) => this.handleSetKillMode(c, m?.mode));
+    this.onMessage("start", (c) => this.handleStart(c));
+    this.onMessage("chat", (c, m: Msg) => this.handleChat(c, m?.text));
+    this.onMessage("debugSetAlive", (c, m: Msg) => this.handleDebugAlive(c, m?.alive));
+    this.onMessage("travel", (c, m: Msg) => this.handleTravel(c, m?.portalId, m?.destFloor));
+    this.onMessage("farm", (c, m: Msg) => this.handleFarm(c, m?.spotId));
+    this.onMessage("trashDrop", (c, m: Msg) => this.handleTrash(c, "drop", m?.binId, m?.slotUid));
+    this.onMessage("trashTake", (c, m: Msg) => this.handleTrash(c, "take", m?.binId, m?.slotUid));
+    this.onMessage("useItem", (c, m: Msg) => this.withPlayer(c, (p) => {
+      if (typeof m?.slotUid !== "string") return null;
+      const res = dispatchItemUse({ ctx: this.ctx, player: p, slotUid: m.slotUid, targetType: m.targetType, targetId: m.targetId, now: Date.now() });
+      c.send("myBomb", myBombView(this.ctx.bombs, c.sessionId));
+      return res;
+    }));
+    this.onMessage("toggleDoor", (c, m: Msg) => this.withPlayer(c, (p) => toggleDoor(this.state, p, m?.doorId)));
+    this.onMessage("inspectCorpse", (c, m: Msg) => this.withPlayer(c, (p) => (typeof m?.corpseId === "string" ? inspectCorpseBasic(this.ctx, p, m.corpseId) : null)));
+    this.onMessage("wash", (c) => this.withPlayer(c, (p) => useWasher(this.ctx, p, Date.now())));
+    this.onMessage("fuse", (c) => this.withPlayer(c, (p) => useFuse(this.ctx, p, Date.now())));
+    this.onMessage("breaker", (c) => this.withPlayer(c, (p) => useBreaker(this.ctx, p)));
+    this.onMessage("sink", (c) => this.withPlayer(c, (p) => useSink(this.ctx, p)));
+    this.onMessage("give", (c, m: Msg) => this.withPlayer(c, (p) => giveItem(this.ctx, p, m?.targetId, m?.slotUid)));
+    this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
+    this.onMessage("stealth", (c) => this.withPlayer(c, (p) => chooseStealth(this.ctx, p, Date.now())));
+    this.onMessage("setDeductionMin", (c, m: Msg) => this.handleSetDeductionMin(c, m?.value));
+    this.onMessage("coopReply", (c, m: Msg) => this.withPlayer(c, (p) => replyCoop(this.ctx, p, m?.accept, Date.now())));
+    this.onMessage("callDeduction", (c) => this.withPlayer(c, (p) => callDeduction(this.ctx, p, Date.now())));
+    this.onMessage("vote", (c, m: Msg) => this.withPlayer(c, (p) => castVote(this.ctx, p, m?.targetId, Date.now())));
+
+    this.setFixedTimestep((tick) => this.tick(tick.dt, Date.now()), 20);
+  }
+
+  onJoin(client: Client, options: JoinOptions) {
+    if (this.state.phase !== "LOBBY") throw new Error("이미 시작된 방입니다.");
+    const spot = lobbySpot(this.state.players.size);
+    const player = new PlayerState();
+    player.sessionId = client.sessionId;
+    player.nickname = sanitizeNickname(options.nickname);
+    player.floor = spot.floor;
+    player.x = spot.x;
+    player.y = spot.y;
+    player.color = PLAYER_COLORS[this.state.players.size % PLAYER_COLORS.length];
+    player.isAlive = true;
+    player.isHost = this.hostId === null;
+    if (player.isHost) this.hostId = client.sessionId;
+    this.state.players.set(client.sessionId, player);
+    this.sockets.set(client.sessionId, client);
+    this.moveInputs.set(client.sessionId, { x: 0, y: 0 });
+    const view = new StateView();
+    client.view = view;
+    registerSelf(view, player);
+    this.views.set(client.sessionId, view);
+  }
+
+  onLeave(client: Client) {
+    const id = client.sessionId;
+    this.state.players.delete(id);
+    this.sockets.delete(id);
+    this.moveInputs.delete(id);
+    this.ctx.killers.delete(id);
+    this.ctx.hadBloodEver.delete(id);
+    this.ctx.bloodGrace.delete(id);
+    this.ctx.votes.delete(id);
+    this.ctx.coop.delete(id);
+    this.ctx.flashlightUntil.delete(id);
+    this.views.delete(id);
+    this.rides.delete(id);
+    this.farmJobs.delete(id);
+    forgetBombOwner(this.ctx.bombs, id);
+    if (id !== this.hostId) return;
+    const next = this.state.players.values().next().value as PlayerState | undefined;
+    this.hostId = next?.sessionId ?? null;
+    if (next) next.isHost = true;
+  }
+
+  onDispose() {
+    forgetClues(this.state.corpses.keys());
+    releaseCode(this.state.roomCode);
+  }
+
+  private tick(dt: number, now: number) {
+    const ctx = this.ctx;
+    const arrived = stepSimulation({
+      dt,
+      now,
+      players: this.state.players.values(),
+      inputs: this.moveInputs,
+      rides: this.rides,
+      killers: ctx.killers,
+      npcs: this.state.npcs.values(),
+      patrolIndex: this.patrolIndex,
+      blockersFor: (floor) => moveBlockers(this.state, floor),
+    });
+    for (const ride of arrived) this.announceElevator(ride.sessionId, ride.floor, ride.x, ride.y);
+    for (const note of stepFarming({ now, players: this.state.players, farmSpots: this.state.farmSpots, spotQueues: this.spotQueues, active: this.farmJobs })) {
+      this.sockets.get(note.sessionId)?.send("notice", { text: note.text });
+    }
+    for (const alert of stepHazards({ state: this.state, now, poisons: ctx.poisons, bombs: ctx.bombs })) this.broadcastSound(alert);
+    for (const note of stepBloodPuddles(this.state.players.values(), this.state.corpses.values(), ctx.hadBloodEver, ctx.bloodGrace, now)) {
+      this.sockets.get(note.sessionId)?.send("notice", { text: note.text });
+    }
+    stepDrying(ctx, dt * 1000);
+    for (const msg of stepBracelets(ctx, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
+    checkWin(ctx, now);
+    updateViews(ctx, this.views, now);
+    if (this.state.phase === "RESULT" && now >= this.state.phaseEndsAt) this.backToLobby();
+    while (ctx.announcements.length > 0) this.sendSystem(ctx.announcements.shift()!);
+  }
+
+  /** 플레이어 액션 공통 처리: 결과 안내 + 개별 메시지 + 소리 알림 */
+  private withPlayer(client: Client, run: (player: PlayerState) => ActionResult | string | null) {
+    const player = this.state.players.get(client.sessionId);
+    if (!player) return;
+    const res = run(player);
+    if (!res) return;
+    if (typeof res === "string") {
+      client.send("notice", { text: res });
+      return;
+    }
+    if (res.notice) client.send("notice", { text: res.notice });
+    for (const msg of res.out) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
+    for (const alert of res.alerts) this.broadcastSound(alert);
+    while (this.ctx.announcements.length > 0) this.sendSystem(this.ctx.announcements.shift()!);
+  }
+
+  /** NPC·아이템·문·시체·폭탄 등 월드를 처음 상태로 되돌린다. */
+  private resetWorld() {
+    const state = this.state;
+    const ctx = this.ctx;
+    forgetClues(state.corpses.keys());
+    state.corpses.clear();
+    state.bombs.clear();
+    state.npcs.clear();
+    for (const def of NPCS) {
+      const npc = new NpcState();
+      npc.id = def.id;
+      npc.name = def.name;
+      npc.floor = def.floor;
+      npc.x = def.x;
+      npc.y = def.y;
+      npc.patrol = def.patrol;
+      npc.isAlive = true;
+      state.npcs.set(def.id, npc);
+    }
+    initWorldItems(state, this.spotQueues);
+    initDoors(state);
+    ctx.killers.clear();
+    ctx.hadBloodEver.clear();
+    ctx.bloodGrace.clear();
+    ctx.poisons.clear();
+    ctx.bombs.remote.clear();
+    ctx.bombs.timeOwners.clear();
+    ctx.laundryLog.length = 0;
+    ctx.coop.clear();
+    ctx.votes.clear();
+    ctx.fuseReadyAt.value = 0;
+    this.rides.clear();
+    this.farmJobs.clear();
+    this.patrolIndex.clear();
+    state.playerKillUsed = false;
+    state.deductionUsed = false;
+    for (const map of [ctx.stealthOffers, ctx.stealthUntil, ctx.stealReadyAt, ctx.wetLeft, ctx.surveillanceReadyAt]) map.clear();
+    ctx.bracelets.length = 0;
+    ctx.bombs.dryIce.length = 0;
+    this.killerTimer?.clear();
+    state.phaseEndsAt = 0;
+    state.blackout = false;
+    ctx.killCooldown.clear();
+    ctx.flashlightUntil.clear();
+    state.deductionReadyAt = 0;
+    state.votesCast = 0;
+    state.winner = "";
+    state.resultText = "";
+    state.killerName = "";
+  }
+
+  private backToLobby() {
+    this.resetWorld();
+    this.state.phase = "LOBBY";
+    let index = 0;
+    for (const player of this.state.players.values()) {
+      const spot = lobbySpot(index++);
+      player.floor = spot.floor;
+      player.x = spot.x;
+      player.y = spot.y;
+      player.isAlive = true;
+      player.hasMud = false;
+      player.hasDust = false;
+      player.hasBlood = false;
+      player.isWet = false;
+      player.farmingUntil = 0;
+      player.characterName = "";
+      player.age = 0;
+      player.gender = "";
+      player.job = "";
+      player.profileReady = false;
+      player.inventory.clear();
+    }
+    for (const socket of this.sockets.values()) socket.send("myBomb", { bomb: null });
+    void this.unlock();
+    this.sendSystem("로비로 돌아왔습니다. 방장이 다시 시작할 수 있습니다.");
+  }
+
+  private handleSetDeductionMin(client: Client, value: unknown) {
+    if (client.sessionId !== this.hostId || this.state.phase !== "LOBBY") {
+      client.send("notice", { text: "방장만 로비에서 추리대 조건을 바꿀 수 있습니다." });
+      return;
+    }
+    if (value === 1 || value === 2 || value === 3) this.state.deductionMinNpc = value;
+  }
+
+  private handleSetKillMode(client: Client, mode: unknown) {
+    if (client.sessionId !== this.hostId || this.state.phase !== "LOBBY") {
+      client.send("notice", { text: "방장만 로비에서 살인 모드를 바꿀 수 있습니다." });
+      return;
+    }
+    if (isPlayerKillMode(mode)) this.state.playerKillMode = mode;
+  }
+
+  private handleStart(client: Client) {
+    if (client.sessionId !== this.hostId || this.state.phase !== "LOBBY") {
+      client.send("notice", { text: "방장만 게임을 시작할 수 있습니다." });
+      return;
+    }
+    const ids = [...this.state.players.keys()];
+    if (ids.length < MIN_PLAYERS) {
+      client.send("notice", { text: `${MIN_PLAYERS}명 이상 모여야 시작할 수 있습니다. (정식 인원 4~6명)` });
+      return;
+    }
+    this.resetWorld();
+    const assigned = assignProfiles(ids);
+    for (const profile of assigned) {
+      const player = this.state.players.get(profile.sessionId);
+      if (!player) continue;
+      player.characterName = profile.characterName;
+      player.age = profile.age;
+      player.gender = profile.gender;
+      player.job = profile.job;
+      player.profileReady = true;
+      grantStartingItems(player);
+    }
+    // 기획 1-1: 도구 지급·프로필 배정 후 "잠시 뒤" 살인마를 정해 본인에게만 통보
+    this.killerTimer = this.clock.setTimeout(() => {
+      if (this.state.phase !== "PLAYING") return;
+      for (const profile of assigned) {
+        if (!this.state.players.has(profile.sessionId)) continue;
+        this.ctx.killers.set(profile.sessionId, profile.isKiller);
+        this.sockets.get(profile.sessionId)?.send("identity", { isKiller: profile.isKiller });
+      }
+    }, KILLER_REVEAL_DELAY_MS);
+    const spawns = drawSpawns(ids.length);
+    ids.forEach((id, index) => {
+      const player = this.state.players.get(id);
+      const spot = spawns[index];
+      if (!player || !spot) return;
+      player.floor = spot.floor;
+      player.x = spot.x;
+      player.y = spot.y;
+    });
+    this.state.phase = "PLAYING";
+    this.state.phaseEndsAt = Date.now() + NO_KILL_LIMIT_MS;
+    this.state.killWinDeaths = killWinDeathsFor(ids.length);
+    void this.lock();
+    this.sendSystem(`게임이 시작되었습니다. 규칙: ${killModeLabel(this.state.playerKillMode as PlayerKillMode)}`);
+  }
+
+  private handleChat(client: Client, raw: unknown) {
+    const text = parseChatText(raw);
+    const player = this.state.players.get(client.sessionId);
+    if (!text || !player) return;
+    const channel = channelFor(player.isAlive);
+    const payload: ChatMessage = { channel, sender: player.nickname, text, at: Date.now() };
+    for (const other of this.state.players.values()) {
+      if (canReceive(channel, other.isAlive)) this.sockets.get(other.sessionId)?.send("chat", payload);
+    }
+  }
+
+  private handleDebugAlive(client: Client, alive: unknown) {
+    if (this.state.phase !== "PLAYING" || typeof alive !== "boolean") return;
+    const player = this.state.players.get(client.sessionId);
+    if (!player) return;
+    player.isAlive = alive;
+    client.send("notice", { text: alive ? "테스트: 생존 상태입니다." : "테스트: 사망 처리입니다." });
+  }
+
+  private handleTravel(client: Client, portalId: unknown, destFloor: unknown) {
+    const player = this.state.players.get(client.sessionId);
+    if (!player) return;
+    const text = applyClientTravel({
+      player,
+      portalId,
+      destFloor,
+      riding: this.rides.has(client.sessionId),
+      now: Date.now(),
+      beginRide: (ride) => this.rides.set(client.sessionId, ride),
+    });
+    if (text) client.send("notice", { text });
+  }
+
+  private handleFarm(client: Client, spotId: unknown) {
+    const player = this.state.players.get(client.sessionId);
+    if (!player || typeof spotId !== "string") return;
+    if (this.state.phase !== "PLAYING" && this.state.phase !== "DEDUCTION") {
+      client.send("notice", { text: "게임이 시작된 뒤에 파밍할 수 있습니다." });
+      return;
+    }
+    const err = beginFarm({
+      player,
+      spot: this.state.farmSpots.get(spotId),
+      queue: this.spotQueues.get(spotId),
+      active: this.farmJobs,
+      now: Date.now(),
+      blockers: sightBlockers(this.state, player.floor),
+    });
+    if (err) client.send("notice", { text: err });
+  }
+
+  private handleTrash(client: Client, mode: "drop" | "take", binId: unknown, slotUid: unknown) {
+    const player = this.state.players.get(client.sessionId);
+    if (!player || typeof binId !== "string" || typeof slotUid !== "string") return;
+    if (this.state.phase !== "PLAYING" && this.state.phase !== "DEDUCTION") {
+      client.send("notice", { text: "게임이 시작된 뒤에 쓰레기통을 쓸 수 있습니다." });
+      return;
+    }
+    const bin = this.state.trashBins.get(binId);
+    const blockers = sightBlockers(this.state, player.floor);
+    client.send("notice", {
+      text: mode === "drop" ? dropToTrash(player, bin, slotUid, blockers) : takeFromTrash(player, bin, slotUid, blockers),
+    });
+  }
+
+  private announceElevator(sessionId: string, floor: FloorId, x: number, y: number) {
+    const spot = elevatorLanding(floor) ?? { x, y };
+    for (const id of playersNearElevator(this.state.players.values(), floor, spot.x, spot.y, sessionId)) {
+      this.sockets.get(id)?.send("notice", { text: "엘리베이터 문이 열렸습니다." });
+    }
+  }
+
+  private broadcastSound(alert: SoundAlert) {
+    for (const player of this.state.players.values()) {
+      const text = formatAlert(alert, player.profileReady && player.job === "REPORTER");
+      this.sockets.get(player.sessionId)?.send("chat", { channel: "SYSTEM", sender: "알림", text, at: Date.now() });
+    }
+  }
+
+  private sendSystem(text: string) {
+    const payload: ChatMessage = { channel: "SYSTEM", sender: "시스템", text, at: Date.now() };
+    for (const socket of this.sockets.values()) socket.send("chat", payload);
+  }
+}

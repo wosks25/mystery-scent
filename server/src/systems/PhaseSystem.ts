@@ -1,0 +1,141 @@
+import { LANDMARKS } from "@mystery/shared";
+import type { PlayerState } from "../schema/GameState";
+import { displayName, result, type ActionResult, type RoomContext } from "./RoomContext";
+
+export const NO_KILL_LIMIT_MS = 5 * 60 * 1000;
+export const DEDUCTION_MS = 90 * 1000;
+export const RESULT_MS = 10 * 1000;
+/** 추리대 주변으로 인정하는 거리 */
+export const GATHER_RADIUS = 220;
+
+/** NPC+플레이어 합산 사망 승리 기준: 5인 이하 판 5명, 6인 판 6명 */
+export function killWinDeathsFor(playerCount: number): number {
+  return playerCount >= 6 ? 6 : 5;
+}
+
+export function npcDeaths(ctx: RoomContext): number {
+  let count = 0;
+  for (const npc of ctx.state.npcs.values()) if (!npc.isAlive) count += 1;
+  return count;
+}
+
+export function totalDeaths(ctx: RoomContext): number {
+  let count = npcDeaths(ctx);
+  for (const p of ctx.state.players.values()) if (!p.isAlive) count += 1;
+  return count;
+}
+
+function killerId(ctx: RoomContext): string | undefined {
+  for (const [id, flag] of ctx.killers) if (flag) return id;
+  return undefined;
+}
+
+export function finish(ctx: RoomContext, winner: "CITIZEN" | "KILLER", reason: string, now: number): void {
+  const state = ctx.state;
+  const id = killerId(ctx);
+  const killer = id ? state.players.get(id) : undefined;
+  state.phase = "RESULT";
+  state.winner = winner;
+  state.resultText = reason;
+  state.killerName = killer ? `${displayName(killer)} (${killer.nickname})` : "(퇴장함)";
+  state.phaseEndsAt = now + RESULT_MS;
+  state.blackout = false;
+  ctx.votes.clear();
+  state.votesCast = 0;
+  ctx.announcements.push(`[게임 종료] ${winner === "CITIZEN" ? "시민 승리" : "살인마 승리"} — ${reason} 살인마는 ${state.killerName}였습니다.`);
+}
+
+/** 매 틱 승패 판정. RESULT 로 넘어가면 true. */
+export function checkWin(ctx: RoomContext, now: number): boolean {
+  const state = ctx.state;
+  if (state.phase !== "PLAYING" && state.phase !== "DEDUCTION") return false;
+  const kId = killerId(ctx);
+  if (!kId) return false; // 살인마 통보 전(시작 직후 3초)
+  if (!state.players.has(kId)) {
+    finish(ctx, "CITIZEN", "살인마가 게임을 떠났습니다.", now);
+    return true;
+  }
+  const deaths = totalDeaths(ctx);
+  if (deaths >= state.killWinDeaths) {
+    finish(ctx, "KILLER", `NPC와 플레이어 합산 ${deaths}명이 사망했습니다.`, now);
+    return true;
+  }
+  const citizensAlive = [...state.players.values()].filter((p) => p.isAlive && p.sessionId !== kId).length;
+  if (citizensAlive === 0) {
+    finish(ctx, "KILLER", "살아남은 시민이 없습니다.", now);
+    return true;
+  }
+  if (state.phase === "PLAYING") {
+    if (state.corpses.size > 0) state.phaseEndsAt = 0;
+    else if (state.phaseEndsAt > 0 && now >= state.phaseEndsAt) {
+      finish(ctx, "CITIZEN", "살인마가 5분 안에 첫 살인을 하지 못했습니다.", now);
+      return true;
+    }
+  }
+  if (state.phase === "DEDUCTION" && now >= state.phaseEndsAt) {
+    resolveVotes(ctx, now);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 1층 추리대: NPC 사망이 방 설정 수(1~3) 이상이면 열린다.
+ * 생존자 3명 이상(생존자가 3명 이하면 2명)이 추리대 주변에 모여야 소집된다. 한 게임에 단 1회.
+ */
+export function callDeduction(ctx: RoomContext, player: PlayerState, now: number): ActionResult {
+  const state = ctx.state;
+  if (state.phase !== "PLAYING") return result("게임 진행 중에만 추리를 시작할 수 있습니다.");
+  if (!player.isAlive) return result("유령은 추리대를 쓸 수 없습니다.");
+  if (state.deductionUsed) return result("이번 게임의 추리 기회는 이미 사용했습니다.");
+  const mark = LANDMARKS.find((item) => item.kind === "deduction");
+  const nearTable = (p: PlayerState) => Boolean(mark && p.floor === mark.floor && Math.hypot(mark.x - p.x, mark.y - p.y) <= GATHER_RADIUS);
+  if (!nearTable(player)) return result("1층 추리대에 더 가까이 가야 합니다.");
+  const dead = npcDeaths(ctx);
+  if (dead < state.deductionMinNpc) return result(`NPC ${state.deductionMinNpc}명 이상 사망해야 추리대가 열립니다. (현재 ${dead}명)`);
+  const alive = [...state.players.values()].filter((p) => p.isAlive);
+  const need = alive.length > 3 ? 3 : 2;
+  const gathered = alive.filter(nearTable).length;
+  if (gathered < need) return result(`추리대 주변에 생존자 ${need}명 이상 모여야 합니다. (현재 ${gathered}명)`);
+  state.phase = "DEDUCTION";
+  state.phaseEndsAt = now + DEDUCTION_MS;
+  state.deductionUsed = true;
+  ctx.votes.clear();
+  state.votesCast = 0;
+  ctx.announcements.push(`${displayName(player)}님이 추리를 소집했습니다. 단 한 번의 기회! 90초 안에 살인마를 지목하세요. (틀리거나 동점이면 살인마 승리)`);
+  return result("추리를 소집했습니다.");
+}
+
+export function castVote(ctx: RoomContext, voter: PlayerState, targetId: unknown, now: number): ActionResult {
+  const state = ctx.state;
+  if (state.phase !== "DEDUCTION") return result("투표 시간이 아닙니다.");
+  if (!voter.isAlive) return result("유령은 투표할 수 없습니다.");
+  const target = typeof targetId === "string" ? state.players.get(targetId) : undefined;
+  if (!target || !target.isAlive || target.sessionId === voter.sessionId) return result("살아 있는 다른 플레이어를 지목하세요.");
+  ctx.votes.set(voter.sessionId, target.sessionId);
+  const alive = [...state.players.values()].filter((p) => p.isAlive);
+  for (const id of [...ctx.votes.keys()]) if (!alive.some((p) => p.sessionId === id)) ctx.votes.delete(id);
+  state.votesCast = ctx.votes.size;
+  if (ctx.votes.size >= alive.length) resolveVotes(ctx, now);
+  return result(`${displayName(target)}을(를) 지목했습니다.`);
+}
+
+/** 단판 판정: 최다 득표자가 살인마면 시민 승리, 오추리·동점·무투표는 즉시 살인마 승리 */
+export function resolveVotes(ctx: RoomContext, now: number): void {
+  const state = ctx.state;
+  const tally = new Map<string, number>();
+  for (const target of ctx.votes.values()) tally.set(target, (tally.get(target) ?? 0) + 1);
+  const ranked = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 0) {
+    finish(ctx, "KILLER", "아무도 지목하지 않아 추리에 실패했습니다.", now);
+    return;
+  }
+  if (ranked[1] && ranked[1][1] === ranked[0][1]) {
+    finish(ctx, "KILLER", "동점 투표로 추리에 실패했습니다.", now);
+    return;
+  }
+  const accused = state.players.get(ranked[0][0]);
+  const name = accused ? displayName(accused) : "지목된 사람";
+  if (ctx.killers.get(ranked[0][0]) === true) finish(ctx, "CITIZEN", `추리 성공! ${name}이(가) 살인마였습니다.`, now);
+  else finish(ctx, "KILLER", `오추리! ${name}은(는) 살인마가 아니었습니다.`, now);
+}

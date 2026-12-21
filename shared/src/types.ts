@@ -1,0 +1,268 @@
+export const FLOOR_IDS = ["OUTDOOR", "FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP"] as const;
+export type FloorId = (typeof FLOOR_IDS)[number];
+
+export const PHASES = ["LOBBY", "PLAYING", "DEDUCTION", "RESULT"] as const;
+export type Phase = (typeof PHASES)[number];
+
+export const PLAYER_KILL_MODES = ["FORBIDDEN", "ALLOWED"] as const;
+export type PlayerKillMode = (typeof PLAYER_KILL_MODES)[number];
+
+export const GENDERS = ["MALE", "FEMALE"] as const;
+export type Gender = (typeof GENDERS)[number];
+
+export const JOB_IDS = [
+  "DOCTOR",
+  "POLICE",
+  "MED_STUDENT",
+  "DETECTIVE",
+  "REPORTER",
+  "OFFICE_WORKER",
+  "HOUSEWIFE",
+  "STUDENT",
+  "SOLDIER",
+] as const;
+export type JobId = (typeof JOB_IDS)[number];
+
+export const CHAT_CHANNELS = ["SURVIVOR", "GHOST", "SYSTEM"] as const;
+export type ChatChannel = (typeof CHAT_CHANNELS)[number];
+
+export interface JobDef {
+  id: JobId;
+  name: string;
+  genders: readonly Gender[];
+  ageRange: readonly [number, number];
+  passive: string;
+  color: string;
+}
+
+export interface Profile {
+  characterName: string;
+  age: number;
+  gender: Gender;
+  job: JobId;
+}
+
+export interface InventorySlotView {
+  uid: string;
+  itemId: string;
+  usesLeft: number;
+  equipped: boolean;
+}
+
+export interface PlayerView {
+  /** 서버 시야(StateView) 안이라 위치를 알고 있으면 true */
+  inSight: boolean;
+  sessionId: string;
+  nickname: string;
+  x: number;
+  y: number;
+  floor: FloorId;
+  color: string;
+  isAlive: boolean;
+  isHost: boolean;
+  characterName: string;
+  age: number;
+  gender: Gender | "";
+  job: JobId | "";
+  profileReady: boolean;
+  hasMud: boolean;
+  hasDust: boolean;
+  hasBlood: boolean;
+  /** 세탁 후 옷이 젖어 있음 (본인만 수신) */
+  isWet: boolean;
+  farmingUntil: number;
+  inventory: InventorySlotView[];
+}
+
+export interface NpcView {
+  /** 서버 시야(StateView) 안이라 위치를 알고 있으면 true */
+  inSight: boolean;
+  id: string;
+  name: string;
+  floor: FloorId;
+  x: number;
+  y: number;
+  patrol: boolean;
+  isAlive: boolean;
+}
+
+export interface FarmSpotView {
+  id: string;
+  floor: FloorId;
+  x: number;
+  y: number;
+  label: string;
+  stock: number;
+}
+
+export interface TrashBinView {
+  /** 시야 안이라 내용물을 받은 경우 true */
+  itemsKnown: boolean;
+  id: string;
+  floor: FloorId;
+  x: number;
+  y: number;
+  label: string;
+  items: InventorySlotView[];
+}
+
+export interface CorpseView {
+  /** 서버 시야(StateView) 안이라 위치를 알고 있으면 true */
+  inSight: boolean;
+  id: string;
+  victimId: string;
+  name: string;
+  isNpc: boolean;
+  floor: FloorId;
+  x: number;
+  y: number;
+  hasBloodPuddle: boolean;
+  /** 총기를 다 쓰고 시체 옆에 버린 무기 id (없으면 "") */
+  droppedWeapon: string;
+}
+
+export interface BombView {
+  /** 서버 시야(StateView) 안이라 위치를 알고 있으면 true */
+  inSight: boolean;
+  id: string;
+  kind: "time_bomb" | "remote_bomb";
+  floor: FloorId;
+  x: number;
+  y: number;
+  detonateAt: number;
+}
+
+export interface DoorView {
+  id: string;
+  open: boolean;
+}
+
+export interface RoomView {
+  phase: Phase;
+  playerKillMode: PlayerKillMode;
+  roomCode: string;
+  playerKillUsed: boolean;
+  phaseEndsAt: number;
+  /** 정전 중이면 true. 누군가 차단기를 올릴 때까지 유지된다. */
+  blackout: boolean;
+  /** 한 게임당 1회뿐인 추리를 이미 썼는지 */
+  deductionUsed: boolean;
+  /** 추리대가 열리는 NPC 사망 수 (방장 설정 1~3) */
+  deductionMinNpc: number;
+  /** NPC+플레이어 합산 사망이 이 수에 닿으면 살인마 승리 */
+  killWinDeaths: number;
+  deductionReadyAt: number;
+  votesCast: number;
+  winner: "" | "CITIZEN" | "KILLER";
+  resultText: string;
+  killerName: string;
+  players: PlayerView[];
+  npcs: NpcView[];
+  farmSpots: FarmSpotView[];
+  trashBins: TrashBinView[];
+  corpses: CorpseView[];
+  bombs: BombView[];
+  doors: DoorView[];
+}
+
+/** 원격폭탄 위치는 설치자 본인에게만 개인 메시지로 전달한다. */
+export interface MyBombMessage {
+  bomb: { floor: FloorId; x: number; y: number } | null;
+}
+
+/** 추리 수첩에 자동 기록되는 조사 결과 */
+export interface ClueMessage {
+  text: string;
+  at: number;
+}
+
+export interface FriskResultMessage {
+  targetName: string;
+  items: string[];
+  until: number;
+}
+
+export interface CoopRequestMessage {
+  fromName: string;
+  expires: number;
+}
+
+export interface SurveillanceMessage {
+  until: number;
+  pings: Array<{ floor: FloorId; x: number; y: number }>;
+}
+
+/** 살인 직후 은신 선택 기회 / 은신 상태 (살인마 본인에게만) */
+export interface StealthMessage {
+  offerUntil: number;
+  stealthUntil: number;
+}
+
+/** 살인 쿨타임은 살인마 본인에게만 개인 메시지로 알린다. */
+export interface KillCooldownMessage {
+  until: number;
+}
+
+export interface FlashlightMessage {
+  until: number;
+}
+
+export interface IdentityMessage {
+  isKiller: boolean;
+}
+
+export interface ChatMessage {
+  channel: ChatChannel;
+  sender: string;
+  text: string;
+  at: number;
+}
+
+export interface NoticeMessage {
+  text: string;
+}
+
+export const ARENA = { width: 1200, height: 800 } as const;
+export const PLAYER_SIZE = 32;
+export const BASE_SPEED = 180;
+export const STUDENT_SPEED_BONUS = 1.05;
+export const MAX_PLAYERS = 6;
+/** 시작 최소 인원. 기획은 4~6인이지만 2창 테스트를 위해 2명부터 허용 (1명이면 시민이 없어 즉시 종료됨) */
+export const MIN_PLAYERS = 2;
+export const NICKNAME_MAX = 10;
+export const CHAT_MAX = 80;
+
+export const PLAYER_COLORS = ["#38bdf8", "#f472b6", "#facc15", "#34d399", "#fb7185", "#a78bfa"] as const;
+
+export const ROOM_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+export function isRoomCode(value: string): boolean {
+  return new RegExp(`^[${ROOM_CODE_CHARS}]{4}$`).test(value);
+}
+
+export function makeRoomCode(): string {
+  let code = "";
+  for (let i = 0; i < 4; i += 1) {
+    code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
+  }
+  return code;
+}
+
+export function sanitizeNickname(raw: unknown): string {
+  const text = typeof raw === "string" ? raw.trim().slice(0, NICKNAME_MAX) : "";
+  return text || "손님";
+}
+
+export function isPlayerKillMode(value: unknown): value is PlayerKillMode {
+  return value === "FORBIDDEN" || value === "ALLOWED";
+}
+
+export function killModeLabel(mode: PlayerKillMode): string {
+  return mode === "FORBIDDEN" ? "플레이어 살인 금지" : "플레이어 살인 가능 (군인·총기 소지자 근접 면역)";
+}
+
+export function genderLabel(gender: Gender | ""): string {
+  if (gender === "MALE") return "남성";
+  if (gender === "FEMALE") return "여성";
+  return "-";
+}

@@ -1,0 +1,15 @@
+node_modules
+dist
+.DS_Store
+*.local
+.vite
+.env
+
+# 배포 도구가 만드는 파일 (비밀 정보 포함, 올리지 않음)
+.colyseus-cloud.json
+.wrangler
+
+# 게임 코드가 아닌 참고·보관 파일 (저장소에 올리지 않음)
+/2.html
+/Claude outputs/
+/mystery-nostalgia-multiplayer/

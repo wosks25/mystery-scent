@@ -1,0 +1,127 @@
+import { schema, t, type SchemaType } from "@colyseus/schema";
+
+/**
+ * 서버 권위 시야 (StateView) 등급
+ * - 태그 없음: 모두에게 전송
+ * - .view()          : 시야 안에 있을 때만 (VisionSystem 이 매 틱 add/remove)
+ * - .view(OWNER_TAG) : 본인에게만
+ */
+export const OWNER_TAG = 1;
+
+export const ItemSlotState = schema({
+  uid: t.string().default(""),
+  itemId: t.string().default(""),
+  usesLeft: t.number().default(-1),
+  equipped: t.boolean().default(false),
+}, "ItemSlotState");
+export type ItemSlotState = SchemaType<typeof ItemSlotState>;
+
+export const PlayerState = schema({
+  sessionId: t.string().default(""),
+  nickname: t.string().default(""),
+  x: t.number().default(0).view(),
+  y: t.number().default(0).view(),
+  floor: t.string().default("FLOOR_1").view(),
+  color: t.string().default("#38bdf8"),
+  hasMud: t.boolean().default(false).view(OWNER_TAG),
+  hasDust: t.boolean().default(false).view(OWNER_TAG),
+  hasBlood: t.boolean().default(false).view(OWNER_TAG),
+  isWet: t.boolean().default(false).view(OWNER_TAG),
+  farmingUntil: t.number().default(0).view(OWNER_TAG),
+  isAlive: t.boolean().default(true),
+  isHost: t.boolean().default(false),
+  characterName: t.string().default(""),
+  age: t.number().default(0).view(OWNER_TAG),
+  gender: t.string().default(""),
+  job: t.string().default("").view(OWNER_TAG),
+  profileReady: t.boolean().default(false),
+  inventory: t.array(ItemSlotState).view(OWNER_TAG),
+}, "PlayerState");
+export type PlayerState = SchemaType<typeof PlayerState>;
+
+export const NpcState = schema({
+  id: t.string().default(""),
+  name: t.string().default(""),
+  floor: t.string().default("FLOOR_1").view(),
+  x: t.number().default(0).view(),
+  y: t.number().default(0).view(),
+  patrol: t.boolean().default(false),
+  isAlive: t.boolean().default(true),
+}, "NpcState");
+export type NpcState = SchemaType<typeof NpcState>;
+
+export const FarmSpotState = schema({
+  id: t.string().default(""),
+  floor: t.string().default("FLOOR_1"),
+  x: t.number().default(0),
+  y: t.number().default(0),
+  label: t.string().default(""),
+  stock: t.number().default(0),
+}, "FarmSpotState");
+export type FarmSpotState = SchemaType<typeof FarmSpotState>;
+
+export const TrashBinState = schema({
+  id: t.string().default(""),
+  floor: t.string().default("FLOOR_1"),
+  x: t.number().default(0),
+  y: t.number().default(0),
+  label: t.string().default(""),
+  items: t.array(ItemSlotState).view(),
+}, "TrashBinState");
+export type TrashBinState = SchemaType<typeof TrashBinState>;
+
+export const CorpseState = schema({
+  id: t.string().default(""),
+  victimId: t.string().default(""),
+  name: t.string().default(""),
+  isNpc: t.boolean().default(false),
+  floor: t.string().default("FLOOR_1").view(),
+  x: t.number().default(0).view(),
+  y: t.number().default(0).view(),
+  hasBloodPuddle: t.boolean().default(false).view(),
+  droppedWeapon: t.string().default("").view(),
+}, "CorpseState");
+export type CorpseState = SchemaType<typeof CorpseState>;
+
+export const BombState = schema({
+  id: t.string().default(""),
+  kind: t.string().default("time_bomb").view(),
+  floor: t.string().default("FLOOR_1").view(),
+  x: t.number().default(0).view(),
+  y: t.number().default(0).view(),
+  detonateAt: t.number().default(0).view(),
+}, "BombState");
+export type BombState = SchemaType<typeof BombState>;
+
+export const DoorState = schema({
+  id: t.string().default(""),
+  open: t.boolean().default(false),
+}, "DoorState");
+export type DoorState = SchemaType<typeof DoorState>;
+
+export const GameState = schema({
+  phase: t.string().default("LOBBY"),
+  playerKillMode: t.string().default("ALLOWED"),
+  roomCode: t.string().default(""),
+  playerKillUsed: t.boolean().default(false),
+  /** PLAYING: 첫 살인 제한 시각(0이면 해제) / DEDUCTION: 투표 마감 / RESULT: 로비 복귀 시각 */
+  phaseEndsAt: t.number().default(0),
+  blackout: t.boolean().default(false),
+  deductionUsed: t.boolean().default(false),
+  deductionMinNpc: t.number().default(1),
+  killWinDeaths: t.number().default(5),
+  deductionReadyAt: t.number().default(0),
+  votesCast: t.number().default(0),
+  winner: t.string().default(""),
+  resultText: t.string().default(""),
+  /** RESULT 단계에서만 채워진다. */
+  killerName: t.string().default(""),
+  players: t.map(PlayerState),
+  npcs: t.map(NpcState),
+  farmSpots: t.map(FarmSpotState),
+  trashBins: t.map(TrashBinState),
+  corpses: t.map(CorpseState),
+  bombs: t.map(BombState),
+  doors: t.map(DoorState),
+}, "GameState");
+export type GameState = SchemaType<typeof GameState>;

@@ -1,0 +1,231 @@
+import { useState } from "react";
+import { killModeLabel, type ChatMessage, type ClueMessage, type IdentityMessage, type PlayerKillMode, type PlayerView, type RoomView } from "@mystery/shared";
+import { eventBus, type SelectedActor } from "../bridge/EventBus";
+import { InventoryPanel } from "./InventoryPanel";
+import { Notebook } from "./Notebook";
+
+interface SidePanelProps {
+  status: "idle" | "connecting" | "inroom" | "error";
+  error?: string;
+  room: RoomView | null;
+  me: PlayerView | null;
+  identity: IdentityMessage | null;
+  selected: SelectedActor | null;
+  chats: ChatMessage[];
+  hasRemoteBomb: boolean;
+  clues: ClueMessage[];
+  killReadyAt: number;
+}
+
+export function SidePanel({ status, error, room, me, identity, selected, chats, hasRemoteBomb, clues, killReadyAt }: SidePanelProps) {
+  const [nickname, setNickname] = useState("민수");
+  const [code, setCode] = useState("");
+  const [draft, setDraft] = useState("");
+  const inRoom = status === "inroom" && room;
+  const playing = Boolean(inRoom && (room.phase === "PLAYING" || room.phase === "DEDUCTION"));
+  const channel = me && !me.isAlive ? "GHOST" : "SURVIVOR";
+
+  return (
+    <aside className="flex h-full w-full shrink-0 sm:w-[340px] flex-col border-l border-slate-800 bg-slate-900">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+        {!inRoom && (
+          <form className="space-y-3" onSubmit={(event) => event.preventDefault()}>
+            <h2 className="text-sm font-extrabold text-amber-300">방 입장</h2>
+            <label className="block text-[11px] text-slate-400">
+              닉네임
+              <input
+                value={nickname}
+                maxLength={10}
+                onChange={(event) => setNickname(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={status === "connecting"}
+              onClick={() => eventBus.emit("ui:create", { nickname })}
+              className="w-full rounded-xl bg-amber-500 py-2.5 text-sm font-extrabold text-slate-950 disabled:opacity-50"
+            >
+              방 만들기
+            </button>
+            <div className="flex gap-2">
+              <input
+                value={code}
+                maxLength={4}
+                placeholder="코드 4자리"
+                onChange={(event) => setCode(event.target.value.toUpperCase())}
+                className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm uppercase text-white outline-none"
+              />
+              <button
+                type="button"
+                disabled={status === "connecting" || code.trim().length !== 4}
+                onClick={() => eventBus.emit("ui:join", { nickname, code })}
+                className="rounded-lg bg-indigo-600 px-3 text-xs font-bold text-white disabled:opacity-50"
+              >
+                참가
+              </button>
+            </div>
+            {status === "connecting" && <p className="text-xs text-indigo-300">연결 중...</p>}
+            {error && <p className="text-xs text-rose-300">{error}</p>}
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              이동 확인은 일반 창과 시크릿 창에서 같은 방 코드로 입장하세요. 정식 인원은 4~6명입니다.
+            </p>
+          </form>
+        )}
+
+        {inRoom && (
+          <>
+            <section>
+              <h2 className="mb-2 text-xs font-bold text-slate-400">입장 {room.players.length}/6</h2>
+              <ul className="flex flex-wrap gap-1.5">
+                {room.players.map((player) => (
+                  <li key={player.sessionId} className="rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-200">
+                    {player.isHost ? "방장 " : ""}{player.nickname}{player.profileReady ? ` · ${player.characterName}` : ""}{player.isAlive ? "" : " · 유령"}
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {inRoom && me && (
+              <InventoryPanel room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} />
+            )}
+            {inRoom && me && room.phase !== "LOBBY" && <Notebook clues={clues} />}
+
+            <section className="rounded-xl border border-slate-700 bg-slate-950 p-3">
+              <h2 className="text-xs font-extrabold text-slate-200">멀티 규칙 · 플레이어 살인</h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                방장만 시작 전에 고릅니다. 금지 모드에서는 NPC만 노릴 수 있습니다. 가능 모드에서도 군인·총기 소지자는 근접 살해할 수 없습니다.
+              </p>
+              <div className="mt-2 space-y-1.5">
+                <ModeOption
+                  mode="FORBIDDEN"
+                  current={room.playerKillMode}
+                  disabled={!me?.isHost || playing}
+                  title="플레이어 살인 금지"
+                  detail="플레이어를 죽일 수 없습니다."
+                />
+                <ModeOption
+                  mode="ALLOWED"
+                  current={room.playerKillMode}
+                  disabled={!me?.isHost || playing}
+                  title="플레이어 살인 가능"
+                  detail="NPC와 동일하게 살인 횟수로 인정됩니다."
+                />
+              </div>
+              {!me?.isHost && <p className="mt-2 text-[11px] text-indigo-300">방장이 고른 규칙: {killModeLabel(room.playerKillMode)}</p>}
+              <h3 className="mt-3 text-xs font-extrabold text-slate-200">추리대가 열리는 NPC 사망 수</h3>
+              <div className="mt-1.5 flex gap-1.5">
+                {[1, 2, 3].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={!me?.isHost || playing}
+                    onClick={() => eventBus.emit("ui:setDeductionMin", { value })}
+                    className={`flex-1 rounded-lg border py-1 text-xs font-bold disabled:cursor-default ${room.deductionMinNpc === value ? "border-amber-500 bg-amber-500/15 text-amber-200" : "border-slate-800 text-slate-400"}`}
+                  >
+                    {value}명
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {room.phase === "LOBBY" && me?.isHost && (
+              <button type="button" onClick={() => eventBus.emit("ui:start", null)} className="w-full rounded-xl bg-amber-500 py-2.5 text-sm font-extrabold text-slate-950">
+                게임 시작
+              </button>
+            )}
+            {room.phase === "LOBBY" && !me?.isHost && (
+              <p className="text-xs text-slate-400">방장이 시작할 때까지 대기합니다. WASD 또는 방향키로 움직일 수 있습니다.</p>
+            )}
+            {playing && (
+              <div className="flex gap-2">
+                <button type="button" onClick={() => eventBus.emit("ui:setAlive", { alive: false })} className="flex-1 rounded-lg bg-violet-900 px-2 py-1.5 text-[11px] font-bold text-violet-100">
+                  사망 처리 (채팅 테스트)
+                </button>
+                <button type="button" onClick={() => eventBus.emit("ui:setAlive", { alive: true })} className="flex-1 rounded-lg bg-slate-800 px-2 py-1.5 text-[11px] font-bold text-slate-200">
+                  부활 (테스트)
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="flex h-56 flex-col border-t border-slate-800 p-3">
+        <div className="mb-1 text-[11px] font-bold text-slate-400">
+          {channel === "GHOST" ? "유령 채팅" : "생존자 채팅"}
+        </div>
+        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto text-xs">
+          {chats.length === 0 && <p className="text-slate-600">메시지가 없습니다.</p>}
+          {chats.map((message, index) => (
+            <p key={`${message.at}-${index}`} className={message.channel === "GHOST" ? "text-violet-200" : message.channel === "SYSTEM" ? "text-amber-200" : "text-slate-200"}>
+              <span className="text-slate-500">[{channelTag(message.channel)}]</span> {message.sender}: {message.text}
+            </p>
+          ))}
+        </div>
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const text = draft.trim();
+            if (!text || !inRoom) return;
+            eventBus.emit("ui:chat", { text });
+            setDraft("");
+          }}
+        >
+          <input
+            value={draft}
+            maxLength={80}
+            disabled={!inRoom}
+            placeholder={inRoom ? "메시지" : "입장 후 채팅"}
+            onChange={(event) => setDraft(event.target.value)}
+            onFocus={() => eventBus.emit("ui:chatFocus", true)}
+            onBlur={() => eventBus.emit("ui:chatFocus", false)}
+            className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white outline-none"
+          />
+          <button type="submit" disabled={!inRoom} className="rounded-lg bg-slate-700 px-2 text-[11px] font-bold text-white disabled:opacity-40">
+            전송
+          </button>
+        </form>
+      </div>
+    </aside>
+  );
+}
+
+function ModeOption({
+  mode,
+  current,
+  disabled,
+  title,
+  detail,
+}: {
+  mode: PlayerKillMode;
+  current: PlayerKillMode;
+  disabled: boolean;
+  title: string;
+  detail: string;
+}) {
+  const selected = current === mode;
+  return (
+    <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2 py-1.5 ${selected ? "border-amber-500/70 bg-amber-500/10" : "border-slate-800"} ${disabled ? "cursor-default" : ""}`}>
+      <input
+        type="radio"
+        name="playerKillMode"
+        className="mt-1"
+        checked={selected}
+        disabled={disabled}
+        onChange={() => eventBus.emit("ui:setKillMode", mode)}
+      />
+      <span>
+        <span className="block text-xs font-bold text-slate-100">{title}</span>
+        <span className="block text-[11px] text-slate-500">{detail}</span>
+      </span>
+    </label>
+  );
+}
+
+function channelTag(channel: ChatMessage["channel"]): string {
+  if (channel === "GHOST") return "유령";
+  if (channel === "SYSTEM") return "시스템";
+  return "생존";
+}

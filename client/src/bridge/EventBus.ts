@@ -1,0 +1,114 @@
+import type {
+  ChatMessage,
+  ClueMessage,
+  CoopRequestMessage,
+  FlashlightMessage,
+  FloorId,
+  FriskResultMessage,
+  IdentityMessage,
+  KillCooldownMessage,
+  StealthMessage,
+  MyBombMessage,
+  NoticeMessage,
+  PlayerKillMode,
+  RoomView,
+  SurveillanceMessage,
+} from "@mystery/shared";
+
+export interface NearbyPortal {
+  id: string;
+  kind: "left" | "right" | "elevator" | "gate";
+  label: string;
+  floor: FloorId;
+}
+
+export type NearbyTarget =
+  | { type: "portal"; portal: NearbyPortal; label: string }
+  | { type: "farm"; spotId: string; label: string; stock: number }
+  | { type: "trash"; binId: string; label: string }
+  | { type: "corpse"; corpseId: string; label: string; hasBloodPuddle: boolean }
+  | { type: "door"; doorId: string; label: string; open: boolean }
+  | { type: "landmark"; kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink"; label: string };
+
+export interface SelectedActor {
+  type: "npc" | "player";
+  id: string;
+  name: string;
+}
+
+export interface BusEvents {
+  state: RoomView;
+  session: { sessionId: string };
+  identity: IdentityMessage;
+  chat: ChatMessage;
+  notice: NoticeMessage;
+  myBomb: MyBombMessage;
+  clue: ClueMessage;
+  friskResult: FriskResultMessage;
+  coopRequest: CoopRequestMessage;
+  surveillance: SurveillanceMessage;
+  flashlight: FlashlightMessage;
+  killCooldown: KillCooldownMessage;
+  stealth: StealthMessage;
+  "net:status": { status: "idle" | "connecting" | "inroom" | "error"; error?: string };
+  input: { x: number; y: number };
+  "ui:toggleProfile": null;
+  "ui:chatFocus": boolean;
+  "ui:create": { nickname: string };
+  "ui:join": { nickname: string; code: string };
+  "ui:setKillMode": PlayerKillMode;
+  "ui:start": null;
+  "ui:chat": { text: string };
+  "ui:setAlive": { alive: boolean };
+  "ui:leave": null;
+  "ui:travel": { portalId: string; destFloor: FloorId };
+  "ui:farm": { spotId: string };
+  "ui:trashDrop": { binId: string; slotUid: string };
+  "ui:trashTake": { binId: string; slotUid: string };
+  "ui:useItem": { slotUid: string; targetType: "npc" | "player" | "corpse" | "slot" | "none"; targetId: string };
+  "ui:inspectCorpse": { corpseId: string };
+  "ui:toggleDoor": { doorId: string };
+  "ui:wash": null;
+  "ui:fuse": null;
+  "ui:breaker": null;
+  "ui:sink": null;
+  "ui:give": { targetId: string; slotUid: string };
+  "ui:steal": { targetId: string };
+  "ui:stealth": null;
+  "ui:setDeductionMin": { value: number };
+  /** 모바일 가상 조이스틱 축 (-1~1) */
+  "ui:joystick": { x: number; y: number };
+  "ui:togglePanel": null;
+  "ui:callDeduction": null;
+  "ui:vote": { targetId: string };
+  "ui:coopReply": { accept: boolean };
+  nearby: NearbyTarget | null;
+  selected: SelectedActor | null;
+  "ui:interact": null;
+  "game:ready": null;
+}
+
+type Handler<T> = (payload: T) => void;
+
+class EventBus {
+  private handlers = new Map<keyof BusEvents, Set<Handler<never>>>();
+
+  on<K extends keyof BusEvents>(type: K, handler: Handler<BusEvents[K]>): () => void {
+    let set = this.handlers.get(type);
+    if (!set) {
+      set = new Set();
+      this.handlers.set(type, set);
+    }
+    const wrapped = handler as Handler<never>;
+    set.add(wrapped);
+    return () => set.delete(wrapped);
+  }
+
+  emit<K extends keyof BusEvents>(type: K, payload: BusEvents[K]): void {
+    const set = this.handlers.get(type);
+    if (!set) return;
+    for (const handler of [...set]) handler(payload as never);
+  }
+}
+
+export const eventBus = new EventBus();

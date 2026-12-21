@@ -1,0 +1,69 @@
+import type { FloorId, Room } from "@mystery/shared";
+import type Phaser from "phaser";
+
+/** tools/gen_assets.py 가 만든 client/public/assets 의 파일들 */
+const TEXTURES = [
+  "floor_wood", "floor_wood_dark", "floor_carpet_blue", "floor_carpet_red", "floor_carpet_green", "floor_carpet_purple",
+  "floor_tile", "floor_tile_mint", "floor_lobby", "floor_hall", "floor_concrete", "floor_asphalt", "floor_grass", "floor_cobble",
+  "wall", "door", "blood", "corpse_base", "corpse_cloth",
+  "prop_cabinet", "prop_cabinet_empty", "prop_trash", "prop_washer", "prop_fuse", "prop_breaker", "prop_table",
+  "prop_elevator", "prop_stairs", "prop_gate", "prop_timebomb", "prop_remotebomb",
+] as const;
+
+export const CHAR_FRAME = 32;
+export const DIRS = ["down", "left", "right", "up"] as const;
+export type Dir = (typeof DIRS)[number];
+
+export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
+  for (const key of TEXTURES) load.image(key, `assets/${key}.png`);
+  load.spritesheet("char_base", "assets/char_base.png", { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
+  load.spritesheet("char_cloth", "assets/char_cloth.png", { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
+}
+
+/** 방향별 걷기 애니메이션 (프레임: 서기 0, 걸음 1·2) */
+export function createAnimations(anims: Phaser.Animations.AnimationManager): void {
+  DIRS.forEach((dir, row) => {
+    for (const sheet of ["char_base", "char_cloth"]) {
+      const key = `${sheet}-walk-${dir}`;
+      if (anims.exists(key)) continue;
+      anims.create({
+        key,
+        frames: [1, 0, 2, 0].map((f) => ({ key: sheet, frame: row * 3 + f })),
+        frameRate: 9,
+        repeat: -1,
+      });
+    }
+  });
+}
+
+export function idleFrame(dir: Dir): number {
+  return DIRS.indexOf(dir) * 3;
+}
+
+const CORRIDOR: Record<FloorId, string> = {
+  OUTDOOR: "floor_grass",
+  FLOOR_1: "floor_lobby",
+  FLOOR_2: "floor_hall",
+  FLOOR_3: "floor_hall",
+  FLOOR_4: "floor_hall",
+  ROOFTOP: "floor_concrete",
+};
+
+export function corridorTexture(floor: FloorId): string {
+  return CORRIDOR[floor];
+}
+
+const CARPETS = ["floor_wood", "floor_carpet_blue", "floor_wood_dark", "floor_carpet_red", "floor_carpet_green"];
+
+export function roomTexture(room: Room): string {
+  const n = room.name;
+  if (n.includes("주차장")) return "floor_asphalt";
+  if (n.includes("광장")) return "floor_cobble";
+  if (n.includes("화장실") || n.includes("세탁실")) return "floor_tile_mint";
+  if (n.includes("식당") || n.includes("의무실")) return "floor_tile";
+  if (n.includes("창고") || n.includes("배전반") || n.includes("경비실")) return "floor_concrete";
+  if (n.includes("커피숍") || n.includes("자료실")) return "floor_wood_dark";
+  if (n.includes("관리실")) return "floor_carpet_purple";
+  const num = Number.parseInt(n, 10);
+  return Number.isFinite(num) ? CARPETS[num % CARPETS.length] : "floor_wood";
+}
