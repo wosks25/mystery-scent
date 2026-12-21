@@ -8,7 +8,7 @@ const TEXTURES = [
   "wall", "door", "blood", "corpse_base", "corpse_cloth",
   "prop_cabinet", "prop_cabinet_empty", "prop_trash", "prop_washer", "prop_fuse", "prop_breaker", "prop_table",
   "prop_elevator", "prop_stairs", "prop_gate", "prop_timebomb", "prop_remotebomb",
-  "mark_search", "mark_empty",
+  "mark_search", "mark_empty", "fx_scorch", "fx_burn", "fx_smoke",
 ] as const;
 
 export const CHAR_FRAME = 32;
@@ -19,6 +19,7 @@ export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
   for (const key of TEXTURES) load.image(key, `assets/${key}.png`);
   // tools/gen_furniture.py 가 만든 가구 그림 (furn_<종류>.png)
   for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, `assets/furn_${kind}.png`);
+  load.spritesheet("fx_fire", "assets/fx_fire.png", { frameWidth: 20, frameHeight: 28 });
   load.spritesheet("char_base", "assets/char_base.png", { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
   load.spritesheet("char_cloth", "assets/char_cloth.png", { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
 }
@@ -37,6 +38,12 @@ export function createAnimations(anims: Phaser.Animations.AnimationManager): voi
       });
     }
   });
+}
+
+/** 불길 깜빡임 애니메이션 */
+export function createFireAnimation(anims: Phaser.Animations.AnimationManager): void {
+  if (anims.exists("fx-fire")) return;
+  anims.create({ key: "fx-fire", frames: [0, 1, 2, 1].map((frame) => ({ key: "fx_fire", frame })), frameRate: 10, repeat: -1 });
 }
 
 export function idleFrame(dir: Dir): number {

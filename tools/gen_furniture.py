@@ -7,7 +7,7 @@
 """
 import random
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parent.parent / "client" / "public" / "assets"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -370,7 +370,71 @@ def mark_empty(d, w, h):
     mark_search(d, w, h, (120, 126, 140))
 
 
+# ───── 폭발 연출 ─────
+def fx_scorch():
+    """그을린 바닥·벽지: 검은 재와 갈색 탄 자국, 잔불 점 (64x64 반복 무늬)"""
+    S = 64
+    im = Image.new("RGBA", (S, S), (14, 11, 10, 215))
+    d = ImageDraw.Draw(im)
+    r = random.Random(5)
+    for _ in range(55):
+        x, y, rr = r.randint(0, S), r.randint(0, S), r.randint(3, 10)
+        col = r.choice([(30, 22, 17, 120), (6, 5, 5, 200), (22, 18, 16, 150), (36, 26, 18, 90)])
+        for ox in (-S, 0, S):
+            for oy in (-S, 0, S):
+                d.ellipse([x + ox - rr, y + oy - rr, x + ox + rr, y + oy + rr], fill=col)
+    im = im.filter(ImageFilter.GaussianBlur(1.6))
+    d = ImageDraw.Draw(im)
+    for _ in range(10):
+        x, y = r.randint(0, S - 1), r.randint(0, S - 1)
+        d.point([x, y], fill=(255, 120, 40, 210))
+    for _ in range(25):
+        x, y = r.randint(0, S - 1), r.randint(0, S - 1)
+        d.point([x, y], fill=(120, 114, 108, 160))  # 흰 재
+    im.save(OUT / "fx_scorch.png")
+
+
+def fx_burn():
+    """가구 위 탄 자국 (불규칙한 검은 얼룩)"""
+    S = 48
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    r = random.Random(9)
+    for _ in range(18):
+        rr = r.randint(5, 13)
+        x, y = S // 2 + r.randint(-12, 12), S // 2 + r.randint(-12, 12)
+        d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=(10, 8, 8, r.randint(150, 230)))
+    im.save(OUT / "fx_burn.png")
+
+
+def fx_fire():
+    """불길 3프레임 (각 20x28) 가로로 이어 붙인 스프라이트 시트"""
+    W, H = 20, 28
+    im = Image.new("RGBA", (W * 3, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for f in range(3):
+        ox = f * W
+        sway = (-2, 0, 2)[f]
+        d.polygon([(ox + 2, H - 2), (ox + W // 2 + sway, 2 + f), (ox + W - 2, H - 2)], fill=(230, 70, 20, 235))
+        d.polygon([(ox + 5, H - 3), (ox + W // 2 + sway, 9 + f), (ox + W - 5, H - 3)], fill=(255, 170, 40, 245))
+        d.polygon([(ox + 8, H - 3), (ox + W // 2 + sway // 2, 16), (ox + W - 8, H - 3)], fill=(255, 240, 150, 255))
+    im.save(OUT / "fx_fire.png")
+
+
+def fx_smoke():
+    S = 32
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for rr, a in ((15, 70), (11, 110), (7, 140)):
+        d.ellipse([S // 2 - rr, S // 2 - rr, S // 2 + rr, S // 2 + rr], fill=(70, 70, 74, a))
+    im.save(OUT / "fx_smoke.png")
+
+
 if __name__ == "__main__":
+    fx_scorch()
+    fx_burn()
+    fx_fire()
+    fx_smoke()
     for name, (w, h, fn) in KINDS.items():
         save(name, w, h, fn)
     for name, fn in (("mark_search", mark_search), ("mark_empty", mark_empty)):

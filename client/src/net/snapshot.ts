@@ -15,6 +15,7 @@ import {
   type Phase,
   type PlayerView,
   type RoomView,
+  type ScorchView,
   type TrashBinView,
 } from "@mystery/shared";
 
@@ -119,6 +120,7 @@ interface RawState {
   corpses?: { forEach: (fn: (corpse: RawCorpse, id: string) => void) => void };
   bombs?: { forEach: (fn: (bomb: RawBomb, id: string) => void) => void };
   doors?: { forEach: (fn: (door: { id: string; open: boolean }, id: string) => void) => void };
+  scorches?: { forEach: (fn: (scorch: { id: string; floor: string; room: string; at: number }, id: string) => void) => void };
 }
 
 export const EMPTY_ROOM: RoomView = {
@@ -143,6 +145,7 @@ export const EMPTY_ROOM: RoomView = {
   corpses: [],
   bombs: [],
   doors: [],
+  scorches: [],
 };
 
 function asPhase(value: string | undefined): Phase {
@@ -239,6 +242,11 @@ export function toRoomView(state: RawState | undefined): RoomView {
     });
   });
 
+  const scorches: ScorchView[] = [];
+  state.scorches?.forEach((scorch, id) => {
+    scorches.push({ id: scorch.id || id, floor: asFloor(scorch.floor), room: scorch.room, at: scorch.at });
+  });
+
   state.bombs?.forEach((bomb, id) => {
     bombs.push({
       id: bomb.id || id,
@@ -299,5 +307,6 @@ export function toRoomView(state: RawState | undefined): RoomView {
     corpses,
     bombs,
     doors,
+    scorches,
   };
 }

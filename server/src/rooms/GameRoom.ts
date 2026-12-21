@@ -253,6 +253,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     forgetClues(state.corpses.keys());
     state.corpses.clear();
     state.bombs.clear();
+    state.scorches.clear();
     state.npcs.clear();
     for (const def of NPCS) {
       const npc = new NpcState();

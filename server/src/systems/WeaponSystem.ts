@@ -16,6 +16,7 @@ import {
 import type { GameState, PlayerState } from "../schema/GameState";
 import { applyBloodExposure } from "./BloodSystem";
 import {
+  bombPlacementError,
   detonateRemoteBomb,
   hasRemoteBomb,
   plantDryIce,
@@ -80,6 +81,9 @@ export function useMurderWeapon(args: {
   const def = ITEMS[slot.itemId];
   if (def.category !== "MURDER_WEAPON") return fail("살해도구가 아닙니다.");
 
+  const placing = def.id === "time_bomb" || def.id === "dry_ice" || (def.id === "remote_bomb" && !hasRemoteBomb(ctx.bombs, actor.sessionId));
+  const placeError = placing ? bombPlacementError(actor) : null;
+  if (placeError) return fail(placeError);
   if (def.id === "time_bomb") {
     consumeSlot(actor, slotIndex);
     const bomb = plantTimeBomb(state, ctx.bombs, actor, now + (def.delaySec ?? 20) * 1000);

@@ -123,6 +123,15 @@ export interface CorpseView {
   droppedWeapon: string;
 }
 
+/** 폭발로 그을린 방 */
+export interface ScorchView {
+  id: string;
+  floor: FloorId;
+  room: string;
+  /** 폭발 시각 (ms) */
+  at: number;
+}
+
 export interface BombView {
   /** 서버 시야(StateView) 안이라 위치를 알고 있으면 true */
   inSight: boolean;
@@ -164,6 +173,7 @@ export interface RoomView {
   trashBins: TrashBinView[];
   corpses: CorpseView[];
   bombs: BombView[];
+  scorches: ScorchView[];
   doors: DoorView[];
 }
 

@@ -1,5 +1,5 @@
 import { BLAST_RADIUS, walledRoomAt, type FloorId, type ItemId, type MyBombMessage, type PlayerKillMode } from "@mystery/shared";
-import { BombState, type GameState, type PlayerState } from "../schema/GameState";
+import { BombState, ScorchState, type GameState, type PlayerState } from "../schema/GameState";
 import { killEntity, nextEntityId } from "./CorpseSystem";
 import { evaluatePlayerKill } from "./KillRuleSystem";
 import type { SoundAlert } from "./WeaponSystem";
@@ -20,6 +20,12 @@ export interface BombLedger {
   remote: Map<string, Spot>;
   /** 드라이아이스: 표식 없이 서버에만 존재 */
   dryIce: Array<Spot & { ownerId: string; at: number }>;
+}
+
+/** 폭탄·드라이아이스는 벽과 문으로 둘러싸인 방 안에만 놓을 수 있다. (복도·로비·옥상 바깥·야외 광장 불가) */
+export function bombPlacementError(actor: PlayerState): string | null {
+  if (walledRoomAt(actor.floor as FloorId, actor.x, actor.y)) return null;
+  return "폭탄은 방 안에만 설치할 수 있습니다. 복도·로비·옥상 바깥·야외에서는 쓸 수 없습니다.";
 }
 
 export function createBombLedger(): BombLedger {
@@ -99,6 +105,8 @@ function blast(state: GameState, spot: Spot, kind: ItemId, ownerId: string, blee
     floor === spot.floor && (room
       ? x >= room.x && x <= room.x + room.w && y >= room.y && y <= room.y + room.h
       : Math.hypot(x - spot.x, y - spot.y) <= BLAST_RADIUS);
+  // 폭발(드라이아이스 제외)이면 방이 그을린다: 바닥·벽지·가구가 검게 탄다.
+  if (room && kind !== "dry_ice") markScorched(state, spot.floor, room.name, now);
   let hits = 0;
   for (const npc of state.npcs.values()) {
     if (!npc.isAlive || !hit(npc.floor, npc.x, npc.y)) continue;
@@ -112,4 +120,19 @@ function blast(state: GameState, spot: Spot, kind: ItemId, ownerId: string, blee
     hits += 1;
   }
   return hits;
+}
+
+function markScorched(state: GameState, floor: FloorId, roomName: string, now: number): void {
+  const id = `${floor}:${roomName}`;
+  const existing = state.scorches.get(id);
+  if (existing) {
+    existing.at = now;
+    return;
+  }
+  const scorch = new ScorchState();
+  scorch.id = id;
+  scorch.floor = floor;
+  scorch.room = roomName;
+  scorch.at = now;
+  state.scorches.set(id, scorch);
 }

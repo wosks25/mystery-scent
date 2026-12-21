@@ -31,7 +31,8 @@ import Phaser from "phaser";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
 import { ActorSprite } from "./ActorSprite";
 import { LocalPrediction } from "./Prediction";
-import { createAnimations, preloadAssets } from "./assets";
+import { ScorchLayer } from "./ScorchLayer";
+import { createAnimations, createFireAnimation, preloadAssets } from "./assets";
 import { drawFloorScene, label as makeLabel } from "./WorldView";
 
 interface PropNode {
@@ -83,6 +84,7 @@ export class MainScene extends Phaser.Scene {
   /** 열린 문 id (서버 상태) — 내 캐릭터 예측 이동용 */
   private openDoors = new Set<string>();
   private readonly prediction = new LocalPrediction();
+  private scorchLayer?: ScorchLayer;
   private lastStepAt = 0;
   private lastMoveAt = 0;
   private sentAt = 0;
@@ -120,6 +122,8 @@ export class MainScene extends Phaser.Scene {
 
   create() {
     createAnimations(this.anims);
+    createFireAnimation(this.anims);
+    this.scorchLayer = new ScorchLayer(this);
     const keyboard = this.input.keyboard;
     if (keyboard) {
       this.cursors = keyboard.createCursorKeys();
@@ -263,6 +267,7 @@ export class MainScene extends Phaser.Scene {
 
   private drawFloor(floor: FloorId) {
     for (const node of this.mapNodes) node.destroy();
+    this.scorchLayer?.clear();
     this.mapNodes = drawFloorScene(this, floor);
     this.drawnFloor = floor;
   }
@@ -286,6 +291,7 @@ export class MainScene extends Phaser.Scene {
     this.syncDoors(view, floor);
     this.updateVision(me);
 
+    this.syncScorches(view, floor, me);
     this.syncProps(view, floor);
     this.syncCorpses(view, floor);
     this.syncBombs(view, floor);
@@ -407,6 +413,17 @@ export class MainScene extends Phaser.Scene {
       const rw = Math.min(wall.x + wall.w, right) - rx;
       const rh = Math.min(wall.y + wall.h, bottom) - ry;
       if (rw > 0 && rh > 0) shape.fillRect(rx, ry, rw, rh);
+    }
+  }
+
+  /** 폭발로 그을린 방. 방금 터졌고 내가 그 방 안이나 가까이 있으면 화면이 흔들린다. */
+  private syncScorches(view: RoomView, floor: FloorId, me: RoomView["players"][number] | undefined) {
+    const fresh = this.scorchLayer?.sync(view.scorches, floor, Date.now()) ?? [];
+    if (!me) return;
+    for (const room of fresh) {
+      const dx = Math.max(room.x - me.x, 0, me.x - (room.x + room.w));
+      const dy = Math.max(room.y - me.y, 0, me.y - (room.y + room.h));
+      if (Math.hypot(dx, dy) < 500) this.cameras.main.shake(450, 0.012);
     }
   }
 

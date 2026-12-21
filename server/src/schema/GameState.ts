@@ -95,6 +95,16 @@ export const BombState = schema({
 }, "BombState");
 export type BombState = SchemaType<typeof BombState>;
 
+/** 폭발로 그을린 방 (모두에게 공개: 폭발음은 원래 모두 듣는다). 판이 끝나면 지워진다. */
+export const ScorchState = schema({
+  id: t.string().default(""),
+  floor: t.string().default("FLOOR_1"),
+  room: t.string().default(""),
+  /** 폭발 시각 (불길·연기 연출용) */
+  at: t.number().default(0),
+}, "ScorchState");
+export type ScorchState = SchemaType<typeof ScorchState>;
+
 export const DoorState = schema({
   id: t.string().default(""),
   open: t.boolean().default(false),
@@ -125,5 +135,6 @@ export const GameState = schema({
   corpses: t.map(CorpseState),
   bombs: t.map(BombState),
   doors: t.map(DoorState),
+  scorches: t.map(ScorchState),
 }, "GameState");
 export type GameState = SchemaType<typeof GameState>;
