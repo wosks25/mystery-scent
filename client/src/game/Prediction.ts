@@ -1,13 +1,11 @@
 import { BASE_SPEED, PLAYER_RADIUS, STUDENT_SPEED_BONUS, moveBody, type FloorId, type Wall } from "@mystery/shared";
 
 /**
- * 서버 좌표와 이만큼 넘게 어긋나면(엘리베이터·계단 이동, 막힘 판정 차이) 바로 서버 좌표로 맞춘다.
- * 움직이는 중에는 서버 좌표가 지연만큼 뒤처져 있으므로 더 넉넉하게 본다.
+ * 안전장치: 멈춘 상태에서 서버 좌표와 이만큼 넘게, 이 시간 넘게 어긋나 있으면 서버 좌표로 맞춘다.
+ * (평소에는 서버가 warp 번호로 되돌림을 알려 주므로 거의 쓰이지 않는다)
  */
-const SNAP_DISTANCE = 72;
-const SNAP_DISTANCE_MOVING = 200;
-/** 멈춰 있을 때 서버 좌표로 끌어당기는 비율 (상태 수신 1회당) */
-const SETTLE_RATE = 0.3;
+const STUCK_DISTANCE = 120;
+const STUCK_MS = 2500;
 const SERVER_TICK_SEC = 0.02;
 /** 탭 전환 등으로 프레임이 크게 멈췄을 때 한 번에 움직이는 최대 시간 */
 const MAX_STEP_SEC = 0.25;
@@ -30,20 +28,33 @@ export class LocalPrediction {
     this.warp = -1;
   }
 
-  /** 서버 상태가 도착할 때 호출 */
-  reconcile(floor: FloorId, serverX: number, serverY: number, warp: number, moving: boolean): void {
-    const limit = moving ? SNAP_DISTANCE_MOVING : SNAP_DISTANCE;
-    if (this.warp !== warp || this.floor !== floor || Math.hypot(serverX - this.x, serverY - this.y) > limit) {
-      this.warp = warp;
-      this.floor = floor;
-      this.x = serverX;
-      this.y = serverY;
+  private apartSince = 0;
+
+  /**
+   * 서버 상태가 도착할 때 호출.
+   * 서버 좌표는 네트워크 지연만큼 늘 뒤처져 있으므로 평소에는 따라가지 않는다(= 뒤로 끌려가지 않음).
+   * 서버가 강제로 옮겼거나 막혀서 되돌렸을 때(warp 번호 변경), 층이 바뀌었을 때만 서버 좌표로 맞춘다.
+   */
+  reconcile(floor: FloorId, serverX: number, serverY: number, warp: number, moving: boolean, now: number): void {
+    if (this.warp !== warp || this.floor !== floor) {
+      this.snap(floor, serverX, serverY, warp);
       return;
     }
-    // 움직이는 동안 서버 좌표는 지연만큼 뒤처져 있으므로 끌어당기지 않는다.
-    if (moving) return;
-    this.x += (serverX - this.x) * SETTLE_RATE;
-    this.y += (serverY - this.y) * SETTLE_RATE;
+    const apart = !moving && Math.hypot(serverX - this.x, serverY - this.y) > STUCK_DISTANCE;
+    if (!apart) {
+      this.apartSince = 0;
+      return;
+    }
+    if (this.apartSince === 0) this.apartSince = now;
+    if (now - this.apartSince > STUCK_MS) this.snap(floor, serverX, serverY, warp);
+  }
+
+  private snap(floor: FloorId, x: number, y: number, warp: number): void {
+    this.warp = warp;
+    this.floor = floor;
+    this.x = x;
+    this.y = y;
+    this.apartSince = 0;
   }
 
   /** 매 프레임 호출. 서버 MovementSystem.integrate 와 같은 규칙. */

@@ -10,9 +10,11 @@ import { BASE_SPEED, PLAYER_RADIUS, STUDENT_SPEED_BONUS, moveBody, type FloorId,
  */
 
 /** 받아들이는 속도 여유 (네트워크 흔들림으로 메시지가 몰려 와도 거부하지 않도록) */
-const SPEED_SLACK = 1.3;
-/** 이동 예산 최대치(초). 오래 멈춰 있다가 한 번에 멀리 순간이동하는 것을 막는다. */
-const MAX_BUDGET_SEC = 0.6;
+const SPEED_SLACK = 1.35;
+/** 이동 예산 최대치(초). 네트워크가 1초쯤 막혔다 풀려도 따라잡을 수 있게 하되, 멀리 순간이동은 막는다. */
+const MAX_BUDGET_SEC = 1.2;
+/** 벽·문·가구에 막혀 클라이언트 위치와 이만큼 넘게 벌어지면 되돌림(warp)을 보낸다. */
+const CORRECTION_PX = 64;
 /** 충돌 검사 단위 거리(px) — 벽 두께보다 작아야 한다 */
 const SUB_STEP_PX = 8;
 
@@ -77,8 +79,10 @@ export function applyClientPosition(args: {
   budget.px -= allowed;
 
   const steps = Math.max(1, Math.ceil(allowed / SUB_STEP_PX));
-  let x = player.x;
-  let y = player.y;
+  const startX = player.x;
+  const startY = player.y;
+  let x = startX;
+  let y = startY;
   for (let i = 0; i < steps; i += 1) {
     const next = moveBody(player.floor as FloorId, x, y, dx / steps, dy / steps, PLAYER_RADIUS, args.allowKillerRoom, args.blockers);
     x = next.x;
@@ -86,4 +90,9 @@ export function applyClientPosition(args: {
   }
   player.x = x;
   player.y = y;
+
+  // 되돌림은 "막혀서" 크게 벌어졌을 때만. 예산 부족(네트워크 지연으로 몰려 온 경우)은
+  // 다음 메시지에서 따라잡으므로 되돌리지 않는다 → 화면이 뒤로 끌려가지 않는다.
+  const blockedHard = Math.hypot(x - startX, y - startY) < allowed * 0.5;
+  if (blockedHard && Math.hypot(tx - x, ty - y) > CORRECTION_PX) player.warp += 1;
 }

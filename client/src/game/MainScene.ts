@@ -52,6 +52,8 @@ const FURNITURE_BIAS = 24;
 const SETTLE_DELAY_MS = 500;
 /** 내 위치를 서버에 보내는 간격 (서버 틱과 같은 50ms) */
 const POS_SEND_MS = 50;
+/** 멈춘 뒤 서버가 덜 따라왔을 때 다시 보내는 간격 */
+const POS_RESEND_MS = 200;
 const PATROL_CLOTH = 0x3b82f6;
 
 export class MainScene extends Phaser.Scene {
@@ -208,12 +210,17 @@ export class MainScene extends Phaser.Scene {
     this.updateVision(this.predictedMe());
   }
 
-  /** 움직이는 동안 초당 20번, 멈추면 마지막 위치를 한 번 더 서버에 보낸다. */
+  /**
+   * 움직이는 동안 초당 20번 보낸다. 멈춘 뒤에도 서버 위치가 아직 내 위치와 다르면
+   * (네트워크 지연으로 서버가 덜 따라온 경우) 맞을 때까지 0.2초마다 다시 보낸다.
+   */
   private sendPosition(now: number, warp: number) {
     const { x, y, floor } = this.prediction;
-    if (!floor) return;
+    const me = this.me;
+    if (!floor || !me) return;
     const moved = Math.hypot(x - this.sentX, y - this.sentY) > 0.5;
-    if (!moved || now - this.sentAt < POS_SEND_MS) return;
+    const serverBehind = Math.hypot(x - me.x, y - me.y) > 1;
+    if (moved ? now - this.sentAt < POS_SEND_MS : !serverBehind || now - this.sentAt < POS_RESEND_MS) return;
     this.sentAt = now;
     this.sentX = x;
     this.sentY = y;
@@ -261,7 +268,7 @@ export class MainScene extends Phaser.Scene {
     this.me = serverMe;
     // 키를 뗀 직후에는 서버 좌표가 아직 따라오는 중이므로 잠시 '움직이는 중'으로 본다.
     const moving = this.axisX !== 0 || this.axisY !== 0 || performance.now() - this.lastMoveAt < SETTLE_DELAY_MS;
-    if (serverMe) this.prediction.reconcile(serverMe.floor, serverMe.x, serverMe.y, serverMe.warp, moving);
+    if (serverMe) this.prediction.reconcile(serverMe.floor, serverMe.x, serverMe.y, serverMe.warp, moving, performance.now());
     else this.prediction.reset();
     const me = this.predictedMe();
     const floor = me?.floor ?? "FLOOR_1";
