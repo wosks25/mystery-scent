@@ -326,7 +326,7 @@ const OPEN_FURNITURE: FurnitureDef[] = [
   ...at("OUTDOOR", [
     P("car", 140, 200), P("car", 260, 200), P("car", 500, 200), P("car", 620, 200),
     P("car", 1780, 200), P("car", 1900, 200), P("car", 2140, 200), P("car", 2260, 200),
-    P("fountain", 1200, 380),
+    P("fountain", 1200, 440),
     P("bench", 960, 560), P("bench", 1440, 560),
     P("vending", 1560, 80),
   ]),

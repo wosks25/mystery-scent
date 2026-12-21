@@ -442,6 +442,10 @@ export function moveBody(
   allowKillerRoom: boolean,
   extra: Wall[] = [],
 ): { x: number; y: number } {
+  // 안전장치: 이미 벽·가구에 겹쳐 있으면(도착 지점 배치 실수 등) 갇히지 않게 빠져나오는 이동은 허용한다.
+  if (blocked(floor, x, y, radius, allowKillerRoom, extra)) {
+    return { x: clamp(x + dx, radius, WORLD_W - radius), y: clamp(y + dy, radius, WORLD_H - radius) };
+  }
   let nextX = clamp(x + dx, radius, WORLD_W - radius);
   if (blocked(floor, nextX, y, radius, allowKillerRoom, extra)) nextX = x;
   let nextY = clamp(y + dy, radius, WORLD_H - radius);
