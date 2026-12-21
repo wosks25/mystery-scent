@@ -8,6 +8,7 @@ import type {
   RoomView,
   SurveillanceMessage,
 } from "@mystery/shared";
+import { findFurniture } from "@mystery/shared";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
 import { Blueprint } from "./Blueprint";
 import { BodyStatusModal } from "./BodyStatusModal";
@@ -124,6 +125,13 @@ export function App() {
         else if (target.type === "trash") setTrashBinId(target.binId);
         else if (target.type === "corpse") eventBus.emit("ui:inspectCorpse", { corpseId: target.corpseId });
         else if (target.type === "door") eventBus.emit("ui:toggleDoor", { doorId: target.doorId });
+        else if (target.type === "furniture") {
+          const item = findFurniture(target.furnitureId);
+          if (item && item.lines.length > 0) {
+            const line = item.lines[Math.floor(Math.random() * item.lines.length)];
+            eventBus.emit("notice", { text: `${item.label}: ${line}` });
+          }
+        }
         else if (target.type === "landmark") {
           if (target.kind === "laundry") eventBus.emit("ui:wash", null);
           else if (target.kind === "fuse") eventBus.emit("ui:fuse", null);

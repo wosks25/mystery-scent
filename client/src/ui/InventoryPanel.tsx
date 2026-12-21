@@ -99,7 +99,7 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
         <p className="mb-1.5 text-[10px] text-slate-500">맵에서 NPC나 플레이어를 클릭해 대상으로 지정한 뒤 도구를 사용하세요.</p>
       )}
       {me.inventory.length === 0 && (
-        <p className="text-[11px] text-slate-500">파밍 지점(파란 상자) 앞에서 E 키로 아이템을 줍습니다.</p>
+        <p className="text-[11px] text-slate-500">가구 앞의 노란 돋보기 표시(파밍 지점)에서 E 키로 아이템을 줍습니다. 다른 가구도 E 키로 살펴볼 수 있습니다.</p>
       )}
       <ul className="space-y-1">
         {me.inventory.map((slot) => {

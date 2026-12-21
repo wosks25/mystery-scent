@@ -1,4 +1,4 @@
-import type { FloorId, Room } from "@mystery/shared";
+import { FURNITURE_KINDS, type FloorId, type Room } from "@mystery/shared";
 import type Phaser from "phaser";
 
 /** tools/gen_assets.py 가 만든 client/public/assets 의 파일들 */
@@ -8,6 +8,7 @@ const TEXTURES = [
   "wall", "door", "blood", "corpse_base", "corpse_cloth",
   "prop_cabinet", "prop_cabinet_empty", "prop_trash", "prop_washer", "prop_fuse", "prop_breaker", "prop_table",
   "prop_elevator", "prop_stairs", "prop_gate", "prop_timebomb", "prop_remotebomb",
+  "mark_search", "mark_empty",
 ] as const;
 
 export const CHAR_FRAME = 32;
@@ -16,6 +17,8 @@ export type Dir = (typeof DIRS)[number];
 
 export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
   for (const key of TEXTURES) load.image(key, `assets/${key}.png`);
+  // tools/gen_furniture.py 가 만든 가구 그림 (furn_<종류>.png)
+  for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, `assets/furn_${kind}.png`);
   load.spritesheet("char_base", "assets/char_base.png", { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
   load.spritesheet("char_cloth", "assets/char_cloth.png", { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
 }

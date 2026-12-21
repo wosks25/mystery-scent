@@ -7,6 +7,8 @@ import {
   DOORS,
   VISION_RADIUS,
   doorMoveBlockers,
+  FURNITURE,
+  distanceToFurniture,
   doorSightBlockers,
   INTERACT_RADIUS,
   INVESTIGATE_RADIUS,
@@ -44,8 +46,12 @@ interface CorpseGraphic {
 }
 
 const NPC_CLOTH = 0x94a3b8;
+/** 가구는 넓어서 가장자리 거리로 재면 다른 대상보다 쉽게 잡힌다. 약간 불리하게 둔다. */
+const FURNITURE_BIAS = 24;
 /** 키를 뗀 뒤 서버 좌표로 맞추기 시작할 때까지 기다리는 시간 (왕복 지연보다 넉넉히) */
 const SETTLE_DELAY_MS = 500;
+/** 내 위치를 서버에 보내는 간격 (서버 틱과 같은 50ms) */
+const POS_SEND_MS = 50;
 const PATROL_CLOTH = 0x3b82f6;
 
 export class MainScene extends Phaser.Scene {
@@ -77,6 +83,9 @@ export class MainScene extends Phaser.Scene {
   private readonly prediction = new LocalPrediction();
   private lastStepAt = 0;
   private lastMoveAt = 0;
+  private sentAt = 0;
+  private sentX = 0;
+  private sentY = 0;
   private me: RoomView["players"][number] | undefined;
   private sessionId = "";
   private chatFocused = false;
@@ -195,7 +204,20 @@ export class MainScene extends Phaser.Scene {
       blockers: this.moveWalls,
     });
     actor.place(this.prediction.x, this.prediction.y);
+    this.sendPosition(now, me.warp);
     this.updateVision(this.predictedMe());
+  }
+
+  /** 움직이는 동안 초당 20번, 멈추면 마지막 위치를 한 번 더 서버에 보낸다. */
+  private sendPosition(now: number, warp: number) {
+    const { x, y, floor } = this.prediction;
+    if (!floor) return;
+    const moved = Math.hypot(x - this.sentX, y - this.sentY) > 0.5;
+    if (!moved || now - this.sentAt < POS_SEND_MS) return;
+    this.sentAt = now;
+    this.sentX = x;
+    this.sentY = y;
+    eventBus.emit("pos", { x, y, floor, warp });
   }
 
   /** 서버 좌표 대신 예측 좌표를 쓴 내 정보 */
@@ -207,10 +229,8 @@ export class MainScene extends Phaser.Scene {
 
   private publishAxis(x: number, y: number) {
     if (x !== 0 || y !== 0 || this.axisX !== 0 || this.axisY !== 0) this.lastMoveAt = performance.now();
-    if (x === this.axisX && y === this.axisY) return;
     this.axisX = x;
     this.axisY = y;
-    eventBus.emit("input", { x, y });
   }
 
   /**
@@ -241,7 +261,7 @@ export class MainScene extends Phaser.Scene {
     this.me = serverMe;
     // 키를 뗀 직후에는 서버 좌표가 아직 따라오는 중이므로 잠시 '움직이는 중'으로 본다.
     const moving = this.axisX !== 0 || this.axisY !== 0 || performance.now() - this.lastMoveAt < SETTLE_DELAY_MS;
-    if (serverMe) this.prediction.reconcile(serverMe.floor, serverMe.x, serverMe.y, moving);
+    if (serverMe) this.prediction.reconcile(serverMe.floor, serverMe.x, serverMe.y, serverMe.warp, moving);
     else this.prediction.reset();
     const me = this.predictedMe();
     const floor = me?.floor ?? "FLOOR_1";
@@ -384,8 +404,9 @@ export class MainScene extends Phaser.Scene {
       if (spot.floor !== floor) continue;
       const key = `farm:${spot.id}`;
       seen.add(key);
-      const node = this.prop(key, spot.x, spot.y, "prop_cabinet", spot.label);
-      node.body.setTexture(spot.stock > 0 ? "prop_cabinet" : "prop_cabinet_empty");
+      // 파밍 지점은 가구 바로 앞의 작은 돋보기 표시 (가구 자체가 그려져 있다)
+      const node = this.prop(key, spot.x, spot.y, "mark_search", spot.label);
+      node.body.setTexture(spot.stock > 0 ? "mark_search" : "mark_empty").setScale(1);
       node.label.setText(`${spot.label} (${spot.stock})`);
     }
     for (const bin of view.trashBins) {
@@ -543,7 +564,9 @@ export class MainScene extends Phaser.Scene {
               ? `d:${next.doorId}:${next.open}`
               : next.type === "landmark"
                 ? `l:${next.kind}:${next.label}`
-              : `c:${next.corpseId}`
+                : next.type === "furniture"
+                  ? `u:${next.furnitureId}`
+                  : `c:${next.corpseId}`
       : "";
     if (key === this.lastNearbyKey) return;
     this.lastNearbyKey = key;
@@ -632,9 +655,18 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
             : mark.kind === "breaker"
               ? (blackout ? "차단기 올리기 (전기 복구)" : "차단기 (정상)")
               : mark.kind === "sink"
-                ? "관리실 세면대 · 흙 씻기"
+                ? `${mark.label} · 흙 씻기`
                 : "추리대 · 추리 소집";
         best = { type: "landmark", kind: mark.kind, label };
+      }
+    }
+    // 가구 살펴보기: 가장자리까지 거리로 잰다. 파밍·시설·문이 더 가까우면 그쪽이 먼저.
+    for (const item of FURNITURE) {
+      if (item.floor !== me.floor || !item.label || item.lines.length === 0) continue;
+      const d = distanceToFurniture(item, me.x, me.y) + FURNITURE_BIAS;
+      if (d <= INTERACT_RADIUS && d < bestDist && hasLineOfSight(me.floor, me.x, me.y, item.x, item.y, walls)) {
+        bestDist = d;
+        best = { type: "furniture", furnitureId: item.id, label: `${item.label} 살펴보기` };
       }
     }
     for (const door of DOORS) {

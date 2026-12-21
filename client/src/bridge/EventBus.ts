@@ -28,7 +28,8 @@ export type NearbyTarget =
   | { type: "trash"; binId: string; label: string }
   | { type: "corpse"; corpseId: string; label: string; hasBloodPuddle: boolean }
   | { type: "door"; doorId: string; label: string; open: boolean }
-  | { type: "landmark"; kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink"; label: string };
+  | { type: "landmark"; kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink"; label: string }
+  | { type: "furniture"; furnitureId: string; label: string };
 
 export interface SelectedActor {
   type: "npc" | "player";
@@ -51,7 +52,8 @@ export interface BusEvents {
   killCooldown: KillCooldownMessage;
   stealth: StealthMessage;
   "net:status": { status: "idle" | "connecting" | "inroom" | "error"; error?: string };
-  input: { x: number; y: number };
+  /** 내 예측 위치 → 서버 검증 (warp: 서버 강제 이동 번호) */
+  pos: { x: number; y: number; floor: string; warp: number };
   "ui:toggleProfile": null;
   "ui:chatFocus": boolean;
   "ui:create": { nickname: string };

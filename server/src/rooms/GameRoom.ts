@@ -26,7 +26,7 @@ import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
 import { chooseStealth, giveItem, stealItem } from "../systems/KillerSkillSystem";
 import { replyCoop } from "../systems/FriskSystem";
 import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
-import { sanitizeAxis, type Axis } from "../systems/MovementSystem";
+import { applyClientPosition, warpPlayer, type MoveBudget } from "../systems/PositionSystem";
 import { registerSelf, updateViews } from "../systems/VisionSystem";
 import { NO_KILL_LIMIT_MS, callDeduction, castVote, checkWin, killWinDeathsFor } from "../systems/PhaseSystem";
 import { assignProfiles } from "../systems/ProfileSystem";
@@ -39,8 +39,8 @@ import { releaseCode, reserveCode } from "./roomCodes";
 
 /** 프로필·도구 지급 뒤 살인마를 통보하기까지의 지연 */
 const KILLER_REVEAL_DELAY_MS = 3000;
-/** 시야(StateView) 갱신 주기: 틱 20ms x 5 = 100ms */
-const VIEW_EVERY_TICKS = 5;
+/** 시야(StateView) 갱신 주기: 틱 50ms(초당 20회) x 2 = 100ms */
+const VIEW_EVERY_TICKS = 2;
 
 interface JoinOptions {
   code?: string;
@@ -55,7 +55,8 @@ export class GameRoom extends Room<{ state: GameState }> {
 
   private hostId: string | null = null;
   private readonly sockets = new Map<string, Client>();
-  private readonly moveInputs = new Map<string, Axis>();
+  /** 플레이어별 이동 예산 (클라이언트 위치 검증용) */
+  private readonly moveBudgets = new Map<string, MoveBudget>();
   private readonly rides = new Map<string, Ride>();
   private readonly patrolIndex = new Map<string, number>();
   private readonly spotQueues = new Map<string, ItemId[]>();
@@ -97,7 +98,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     };
     this.resetWorld();
 
-    this.onMessage("input", (c, m: Msg) => this.moveInputs.set(c.sessionId, sanitizeAxis(m?.x, m?.y)));
+    this.onMessage("pos", (c, m: Msg) => this.handlePosition(c, m));
     this.onMessage("setKillMode", (c, m: Msg) => this.handleSetKillMode(c, m?.mode));
     this.onMessage("start", (c) => this.handleStart(c));
     this.onMessage("chat", (c, m: Msg) => this.handleChat(c, m?.text));
@@ -126,6 +127,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage("callDeduction", (c) => this.withPlayer(c, (p) => callDeduction(this.ctx, p, Date.now())));
     this.onMessage("vote", (c, m: Msg) => this.withPlayer(c, (p) => castVote(this.ctx, p, m?.targetId, Date.now())));
 
+    // 두 번째 인자는 초당 틱 수(20 = 50ms 간격), tick.dt 는 초 단위
     this.setFixedTimestep((tick) => this.tick(tick.dt, Date.now()), 20);
   }
 
@@ -144,7 +146,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     if (player.isHost) this.hostId = client.sessionId;
     this.state.players.set(client.sessionId, player);
     this.sockets.set(client.sessionId, client);
-    this.moveInputs.set(client.sessionId, { x: 0, y: 0 });
+
     const view = new StateView();
     client.view = view;
     registerSelf(view, player);
@@ -155,7 +157,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     const id = client.sessionId;
     this.state.players.delete(id);
     this.sockets.delete(id);
-    this.moveInputs.delete(id);
+    this.moveBudgets.delete(id);
     this.ctx.killers.delete(id);
     this.ctx.hadBloodEver.delete(id);
     this.ctx.bloodGrace.delete(id);
@@ -183,12 +185,9 @@ export class GameRoom extends Room<{ state: GameState }> {
       dt,
       now,
       players: this.state.players.values(),
-      inputs: this.moveInputs,
       rides: this.rides,
-      killers: ctx.killers,
       npcs: this.state.npcs.values(),
       patrolIndex: this.patrolIndex,
-      blockersFor: (floor) => moveBlockers(this.state, floor),
     });
     for (const ride of arrived) this.announceElevator(ride.sessionId, ride.floor, ride.x, ride.y);
     for (const note of stepFarming({ now, players: this.state.players, farmSpots: this.state.farmSpots, spotQueues: this.spotQueues, active: this.farmJobs })) {
@@ -201,11 +200,26 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepDrying(ctx, dt * 1000);
     for (const msg of stepBracelets(ctx, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     checkWin(ctx, now);
-    // 시야 계산(레이캐스트)은 비싸서 5틱(100ms)마다 한다. VISION_MARGIN 여유로 시야 가장자리 지연을 덮는다.
+    // 시야 계산(레이캐스트)은 비싸서 2틱(100ms)마다 한다. VISION_MARGIN 여유로 시야 가장자리 지연을 덮는다.
     this.viewTick = (this.viewTick + 1) % VIEW_EVERY_TICKS;
     if (this.viewTick === 0) updateViews(ctx, this.views, now);
     if (this.state.phase === "RESULT" && now >= this.state.phaseEndsAt) this.backToLobby();
     while (ctx.announcements.length > 0) this.sendSystem(ctx.announcements.shift()!);
+  }
+
+  /** 클라이언트가 예측한 내 위치 → 서버 검증 후 반영 (PositionSystem) */
+  private handlePosition(client: Client, msg: Msg) {
+    const player = this.state.players.get(client.sessionId);
+    if (!player) return;
+    applyClientPosition({
+      player,
+      msg,
+      now: Date.now(),
+      budgets: this.moveBudgets,
+      riding: this.rides.has(client.sessionId),
+      allowKillerRoom: this.ctx.killers.get(client.sessionId) === true,
+      blockers: moveBlockers(this.state, player.floor as FloorId),
+    });
   }
 
   /** 플레이어 액션 공통 처리: 결과 안내 + 개별 메시지 + 소리 알림 */
@@ -281,9 +295,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     let index = 0;
     for (const player of this.state.players.values()) {
       const spot = lobbySpot(index++);
-      player.floor = spot.floor;
-      player.x = spot.x;
-      player.y = spot.y;
+      warpPlayer(player, spot.floor, spot.x, spot.y);
       player.isAlive = true;
       player.hasMud = false;
       player.hasDust = false;
@@ -354,9 +366,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       const player = this.state.players.get(id);
       const spot = spawns[index];
       if (!player || !spot) return;
-      player.floor = spot.floor;
-      player.x = spot.x;
-      player.y = spot.y;
+      warpPlayer(player, spot.floor, spot.x, spot.y);
     });
     this.state.phase = "PLAYING";
     this.state.phaseEndsAt = Date.now() + NO_KILL_LIMIT_MS;

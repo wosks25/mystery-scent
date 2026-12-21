@@ -70,6 +70,8 @@ export interface PlayerView {
   hasBlood: boolean;
   /** 세탁 후 옷이 젖어 있음 (본인만 수신) */
   isWet: boolean;
+  /** 서버 강제 이동(스폰·계단·엘리베이터) 번호. 본인만 수신 */
+  warp: number;
   farmingUntil: number;
   inventory: InventorySlotView[];
 }

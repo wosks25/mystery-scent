@@ -5,9 +5,8 @@ import {
   ZONES,
   inDust,
   type FloorId,
-  type Wall,
 } from "@mystery/shared";
-import { integrate, type Axis } from "./MovementSystem";
+import { warpPlayer } from "./PositionSystem";
 import { elevatorLanding, type Ride } from "./TravelSystem";
 
 interface Body {
@@ -16,9 +15,8 @@ interface Body {
   y: number;
   hasMud: boolean;
   hasDust: boolean;
-  job: string;
-  profileReady: boolean;
   sessionId: string;
+  warp: number;
 }
 
 interface NpcBody {
@@ -41,13 +39,9 @@ export function stepSimulation(args: {
   dt: number;
   now: number;
   players: Iterable<Body>;
-  inputs: Map<string, Axis>;
   rides: Map<string, Ride>;
-  killers: Map<string, boolean>;
   npcs: Iterable<NpcBody>;
   patrolIndex: Map<string, number>;
-  /** 층별 닫힌 문 (이동 차단) */
-  blockersFor: (floor: FloorId) => Wall[];
 }): ArrivedRide[] {
   const arrived: ArrivedRide[] = [];
   for (const player of args.players) {
@@ -56,21 +50,12 @@ export function stepSimulation(args: {
       if (args.now < ride.until) continue;
       const spot = elevatorLanding(ride.dest);
       if (spot) {
-        player.floor = ride.dest;
-        player.x = spot.x;
-        player.y = spot.y;
+        warpPlayer(player, ride.dest, spot.x, spot.y);
         arrived.push({ sessionId: player.sessionId, floor: ride.dest, x: spot.x, y: spot.y });
       }
       args.rides.delete(player.sessionId);
-    } else {
-      integrate(
-        player,
-        args.inputs.get(player.sessionId) ?? { x: 0, y: 0 },
-        args.dt,
-        args.killers.get(player.sessionId) === true,
-        args.blockersFor(player.floor as FloorId),
-      );
     }
+    // 플레이어 이동 자체는 PositionSystem(클라이언트 위치 검증)이 처리한다.
     if (ZONES[player.floor as FloorId]?.muddy) player.hasMud = true;
     if (inDust(player.floor as FloorId, player.x, player.y)) player.hasDust = true;
   }

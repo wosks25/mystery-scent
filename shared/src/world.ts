@@ -55,9 +55,12 @@ export interface Landmark {
   id: string;
   floor: FloorId;
   kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink";
+  /** 서는 위치(상호작용 지점) */
   x: number;
   y: number;
   label: string;
+  /** 붙어 있는 가구 id (furniture.ts). 없으면 단독 시설(추리대) */
+  furniture?: string;
 }
 
 export interface Zone {
@@ -68,6 +71,17 @@ export interface Zone {
   rooms: Room[];
   walls: Wall[];
   portals: Portal[];
+}
+
+/** 이동을 막는 가구 (furniture.ts 가 등록). 시야는 막지 않는다. */
+const SOLIDS: Partial<Record<FloorId, Wall[]>> = {};
+
+export function registerSolids(floor: FloorId, walls: Wall[]): void {
+  SOLIDS[floor] = walls;
+}
+
+export function solidsOf(floor: FloorId): Wall[] {
+  return SOLIDS[floor] ?? [];
 }
 
 export interface SpawnPoint {
@@ -107,11 +121,19 @@ function openingWalls(x: number, y: number, w: number, h: number, open: "top" | 
   return walls.filter((wall) => wall.w > 1 && wall.h > 1);
 }
 
+/** 실내 층 공통 구획: 위쪽 방 줄 / 복도 / 아래쪽 방 줄 */
+export const TOP_ROW_Y = 24;
+export const ROW_H = 476;
+export const CORRIDOR_TOP = TOP_ROW_Y + ROW_H; // 500
+export const BOTTOM_ROW_Y = 1000;
+/** 엘리베이터 샤프트: 위쪽 방 줄 가운데, 문이 복도를 향한다 */
+export const ELEVATOR_SHAFT: Wall = { x: 1130, y: TOP_ROW_Y, w: 140, h: ROW_H };
+
 function indoorPortals(floor: FloorId): Portal[] {
   return [
-    { id: `${floor}-left`, floor, kind: "left", x: 150, y: 750, label: "왼계" },
-    { id: `${floor}-right`, floor, kind: "right", x: 2250, y: 750, label: "오계" },
-    { id: `${floor}-elevator`, floor, kind: "elevator", x: 1200, y: 700, label: "엘베" },
+    { id: `${floor}-left`, floor, kind: "left", x: 110, y: 750, label: "왼계" },
+    { id: `${floor}-right`, floor, kind: "right", x: 2290, y: 750, label: "오계" },
+    { id: `${floor}-elevator`, floor, kind: "elevator", x: 1200, y: CORRIDOR_TOP + 46, label: "엘베" },
   ];
 }
 
@@ -123,7 +145,7 @@ function indoorZone(
   bottom: Room[],
   extraPortals: Portal[] = [],
 ): Zone {
-  const walls = borderWalls();
+  const walls = [...borderWalls(), { ...ELEVATOR_SHAFT }];
   for (const room of top) {
     room.door = "bottom";
     walls.push(...openingWalls(room.x, room.y, room.w, room.h, "bottom"));
@@ -141,6 +163,14 @@ function indoorZone(
     walls,
     portals: [...indoorPortals(id), ...extraPortals],
   };
+}
+
+/** 위쪽 방 줄: 엘리베이터 샤프트 양쪽으로 방 두 칸씩, 벽끼리 붙여 빈틈이 없다. */
+function topRow(names: [string, string, string, string], colors: number[]): Room[] {
+  const leftW = (ELEVATOR_SHAFT.x - 24) / 2; // 553
+  const rightX = ELEVATOR_SHAFT.x + ELEVATOR_SHAFT.w;
+  const xs = [24, 24 + leftW, rightX, rightX + leftW];
+  return names.map((name, i) => room(name, xs[i], TOP_ROW_Y, leftW, ROW_H, colors[i]));
 }
 
 const room = (
@@ -174,76 +204,56 @@ export const ZONES: Record<FloorId, Zone> = {
       ...openingWalls(1680, 940, 640, 500, "top"),
     ],
     portals: [
-      { id: "out-front", floor: "OUTDOOR", kind: "gate", x: 1200, y: 200, label: "정문", toFloor: "FLOOR_1", toX: 1200, toY: 1280 },
-      { id: "out-back", floor: "OUTDOOR", kind: "gate", x: 2020, y: 200, label: "후문", toFloor: "FLOOR_1", toX: 1400, toY: 1280 },
+      { id: "out-front", floor: "OUTDOOR", kind: "gate", x: 1200, y: 200, label: "정문", toFloor: "FLOOR_1", toX: 1080, toY: 1370 },
+      { id: "out-back", floor: "OUTDOOR", kind: "gate", x: 2020, y: 200, label: "후문", toFloor: "FLOOR_1", toX: 1320, toY: 1370 },
     ],
   },
   FLOOR_1: indoorZone(
     "FLOOR_1",
     0x131b2e,
     "메인 로비",
+    topRow(["101호", "102호", "103호", "104호"], [0x1f2b3d, 0x24293d, 0x1f2b3d, 0x24293d]),
     [
-      room("101호", 260, 40, 430, 460, 0x1f2b3d),
-      room("102호", 720, 40, 430, 460, 0x24293d),
-      room("103호", 1250, 40, 430, 460, 0x1f2b3d),
-      room("104호", 1710, 40, 430, 460, 0x24293d),
+      room("공용 화장실", 24, BOTTOM_ROW_Y, 736, ROW_H, 0x1a2d3b),
+      room("관리실", 1640, BOTTOM_ROW_Y, 736, ROW_H, 0x27233a),
     ],
     [
-      room("공용 화장실", 260, 1000, 560, 460, 0x1a2d3b),
-      room("관리실", 1580, 1000, 560, 460, 0x27233a),
-    ],
-    [
-      { id: "f1-front", floor: "FLOOR_1", kind: "gate", x: 1200, y: 1280, label: "정문", toFloor: "OUTDOOR", toX: 1200, toY: 280 },
-      { id: "f1-back", floor: "FLOOR_1", kind: "gate", x: 1400, y: 1280, label: "후문", toFloor: "OUTDOOR", toX: 2020, toY: 280 },
+      { id: "f1-front", floor: "FLOOR_1", kind: "gate", x: 1080, y: 1420, label: "정문", toFloor: "OUTDOOR", toX: 1200, toY: 280 },
+      { id: "f1-back", floor: "FLOOR_1", kind: "gate", x: 1320, y: 1420, label: "후문", toFloor: "OUTDOOR", toX: 2020, toY: 280 },
     ],
   ),
   FLOOR_2: indoorZone(
     "FLOOR_2",
     0x15192d,
     "중앙 라운지",
+    topRow(["201호", "202호", "203호", "204호"], [0x26223a, 0x212742, 0x26223a, 0x212742]),
     [
-      room("201호", 240, 40, 450, 460, 0x26223a),
-      room("202호", 720, 40, 450, 460, 0x212742),
-      room("203호", 1230, 40, 450, 460, 0x26223a),
-      room("204호", 1710, 40, 450, 460, 0x212742),
-    ],
-    [
-      room("205호", 240, 1000, 580, 460, 0x22293e),
-      room("창고", 900, 1000, 600, 460, 0x2c2820, { dusty: true }),
-      room("206호", 1580, 1000, 580, 460, 0x22293e),
+      room("205호", 24, BOTTOM_ROW_Y, 776, ROW_H, 0x22293e),
+      room("창고", 800, BOTTOM_ROW_Y, 800, ROW_H, 0x2c2820, { dusty: true }),
+      room("206호", 1600, BOTTOM_ROW_Y, 776, ROW_H, 0x22293e),
     ],
   ),
   FLOOR_3: indoorZone(
     "FLOOR_3",
     0x141c2c,
     "복도",
+    topRow(["301호", "302호", "303호", "304호"], [0x1e2c3d, 0x24293d, 0x1e2c3d, 0x24293d]),
     [
-      room("301호", 240, 40, 450, 460, 0x1e2c3d),
-      room("302호", 720, 40, 450, 460, 0x24293d),
-      room("303호", 1230, 40, 450, 460, 0x1e2c3d),
-      room("304호", 1710, 40, 450, 460, 0x24293d),
-    ],
-    [
-      room("305호", 80, 1000, 500, 460, 0x24293d),
-      room("세탁실", 620, 1000, 560, 460, 0x192d3b),
-      room("306호", 1220, 1000, 500, 460, 0x24293d),
-      room("의무실", 1760, 1000, 560, 460, 0x163333),
+      room("305호", 24, BOTTOM_ROW_Y, 576, ROW_H, 0x24293d),
+      room("세탁실", 600, BOTTOM_ROW_Y, 600, ROW_H, 0x192d3b),
+      room("306호", 1200, BOTTOM_ROW_Y, 576, ROW_H, 0x24293d),
+      room("의무실", 1776, BOTTOM_ROW_Y, 600, ROW_H, 0x163333),
     ],
   ),
   FLOOR_4: indoorZone(
     "FLOOR_4",
     0x17172b,
     "비상 통로",
+    topRow(["401호", "402호", "403호", "404호"], [0x29233c, 0x232640, 0x29233c, 0x232640]),
     [
-      room("401호", 240, 40, 450, 460, 0x29233c),
-      room("402호", 720, 40, 450, 460, 0x232640),
-      room("403호", 1230, 40, 450, 460, 0x29233c),
-      room("404호", 1710, 40, 450, 460, 0x232640),
-    ],
-    [
-      room("405호", 240, 1000, 500, 460, 0x26243b),
-      room("자료실", 780, 1000, 720, 460, 0x2b2538),
-      room("406호", 1540, 1000, 620, 460, 0x26243b),
+      room("405호", 24, BOTTOM_ROW_Y, 736, ROW_H, 0x26243b),
+      room("자료실", 760, BOTTOM_ROW_Y, 880, ROW_H, 0x2b2538),
+      room("406호", 1640, BOTTOM_ROW_Y, 736, ROW_H, 0x26243b),
     ],
   ),
   ROOFTOP: indoorZone(
@@ -251,20 +261,13 @@ export const ZONES: Record<FloorId, Zone> = {
     0x101b29,
     "옥상 중앙",
     [
-      room("501호 옥상 창고", 280, 60, 660, 420, 0x2b2720, { dusty: true }),
-      room("504호 배전반", 1460, 60, 660, 420, 0x2a1f2d, { killerOnly: true }),
+      room("501호 옥상 창고", 240, TOP_ROW_Y, 700, 456, 0x2b2720, { dusty: true }),
+      room("504호 배전반", 1460, TOP_ROW_Y, 700, 456, 0x2a1f2d, { killerOnly: true }),
     ],
     [],
   ),
 };
 
-export const LANDMARKS: Landmark[] = [
-  { id: "deduction", floor: "FLOOR_1", kind: "deduction", x: 1200, y: 780, label: "추리대" },
-  { id: "laundry", floor: "FLOOR_3", kind: "laundry", x: 900, y: 1240, label: "세탁기" },
-  { id: "fuse", floor: "ROOFTOP", kind: "fuse", x: 1790, y: 250, label: "배전반" },
-  { id: "breaker", floor: "FLOOR_1", kind: "breaker", x: 1700, y: 1100, label: "차단기" },
-  { id: "sink", floor: "FLOOR_1", kind: "sink", x: 1700, y: 1380, label: "관리실 세면대" },
-];
 
 export const START_SPAWNS: SpawnPoint[] = [
   { floor: "OUTDOOR", x: 380, y: 300 },
@@ -273,7 +276,7 @@ export const START_SPAWNS: SpawnPoint[] = [
   { floor: "OUTDOOR", x: 2000, y: 1180 },
   { floor: "FLOOR_1", x: 470, y: 260 },
   { floor: "FLOOR_1", x: 1460, y: 260 },
-  { floor: "FLOOR_1", x: 1860, y: 1220 },
+  { floor: "FLOOR_1", x: 1780, y: 1180 },
   { floor: "FLOOR_2", x: 460, y: 260 },
   { floor: "FLOOR_2", x: 1450, y: 260 },
   { floor: "FLOOR_2", x: 1200, y: 780 },
@@ -282,7 +285,7 @@ export const START_SPAWNS: SpawnPoint[] = [
   { floor: "FLOOR_3", x: 900, y: 780 },
   { floor: "FLOOR_4", x: 460, y: 260 },
   { floor: "FLOOR_4", x: 1920, y: 260 },
-  { floor: "FLOOR_4", x: 1100, y: 1220 },
+  { floor: "FLOOR_4", x: 1000, y: 1200 },
   { floor: "ROOFTOP", x: 1200, y: 800 },
   { floor: "ROOFTOP", x: 600, y: 780 },
 ];
@@ -302,11 +305,11 @@ export const NPCS: NpcDef[] = [
   { id: "n2", name: "커피숍 바리스타", patrol: false, floor: "OUTDOOR", x: 1980, y: 1220 },
   { id: "n3", name: "주차장 관리원", patrol: false, floor: "OUTDOOR", x: 380, y: 280 },
   { id: "n4", name: "102호 입주민", patrol: false, floor: "FLOOR_1", x: 935, y: 250 },
-  { id: "n5", name: "관리실 소장", patrol: false, floor: "FLOOR_1", x: 1860, y: 1220 },
+  { id: "n5", name: "관리실 소장", patrol: false, floor: "FLOOR_1", x: 1960, y: 1310 },
   { id: "n6", name: "202호 투숙객", patrol: false, floor: "FLOOR_2", x: 940, y: 260 },
   { id: "n7", name: "205호 작가", patrol: false, floor: "FLOOR_2", x: 520, y: 1220 },
   { id: "n8", name: "의무실 간호사", patrol: false, floor: "FLOOR_3", x: 2040, y: 1220 },
-  { id: "n9", name: "자료실 사서", patrol: false, floor: "FLOOR_4", x: 1140, y: 1220 },
+  { id: "n9", name: "자료실 사서", patrol: false, floor: "FLOOR_4", x: 1200, y: 1280 },
   { id: "n10", name: "옥상 관리원", patrol: false, floor: "ROOFTOP", x: 1200, y: 900 },
   {
     id: "n11",
@@ -423,6 +426,7 @@ export function circleHitsRect(x: number, y: number, radius: number, wall: Wall)
 function blocked(floor: FloorId, x: number, y: number, radius: number, allowKillerRoom: boolean, extra: Wall[]): boolean {
   const zone = ZONES[floor];
   if (zone.walls.some((wall) => circleHitsWall(x, y, radius, wall))) return true;
+  if (SOLIDS[floor]?.some((wall) => circleHitsWall(x, y, radius, wall))) return true;
   if (extra.some((wall) => circleHitsWall(x, y, radius, wall))) return true;
   if (allowKillerRoom) return false;
   return zone.rooms.some((room) => room.killerOnly && contains(room, x, y));

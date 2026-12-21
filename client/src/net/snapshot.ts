@@ -36,6 +36,7 @@ interface RawPlayer {
   hasDust: boolean;
   hasBlood: boolean;
   isWet?: boolean;
+  warp?: number;
   farmingUntil: number;
   isAlive: boolean;
   isHost: boolean;
@@ -263,6 +264,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
       hasDust: Boolean(player.hasDust),
       hasBlood: Boolean(player.hasBlood),
       isWet: Boolean(player.isWet),
+      warp: Number(player.warp ?? 0),
       farmingUntil: player.farmingUntil ?? 0,
       isAlive: player.isAlive,
       isHost: player.isHost,

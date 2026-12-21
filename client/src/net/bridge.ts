@@ -112,7 +112,7 @@ function bindRoom(next: Room): void {
   offs.push(next.onMessage("identity", (message: IdentityMessage) => eventBus.emit("identity", message)));
   offs.push(next.onMessage("notice", (message: NoticeMessage) => eventBus.emit("notice", message)));
   offs.push(next.onMessage("myBomb", (message: MyBombMessage) => eventBus.emit("myBomb", message)));
-  offs.push(eventBus.on("input", (axis) => next.send("input", axis)));
+  offs.push(eventBus.on("pos", (pos) => next.send("pos", pos)));
   offs.push(eventBus.on("ui:setKillMode", (mode) => next.send("setKillMode", { mode })));
   offs.push(eventBus.on("ui:start", () => next.send("start")));
   offs.push(eventBus.on("ui:chat", ({ text }) => next.send("chat", { text })));

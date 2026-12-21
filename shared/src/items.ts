@@ -1,4 +1,5 @@
 import type { FloorId } from "./types";
+import { findFurniture, furnitureFront } from "./furniture";
 
 export const BLOOD_PUDDLE_RADIUS = 48;
 export const INVESTIGATE_RADIUS = 72;
@@ -161,6 +162,8 @@ export interface FarmSpotDef {
   y: number;
   label: string;
   pool: ItemId[];
+  /** 붙어 있는 가구 id (furniture.ts) */
+  furniture: string;
 }
 
 export interface TrashBinDef {
@@ -171,29 +174,37 @@ export interface TrashBinDef {
   label: string;
 }
 
-export const FARM_SPOTS: FarmSpotDef[] = [
-  { id: "f-out-cafe", floor: "OUTDOOR", x: 560, y: 1120, label: "식당 주방 선반", pool: ["knife", "raincoat", "magnifier", "trash_bag"] },
-  { id: "f-out-guard", floor: "OUTDOOR", x: 1160, y: 1180, label: "경비실 캐비닛", pool: ["pistol", "flashlight", "frisk", "silencer"] },
-  { id: "f-out-coffee", floor: "OUTDOOR", x: 1860, y: 1120, label: "커피숍 창고", pool: ["cyanide", "raincoat", "body_check", "necktie"] },
-  { id: "f-1-101", floor: "FLOOR_1", x: 470, y: 210, label: "101호 서랍장", pool: ["dagger", "magnifier", "body_check", "raincoat"] },
-  { id: "f-1-103", floor: "FLOOR_1", x: 1460, y: 210, label: "103호 옷장", pool: ["rope", "necktie", "frisk", "flashlight"] },
-  { id: "f-1-admin", floor: "FLOOR_1", x: 1960, y: 1180, label: "관리실 보관함", pool: ["shotgun", "silencer", "surveillance", "corpse_state"] },
-  { id: "f-2-201", floor: "FLOOR_2", x: 460, y: 210, label: "201호 탁자", pool: ["crossbow", "raincoat", "magnifier", "evidence_bag"] },
-  { id: "f-2-204", floor: "FLOOR_2", x: 1930, y: 210, label: "204호 침대 옆", pool: ["strychnine", "body_check", "trash_bag", "frisk"] },
-  { id: "f-2-store", floor: "FLOOR_2", x: 1200, y: 1240, label: "2층 창고 상자", pool: ["pipe", "time_bomb", "remote_bomb", "raincoat"] },
-  { id: "f-3-302", floor: "FLOOR_3", x: 940, y: 210, label: "302호 책상", pool: ["pistol", "silencer", "surveillance", "body_check"] },
-  { id: "f-3-305", floor: "FLOOR_3", x: 330, y: 1220, label: "305호 선반", pool: ["rope", "raincoat", "magnifier", "flashlight"] },
-  { id: "f-3-clinic", floor: "FLOOR_3", x: 2040, y: 1120, label: "의무실 약장", pool: ["ttx", "strychnine", "luminol", "poison_test", "corpse_state"] },
-  { id: "f-4-402", floor: "FLOOR_4", x: 940, y: 210, label: "402호 금고", pool: ["shotgun", "remote_bomb", "evidence_bag", "frisk"] },
-  { id: "f-4-406", floor: "FLOOR_4", x: 1850, y: 1220, label: "406호 짐가방", pool: ["knife", "cyanide", "raincoat", "trash_bag"] },
-  { id: "f-roof-501", floor: "ROOFTOP", x: 610, y: 260, label: "501호 공구함", pool: ["pipe", "time_bomb", "crossbow", "raincoat", "luminol"] },
+/** 파밍 지점: 가구(furniture.ts)에 붙어 있고, 위치는 그 가구 바로 앞이다. */
+const FARM_SPOT_LIST: Array<Omit<FarmSpotDef, "x" | "y" | "floor">> = [
+  { id: "f-out-cafe", furniture: "furn-cafeteria-shelf", label: "식당 주방 선반", pool: ["knife", "raincoat", "magnifier", "trash_bag"] },
+  { id: "f-out-guard", furniture: "furn-guard-locker", label: "경비실 캐비닛", pool: ["pistol", "flashlight", "frisk", "silencer"] },
+  { id: "f-out-coffee", furniture: "furn-coffee-shelf", label: "커피숍 창고 선반", pool: ["cyanide", "raincoat", "body_check", "necktie"] },
+  { id: "f-1-101", furniture: "furn-101-dresser", label: "101호 서랍장", pool: ["dagger", "magnifier", "body_check", "raincoat"] },
+  { id: "f-1-103", furniture: "furn-103-wardrobe", label: "103호 옷장", pool: ["rope", "necktie", "frisk", "flashlight"] },
+  { id: "f-1-admin", furniture: "furn-admin-cabinet", label: "관리실 보관함", pool: ["shotgun", "silencer", "surveillance", "corpse_state"] },
+  { id: "f-2-201", furniture: "furn-201-table", label: "201호 탁자", pool: ["crossbow", "raincoat", "magnifier", "evidence_bag"] },
+  { id: "f-2-204", furniture: "furn-204-nightstand", label: "204호 침대 옆 협탁", pool: ["strychnine", "body_check", "trash_bag", "frisk"] },
+  { id: "f-2-store", furniture: "furn-store-crate", label: "2층 창고 상자", pool: ["pipe", "time_bomb", "remote_bomb", "raincoat"] },
+  { id: "f-3-302", furniture: "furn-302-desk", label: "302호 책상", pool: ["pistol", "silencer", "surveillance", "body_check"] },
+  { id: "f-3-305", furniture: "furn-305-shelf", label: "305호 선반", pool: ["rope", "raincoat", "magnifier", "flashlight"] },
+  { id: "f-3-clinic", furniture: "furn-clinic-med", label: "의무실 약장", pool: ["ttx", "strychnine", "luminol", "poison_test", "corpse_state"] },
+  { id: "f-4-402", furniture: "furn-402-safe", label: "402호 금고", pool: ["shotgun", "remote_bomb", "evidence_bag", "frisk"] },
+  { id: "f-4-406", furniture: "furn-406-suitcase", label: "406호 짐가방", pool: ["knife", "cyanide", "raincoat", "trash_bag"] },
+  { id: "f-roof-501", furniture: "furn-501-toolbox", label: "501호 공구함", pool: ["pipe", "time_bomb", "crossbow", "raincoat", "luminol"] },
 ];
 
+export const FARM_SPOTS: FarmSpotDef[] = FARM_SPOT_LIST.map((spot) => {
+  const furniture = findFurniture(spot.furniture);
+  if (!furniture) throw new Error(`파밍 지점 ${spot.id}: 가구 ${spot.furniture} 가 없습니다.`);
+  const front = furnitureFront(furniture);
+  return { ...spot, floor: furniture.floor, x: front.x, y: front.y };
+});
+
 export const TRASH_BINS: TrashBinDef[] = [
-  { id: "bin-out", floor: "OUTDOOR", x: 1520, y: 340, label: "외부 쓰레기통" },
-  { id: "bin-f1", floor: "FLOOR_1", x: 1020, y: 920, label: "1층 쓰레기통" },
-  { id: "bin-f2", floor: "FLOOR_2", x: 1020, y: 880, label: "2층 쓰레기통" },
-  { id: "bin-f3", floor: "FLOOR_3", x: 1380, y: 880, label: "3층 쓰레기통" },
-  { id: "bin-f4", floor: "FLOOR_4", x: 1380, y: 880, label: "4층 쓰레기통" },
-  { id: "bin-roof", floor: "ROOFTOP", x: 1050, y: 880, label: "옥상 쓰레기통" },
+  { id: "bin-out", floor: "OUTDOOR", x: 1500, y: 76, label: "외부 쓰레기통" },
+  { id: "bin-f1", floor: "FLOOR_1", x: 1360, y: 524, label: "1층 쓰레기통" },
+  { id: "bin-f2", floor: "FLOOR_2", x: 1360, y: 524, label: "2층 쓰레기통" },
+  { id: "bin-f3", floor: "FLOOR_3", x: 1360, y: 524, label: "3층 쓰레기통" },
+  { id: "bin-f4", floor: "FLOOR_4", x: 1360, y: 524, label: "4층 쓰레기통" },
+  { id: "bin-roof", floor: "ROOFTOP", x: 1420, y: 524, label: "옥상 쓰레기통" },
 ];

@@ -13,23 +13,28 @@ const SERVER_TICK_SEC = 0.02;
 const MAX_STEP_SEC = 0.25;
 
 /**
- * 내 캐릭터 클라이언트 예측.
- * 서버 응답(왕복 지연)을 기다리지 않고 키 입력 즉시 같은 충돌 규칙(shared/moveBody)으로 먼저 움직인다.
- * 위치 판정의 최종 권한은 여전히 서버에 있고, 어긋나면 서버 좌표로 되돌린다.
+ * 내 캐릭터 이동.
+ * 서버 응답(왕복 지연)을 기다리지 않고 키 입력 즉시 같은 충돌 규칙(shared/moveBody)으로 움직이고,
+ * 그 위치를 서버에 보낸다. 서버는 속도·벽 충돌을 검증해 받아들인다(server PositionSystem).
+ * 서버가 거부했거나 강제로 옮겼으면(warp) 서버 좌표로 맞춘다.
  */
 export class LocalPrediction {
   x = 0;
   y = 0;
   floor: FloorId | null = null;
+  /** 마지막으로 맞춘 서버 강제 이동 번호 */
+  warp = -1;
 
   reset(): void {
     this.floor = null;
+    this.warp = -1;
   }
 
   /** 서버 상태가 도착할 때 호출 */
-  reconcile(floor: FloorId, serverX: number, serverY: number, moving: boolean): void {
+  reconcile(floor: FloorId, serverX: number, serverY: number, warp: number, moving: boolean): void {
     const limit = moving ? SNAP_DISTANCE_MOVING : SNAP_DISTANCE;
-    if (this.floor !== floor || Math.hypot(serverX - this.x, serverY - this.y) > limit) {
+    if (this.warp !== warp || this.floor !== floor || Math.hypot(serverX - this.x, serverY - this.y) > limit) {
+      this.warp = warp;
       this.floor = floor;
       this.x = serverX;
       this.y = serverY;

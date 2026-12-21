@@ -1,16 +1,9 @@
-import { LANDMARKS, WORLD_H, WORLD_W, ZONES, type FloorId } from "@mystery/shared";
+import { ELEVATOR_SHAFT, FURNITURE, LANDMARKS, WORLD_H, WORLD_W, ZONES, findFurniture, type FloorId } from "@mystery/shared";
 import type Phaser from "phaser";
 import { corridorTexture, roomTexture } from "./assets";
 
 const FONT = "Malgun Gothic, sans-serif";
 
-const LANDMARK_TEXTURE = {
-  deduction: "prop_table",
-  laundry: "prop_washer",
-  fuse: "prop_fuse",
-  breaker: "prop_breaker",
-  sink: "prop_washer",
-} as const;
 
 /**
  * 한 층의 정적 배경(바닥·벽·계단·엘베·시설)을 그린다.
@@ -44,16 +37,42 @@ export function drawFloorScene(scene: Phaser.Scene, floor: FloorId): Phaser.Game
   }
   nodes.push(edge);
 
+  // 가구: 충돌 사각형과 같은 크기·위치로 그린다. 깔개는 바닥 바로 위, 나머지는 소품 아래.
+  for (const item of FURNITURE) {
+    if (item.floor !== floor) continue;
+    const image = scene.add.image(item.x, item.y, `furn_${item.kind}`).setAngle(item.rot).setDepth(item.kind === "rug" ? 0.5 : 1.6);
+    nodes.push(image);
+  }
+
   for (const portal of zone.portals) {
-    const key = portal.kind === "elevator" ? "prop_elevator" : portal.kind === "gate" ? "prop_gate" : "prop_stairs";
-    nodes.push(scene.add.image(portal.x, portal.y, key).setScale(1.2).setDepth(2));
-    nodes.push(label(scene, portal.x, portal.y - 32, portal.label, "#fde68a"));
+    if (portal.kind === "elevator") {
+      nodes.push(...drawElevator(scene, portal.x));
+      continue;
+    }
+    const key = portal.kind === "gate" ? "prop_gate" : "prop_stairs";
+    nodes.push(scene.add.image(portal.x, portal.y, key).setScale(1.3).setDepth(2));
+    nodes.push(label(scene, portal.x, portal.y - 34, portal.kind === "gate" ? portal.label : `${portal.label === "왼계" ? "왼쪽" : "오른쪽"} 비상계단`, "#fde68a"));
   }
   for (const mark of LANDMARKS.filter((item) => item.floor === floor)) {
-    nodes.push(scene.add.image(mark.x, mark.y, LANDMARK_TEXTURE[mark.kind]).setScale(1.3).setDepth(2));
-    nodes.push(label(scene, mark.x, mark.y - 32, mark.label, "#fbcfe8"));
+    const furniture = mark.furniture ? findFurniture(mark.furniture) : undefined;
+    if (!furniture) nodes.push(scene.add.image(mark.x, mark.y, "prop_table").setScale(1.3).setDepth(2));
+    const top = furniture ? Math.min(furniture.rect.y, mark.y) - 6 : mark.y - 32;
+    nodes.push(label(scene, furniture?.x ?? mark.x, top, mark.label, "#fbcfe8"));
   }
   return nodes;
+}
+
+/** 엘리베이터: 샤프트 벽 아래쪽(복도 쪽 면)에 문 두 짝과 층 표시등 */
+function drawElevator(scene: Phaser.Scene, x: number): Phaser.GameObjects.GameObject[] {
+  const faceY = ELEVATOR_SHAFT.y + ELEVATOR_SHAFT.h;
+  const g = scene.add.graphics().setDepth(1.3);
+  g.fillStyle(0x334155, 1).fillRect(x - 46, faceY - 26, 92, 26);
+  g.fillStyle(0x94a3b8, 1).fillRect(x - 40, faceY - 22, 39, 22).fillRect(x + 1, faceY - 22, 39, 22);
+  g.lineStyle(1, 0x0f172a, 1).strokeRect(x - 40, faceY - 22, 39, 22).strokeRect(x + 1, faceY - 22, 39, 22);
+  g.fillStyle(0xfbbf24, 1).fillRect(x - 6, faceY - 34, 12, 6);
+  g.fillStyle(0x0f172a, 1).fillRect(x + 50, faceY - 16, 8, 12);
+  g.fillStyle(0x22c55e, 1).fillCircle(x + 54, faceY - 10, 2);
+  return [g, label(scene, x, faceY - 36, "엘리베이터", "#fde68a")];
 }
 
 export function label(scene: Phaser.Scene, x: number, y: number, text: string, color = "#e2e8f0", size = 14): Phaser.GameObjects.Text {

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { FLOOR_LABEL, LANDMARKS, WORLD_H, WORLD_W, ZONES, type FloorId } from "@mystery/shared";
+import { FLOOR_LABEL, FURNITURE, LANDMARKS, WORLD_H, WORLD_W, ZONES, type FloorId } from "@mystery/shared";
 
 interface BlueprintProps {
   floor: FloorId;
@@ -29,6 +29,14 @@ export function Blueprint({ floor, onClose }: BlueprintProps) {
       ctx.font = "11px sans-serif";
       ctx.fillText(room.name, room.x * SCALE + 4, room.y * SCALE + 14);
     }
+    // 벽과 가구 윤곽 (도면처럼 흐릿하게)
+    ctx.fillStyle = "#475569";
+    for (const wall of zone.walls) ctx.fillRect(wall.x * SCALE, wall.y * SCALE, Math.max(1, wall.w * SCALE), Math.max(1, wall.h * SCALE));
+    ctx.fillStyle = "#3f3a33";
+    for (const item of FURNITURE) {
+      if (item.floor !== floor || !item.solid) continue;
+      ctx.fillRect(item.rect.x * SCALE, item.rect.y * SCALE, item.rect.w * SCALE, item.rect.h * SCALE);
+    }
     for (const portal of zone.portals) {
       const caption = portal.kind === "left" ? "왼계" : portal.kind === "right" ? "오계" : portal.kind === "elevator" ? "엘베" : portal.label;
       dot(ctx, portal.x, portal.y, portal.kind === "elevator" ? "#818cf8" : "#fbbf24", caption);
@@ -45,7 +53,7 @@ export function Blueprint({ floor, onClose }: BlueprintProps) {
           <h2 className="text-sm font-extrabold text-sky-300">비상도 (F6) · {FLOOR_LABEL[floor]}</h2>
           <button type="button" onClick={onClose} className="px-2 text-sm font-bold text-slate-400">✕</button>
         </div>
-        <p className="mb-2 text-[11px] text-slate-500">방 번호, 왼계, 오계, 엘베, 세탁실, 관리실 세면대·차단기, 추리대를 표시합니다. (다른 사람 위치는 표시하지 않음) 다른 사람의 위치는 나오지 않습니다.</p>
+        <p className="mb-2 text-[11px] text-slate-500">방·벽·가구 배치와 왼계, 오계, 엘베, 세탁기, 세면대, 차단기, 추리대를 표시합니다. 다른 사람의 위치는 나오지 않습니다.</p>
         <canvas ref={canvasRef} width={600} height={WORLD_H * SCALE} className="h-auto w-full rounded-lg bg-slate-950" />
       </div>
     </div>

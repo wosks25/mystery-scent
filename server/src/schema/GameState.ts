@@ -27,6 +27,8 @@ export const PlayerState = schema({
   hasDust: t.boolean().default(false).view(OWNER_TAG),
   hasBlood: t.boolean().default(false).view(OWNER_TAG),
   isWet: t.boolean().default(false).view(OWNER_TAG),
+  /** 서버가 위치를 강제로 옮길 때마다 1 증가 (클라이언트 예측 초기화 신호) */
+  warp: t.number().default(0).view(OWNER_TAG),
   farmingUntil: t.number().default(0).view(OWNER_TAG),
   isAlive: t.boolean().default(true),
   isHost: t.boolean().default(false),

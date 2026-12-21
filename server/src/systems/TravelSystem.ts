@@ -1,3 +1,4 @@
+import { warpPlayer } from "./PositionSystem";
 import {
   ELEVATOR_WAIT_MS,
   FLOOR_LABEL,
@@ -19,6 +20,7 @@ export interface Traveler {
   floor: string;
   x: number;
   y: number;
+  warp: number;
 }
 
 export type TravelResult =
@@ -38,9 +40,7 @@ export function applyClientTravel(args: {
   const result = requestTravel(args.player, args.portalId, args.destFloor, args.now);
   if (!result.ok) return result.reason;
   if (result.mode === "instant") {
-    args.player.floor = result.floor;
-    args.player.x = result.x;
-    args.player.y = result.y;
+    warpPlayer(args.player, result.floor, result.x, result.y);
     return null;
   }
   args.beginRide({ dest: result.dest, until: result.until });

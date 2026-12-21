@@ -19,8 +19,9 @@ export const FLASHLIGHT_MS = 10000;
 type MarkKind = "laundry" | "fuse" | "deduction" | "breaker" | "sink";
 
 function near(player: PlayerState, kind: MarkKind): boolean {
-  const mark = LANDMARKS.find((item) => item.kind === kind);
-  return Boolean(mark && mark.floor === player.floor && Math.hypot(mark.x - player.x, mark.y - player.y) <= INTERACT_RADIUS);
+  // 같은 종류 시설이 여러 곳일 수 있다 (세면대: 관리실·화장실)
+  return LANDMARKS.some((mark) => mark.kind === kind && mark.floor === player.floor
+    && Math.hypot(mark.x - player.x, mark.y - player.y) <= INTERACT_RADIUS);
 }
 
 export function nearLandmark(player: PlayerState, kind: MarkKind): boolean {
