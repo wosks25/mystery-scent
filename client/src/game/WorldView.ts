@@ -16,14 +16,19 @@ export function drawFloorScene(scene: Phaser.Scene, floor: FloorId): Phaser.Game
 
   for (const room of zone.rooms) {
     nodes.push(scene.add.tileSprite(room.x, room.y, room.w, room.h, roomTexture(room)).setOrigin(0, 0).setDepth(0.1));
+    // 방 이름: 방 위쪽 벽 위에 얹어 가구에 가리지 않게 한다 (가구·소품보다 위 깊이).
+    // 문이 가운데에 있으므로 왼쪽에 둔다. 벽 없는 홀은 맨 위 가장자리에.
     nodes.push(
-      scene.add.text(room.x + 26, room.y + 26, room.name, {
+      scene.add.text(room.x + 30, room.y + (room.open ? 14 : 10), room.name, {
         fontFamily: FONT,
-        fontSize: "18px",
-        color: "#f1f5f9",
+        fontSize: "16px",
+        fontStyle: "bold",
+        color: "#f8fafc",
         stroke: "#0f172a",
-        strokeThickness: 4,
-      }).setDepth(1.5).setAlpha(0.85),
+        strokeThickness: 5,
+        backgroundColor: "rgba(15,23,42,0.72)",
+        padding: { x: 6, y: 1 },
+      }).setOrigin(0, 0.5).setDepth(2.4),
     );
   }
 

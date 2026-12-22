@@ -1,4 +1,7 @@
 import { LANDMARKS, MAPS, killModeLabel, zoneLabel, type MapId, type PlayerView, type RoomView } from "@mystery/shared";
+import { useState } from "react";
+import { eventBus } from "../bridge/EventBus";
+import { isMuted } from "../game/SoundFx";
 import { useNow } from "./GameOverlays";
 
 interface HudProps {
@@ -67,6 +70,7 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
         <span className={`hidden rounded-full border px-2 py-0.5 text-[11px] font-bold sm:inline ${room?.playerKillMode === "FORBIDDEN" ? "border-sky-700 text-sky-300" : "border-rose-800 text-rose-300"}`}>
           {mode}
         </span>
+        <SoundToggle />
         <button type="button" onClick={onManual} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-sky-200">
           설명서 F5
         </button>
@@ -95,4 +99,23 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
 function breakerName(mapId: MapId | undefined): string {
   const floors: readonly string[] = MAPS[mapId ?? "MANSION"].floors;
   return LANDMARKS.find((mark) => mark.kind === "breaker" && floors.includes(mark.floor))?.label ?? "차단기";
+}
+
+/** 효과음 켜기/끄기. 설정은 이 브라우저에 저장된다. */
+function SoundToggle() {
+  const [muted, setMuted] = useState(isMuted);
+  return (
+    <button
+      type="button"
+      title="효과음 켜기/끄기"
+      onClick={() => {
+        const next = !muted;
+        setMuted(next);
+        eventBus.emit("ui:muted", next);
+      }}
+      className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200"
+    >
+      {muted ? "🔇 소리 꺼짐" : "🔊 소리"}
+    </button>
+  );
 }

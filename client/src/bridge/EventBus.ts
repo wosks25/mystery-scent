@@ -13,6 +13,7 @@ import type {
   NoticeMessage,
   PlayerKillMode,
   RoomView,
+  SoundMessage,
   SurveillanceMessage,
 } from "@mystery/shared";
 
@@ -51,6 +52,9 @@ export interface BusEvents {
   flashlight: FlashlightMessage;
   killCooldown: KillCooldownMessage;
   stealth: StealthMessage;
+  sound: SoundMessage;
+  /** 효과음 켜기/끄기 (설정은 이 브라우저에 저장) */
+  "ui:muted": boolean;
   "net:status": { status: "idle" | "connecting" | "inroom" | "error"; error?: string };
   /** 내 예측 위치 → 서버 검증 (warp: 서버 강제 이동 번호) */
   pos: { x: number; y: number; floor: string; warp: number };

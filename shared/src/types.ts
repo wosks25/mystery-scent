@@ -242,6 +242,13 @@ export interface IdentityMessage {
   isKiller: boolean;
 }
 
+/** 효과음 신호. 총성·폭발·비명은 모두에게(같은 층이면 크게), 엘리베이터는 근처 사람에게. */
+export interface SoundMessage {
+  kind: "GUNSHOT" | "EXPLOSION" | "SCREAM" | "ELEVATOR";
+  /** 같은 층에서 난 소리인지 (다른 층이면 작게 들린다) */
+  sameFloor: boolean;
+}
+
 export interface ChatMessage {
   channel: ChatChannel;
   sender: string;

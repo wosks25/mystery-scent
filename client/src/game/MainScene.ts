@@ -32,6 +32,7 @@ import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/Event
 import { ActorSprite } from "./ActorSprite";
 import { LocalPrediction } from "./Prediction";
 import { ScorchLayer } from "./ScorchLayer";
+import { SoundFx, loadSfx } from "./SoundFx";
 import { createAnimations, createFireAnimation, preloadAssets } from "./assets";
 import { drawFloorScene, label as makeLabel } from "./WorldView";
 
@@ -85,6 +86,7 @@ export class MainScene extends Phaser.Scene {
   private openDoors = new Set<string>();
   private readonly prediction = new LocalPrediction();
   private scorchLayer?: ScorchLayer;
+  private sfx?: SoundFx;
   private lastStepAt = 0;
   private lastMoveAt = 0;
   private sentAt = 0;
@@ -118,12 +120,14 @@ export class MainScene extends Phaser.Scene {
 
   preload() {
     preloadAssets(this.load);
+    loadSfx(this.load);
   }
 
   create() {
     createAnimations(this.anims);
     createFireAnimation(this.anims);
     this.scorchLayer = new ScorchLayer(this);
+    this.sfx = new SoundFx(this);
     const keyboard = this.input.keyboard;
     if (keyboard) {
       this.cursors = keyboard.createCursorKeys();
@@ -144,6 +148,8 @@ export class MainScene extends Phaser.Scene {
     this.wallGhost = this.add.graphics().setVisible(false);
     this.doorMarks = this.add.graphics().setDepth(1.25);
     this.unsubscribe.push(eventBus.on("state", (view) => this.apply(view)));
+    this.unsubscribe.push(eventBus.on("sound", (message) => this.sfx?.onNetSound(message)));
+    this.unsubscribe.push(eventBus.on("ui:muted", (muted) => this.sfx?.setMuted(muted)));
     this.unsubscribe.push(eventBus.on("identity", ({ isKiller }) => {
       this.isKiller = isKiller;
     }));
@@ -210,6 +216,7 @@ export class MainScene extends Phaser.Scene {
       blockers: this.predictedDoorBlockers(me),
     });
     actor.place(this.prediction.x, this.prediction.y);
+    this.sfx?.steps("me", this.prediction.x, this.prediction.y, this.prediction.x, this.prediction.y, !me.isAlive);
     this.sendPosition(now, me.warp);
     this.updateVision(this.predictedMe());
   }
@@ -337,6 +344,7 @@ export class MainScene extends Phaser.Scene {
     const key = `${floor}|${[...open].filter((id) => id.startsWith(`door:${floor}:`)).sort().join(",")}`;
     if (key === this.doorKey) return;
     this.doorKey = key;
+    this.sfx?.doors(floor, open, this.prediction.x, this.prediction.y);
     this.sightWalls = doorSightBlockers(floor, (id) => open.has(id));
     this.openDoors = open;
     this.visionKey = "";
@@ -545,7 +553,10 @@ export class MainScene extends Phaser.Scene {
       // 벽에 붙어 서도 내 캐릭터가 어둠에 잘리지 않게 어둠(깊이 20) 위에 그린다.
       if (mine) actor.setDepth(21);
       if (mine) actor.place(this.prediction.x, this.prediction.y);
-      else actor.setTarget(player.x, player.y);
+      else {
+        actor.setTarget(player.x, player.y);
+        this.sfx?.steps(player.sessionId, player.x, player.y, this.prediction.x, this.prediction.y, !player.isAlive);
+      }
       actor.setClothColor(hexColor(player.color));
       actor.setAlpha(!player.isAlive ? 0.45 : mine && this.stealthUntil > Date.now() ? 0.5 : 1);
       actor.setMine(mine);
@@ -564,9 +575,11 @@ export class MainScene extends Phaser.Scene {
         name: npc.name,
       });
       actor.setTarget(npc.x, npc.y);
+      this.sfx?.steps(key, npc.x, npc.y, this.prediction.x, this.prediction.y, false);
       actor.setSelected(this.selected?.type === "npc" && this.selected.id === npc.id);
       actor.setText(npc.name);
     }
+    this.sfx?.forget(seen);
     for (const [id, actor] of this.actors) {
       if (seen.has(id)) continue;
       if (this.followed === actor.container) this.followed = undefined;

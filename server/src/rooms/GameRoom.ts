@@ -484,13 +484,16 @@ export class GameRoom extends Room<{ state: GameState }> {
     const spot = elevatorLanding(floor) ?? { x, y };
     for (const id of playersNearElevator(this.state.players.values(), floor, spot.x, spot.y, sessionId)) {
       this.sockets.get(id)?.send("notice", { text: "엘리베이터 문이 열렸습니다." });
+      this.sockets.get(id)?.send("sound", { kind: "ELEVATOR", sameFloor: true });
     }
   }
 
   private broadcastSound(alert: SoundAlert) {
     for (const player of this.state.players.values()) {
       const text = formatAlert(alert, player.profileReady && player.job === "REPORTER");
-      this.sockets.get(player.sessionId)?.send("chat", { channel: "SYSTEM", sender: "알림", text, at: Date.now() });
+      const socket = this.sockets.get(player.sessionId);
+      socket?.send("chat", { channel: "SYSTEM", sender: "알림", text, at: Date.now() });
+      socket?.send("sound", { kind: alert.kind, sameFloor: player.floor === alert.floor });
     }
   }
 

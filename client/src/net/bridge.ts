@@ -2,6 +2,7 @@ import {
   makeRoomCode,
   type ChatMessage,
   type ClueMessage,
+  type SoundMessage,
   type CoopRequestMessage,
   type FlashlightMessage,
   type FriskResultMessage,
@@ -138,6 +139,7 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:vote", (payload) => next.send("vote", payload)));
   offs.push(eventBus.on("ui:coopReply", (payload) => next.send("coopReply", payload)));
   offs.push(next.onMessage("clue", (m: ClueMessage) => eventBus.emit("clue", m)));
+  offs.push(next.onMessage("sound", (m: SoundMessage) => eventBus.emit("sound", m)));
   offs.push(next.onMessage("friskResult", (m: FriskResultMessage) => eventBus.emit("friskResult", m)));
   offs.push(next.onMessage("coopRequest", (m: CoopRequestMessage) => eventBus.emit("coopRequest", m)));
   offs.push(next.onMessage("surveillance", (m: SurveillanceMessage) => eventBus.emit("surveillance", m)));
