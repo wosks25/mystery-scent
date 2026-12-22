@@ -12,9 +12,10 @@ import {
 import { DoorState, type GameState } from "../schema/GameState";
 
 /** 모든 문은 닫힌 상태로 시작한다. */
-export function initDoors(state: GameState): void {
+export function initDoors(state: GameState, floors?: readonly string[]): void {
   state.doors.clear();
   for (const def of DOORS) {
+    if (floors && !floors.includes(def.floor)) continue;
     const door = new DoorState();
     door.id = def.id;
     door.open = false;

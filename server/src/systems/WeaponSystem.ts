@@ -6,6 +6,7 @@ import {
   KILL_COOLDOWN_MS,
   SNIPE_CHANCE_CORRIDOR,
   SNIPE_CHANCE_OUTDOOR,
+  ZONES,
   STEALTH_OFFER_MS,
   hasLineOfSight,
   isItemId,
@@ -136,7 +137,7 @@ export function useMurderWeapon(args: {
   const depleted = consumeSlot(actor, slotIndex);
 
   if (sniping) {
-    const chance = actor.floor === "OUTDOOR" ? SNIPE_CHANCE_OUTDOOR : SNIPE_CHANCE_CORRIDOR;
+    const chance = ZONES[actor.floor as FloorId]?.muddy ? SNIPE_CHANCE_OUTDOOR : SNIPE_CHANCE_CORRIDOR;
     if (rng() >= chance) {
       startCooldown(ALIBI_TIMER_MS);
       const alerts: SoundAlert[] = def.sound === "SILENT" || silenced ? [] : [{ kind: "GUNSHOT", floor: actor.floor as FloorId }];

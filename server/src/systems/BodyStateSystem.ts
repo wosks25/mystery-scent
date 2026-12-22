@@ -1,4 +1,4 @@
-import { BRACELET_INTERVAL_MS, BRACELET_MS, OUTDOOR_DRY_FACTOR, zoneLabel, type FloorId } from "@mystery/shared";
+import { BRACELET_INTERVAL_MS, BRACELET_MS, OUTDOOR_DRY_FACTOR, ZONES, zoneLabel, type FloorId } from "@mystery/shared";
 import type { ItemSlotState, PlayerState } from "../schema/GameState";
 import { consume, reachPlayer } from "./InvestigationSystem";
 import { clueOut, displayName, result, type ActionResult, type Outbound, type RoomContext } from "./RoomContext";
@@ -11,7 +11,7 @@ export function stepDrying(ctx: RoomContext, dtMs: number): void {
       ctx.wetLeft.delete(id);
       continue;
     }
-    const next = left - dtMs * (player.floor === "OUTDOOR" ? OUTDOOR_DRY_FACTOR : 1);
+    const next = left - dtMs * (ZONES[player.floor as FloorId]?.muddy ? OUTDOOR_DRY_FACTOR : 1);
     if (next > 0) {
       ctx.wetLeft.set(id, next);
       continue;

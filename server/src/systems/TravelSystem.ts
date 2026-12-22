@@ -2,7 +2,8 @@ import { warpPlayer } from "./PositionSystem";
 import {
   ELEVATOR_WAIT_MS,
   FLOOR_LABEL,
-  INDOOR_FLOORS,
+  FLOOR_IDS,
+  mapOfFloor,
   INTERACT_RADIUS,
   ZONES,
   adjacentFloors,
@@ -71,7 +72,7 @@ export function requestTravel(player: Traveler, portalId: unknown, destFloor: un
     return { ok: true, mode: "instant", floor: destFloor, x: landing.x, y: landing.y };
   }
 
-  if (!INDOOR_FLOORS.includes(destFloor)) return { ok: false, reason: "엘리베이터는 1층부터 옥상까지입니다." };
+  if (!mapOfFloor(portal.floor).elevator.includes(destFloor)) return { ok: false, reason: "엘리베이터는 1층부터 옥상까지입니다." };
   const landing = stairLanding(destFloor, "elevator");
   if (!landing) return { ok: false, reason: "도착 엘리베이터가 없습니다." };
   return { ok: true, mode: "elevator", dest: destFloor, until: now + ELEVATOR_WAIT_MS };
@@ -91,5 +92,5 @@ function stairLanding(floor: FloorId, kind: Portal["kind"]): { x: number; y: num
 }
 
 function isFloor(value: unknown): value is FloorId {
-  return value === "OUTDOOR" || value === "FLOOR_1" || value === "FLOOR_2" || value === "FLOOR_3" || value === "FLOOR_4" || value === "ROOFTOP";
+  return typeof value === "string" && (FLOOR_IDS as readonly string[]).includes(value);
 }

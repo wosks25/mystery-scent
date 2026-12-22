@@ -4,6 +4,7 @@ import type {
   CoopRequestMessage,
   FlashlightMessage,
   FloorId,
+  MapId,
   FriskResultMessage,
   IdentityMessage,
   KillCooldownMessage,
@@ -76,6 +77,7 @@ export interface BusEvents {
   "ui:steal": { targetId: string };
   "ui:stealth": null;
   "ui:setDeductionMin": { value: number };
+  "ui:setMap": { mapId: MapId };
   /** 모바일 가상 조이스틱 축 (-1~1) */
   "ui:joystick": { x: number; y: number };
   "ui:togglePanel": null;

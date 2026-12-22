@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import {
-  FLOOR_IDS,
+  MAPS,
   FLOOR_LABEL,
   WORLD_H,
   WORLD_W,
   ZONES,
   type CoopRequestMessage,
   type FriskResultMessage,
+  type MapId,
   type PlayerView,
   type RoomView,
   type SurveillanceMessage,
@@ -86,7 +87,7 @@ export function CoopModal({ data, onClose }: { data: CoopRequestMessage; onClose
 const MAP_W = 150;
 const MAP_H = (MAP_W * WORLD_H) / WORLD_W;
 
-export function SurveillanceOverlay({ data, onClose }: { data: SurveillanceMessage; onClose: () => void }) {
+export function SurveillanceOverlay({ data, mapId, onClose }: { data: SurveillanceMessage; mapId: MapId; onClose: () => void }) {
   const now = useNow(true);
   const left = secondsLeft(data.until, now);
   useEffect(() => {
@@ -100,7 +101,7 @@ export function SurveillanceOverlay({ data, onClose }: { data: SurveillanceMessa
         <span className="font-mono">{left}초</span>
       </div>
       <div className="grid grid-cols-3 gap-1.5">
-        {FLOOR_IDS.map((floor) => (
+        {MAPS[mapId].floors.map((floor) => (
           <div key={floor}>
             <div className="text-[10px] text-slate-400">{FLOOR_LABEL[floor]}</div>
             <svg width={MAP_W} height={MAP_H} className="rounded bg-slate-900">

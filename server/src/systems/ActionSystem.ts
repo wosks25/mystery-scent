@@ -5,6 +5,7 @@ import { useFlashlight, useSurveillance, useTrashBag } from "./FacilitySystem";
 import { useFrisk } from "./FriskSystem";
 import { useOnBody, useOnCorpse } from "./InvestigationSystem";
 import { useBracelet } from "./BodyStateSystem";
+import { useIce } from "./IceFuseSystem";
 import { toggleRaincoat } from "./ItemSystem";
 import { result, type ActionResult, type RoomContext } from "./RoomContext";
 import { useMurderWeapon } from "./WeaponSystem";
@@ -47,6 +48,7 @@ export function dispatchItemUse(args: {
     if (res.stealthOffer) out.push({ to: player.sessionId, type: "stealth", payload: { offerUntil: res.stealthOffer, stealthUntil: 0 } });
     return { notice: res.notice, alerts: res.alerts, out };
   }
+  if (def.id === "ice") return useIce(ctx, player, slot, now);
   if (def.id === "e_bracelet") return useBracelet(ctx, player, slot, targetType === "player" ? targetId : null, now);
   if (CORPSE_TOOLS.has(def.id)) return useOnCorpse(ctx, player, slot, targetType === "corpse" ? targetId : null, now);
   if (BODY_TOOLS.has(def.id)) return useOnBody(ctx, player, slot, targetType === "player" ? targetId : null, now);

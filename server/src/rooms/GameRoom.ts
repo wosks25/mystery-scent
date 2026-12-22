@@ -1,6 +1,8 @@
 import {
   MIN_PLAYERS,
+  MAPS,
   NPCS,
+  isMapId,
   PLAYER_COLORS,
   drawSpawns,
   isPlayerKillMode,
@@ -34,6 +36,7 @@ import type { ActionResult, RoomContext } from "../systems/RoomContext";
 import { playersNearElevator, stepSimulation } from "../systems/SimulationSystem";
 import { applyClientTravel, elevatorLanding, type Ride } from "../systems/TravelSystem";
 import { formatAlert, stepHazards } from "../systems/HazardSystem";
+import { stepIce } from "../systems/IceFuseSystem";
 import type { SoundAlert } from "../systems/WeaponSystem";
 import { releaseCode, reserveCode } from "./roomCodes";
 
@@ -101,6 +104,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.resetWorld();
 
     this.onMessage("pos", (c, m: Msg) => this.handlePosition(c, m));
+    this.onMessage("setMap", (c, m: Msg) => this.handleSetMap(c, m?.mapId));
     this.onMessage("setKillMode", (c, m: Msg) => this.handleSetKillMode(c, m?.mode));
     this.onMessage("start", (c) => this.handleStart(c));
     this.onMessage("chat", (c, m: Msg) => this.handleChat(c, m?.text));
@@ -134,7 +138,7 @@ export class GameRoom extends Room<{ state: GameState }> {
 
   onJoin(client: Client, options: JoinOptions) {
     if (this.state.phase !== "LOBBY") throw new Error("이미 시작된 방입니다.");
-    const spot = lobbySpot(this.state.players.size);
+    const spot = lobbySpot(this.state.players.size, this.mapId());
     const player = new PlayerState();
     player.sessionId = client.sessionId;
     player.nickname = sanitizeNickname(options.nickname);
@@ -199,6 +203,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       this.sockets.get(note.sessionId)?.send("notice", { text: note.text });
     }
     stepAutoDoors(this.state, now, this.doorNearAt);
+    stepIce(ctx, now);
     stepDrying(ctx, dt * 1000);
     for (const msg of stepBracelets(ctx, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     checkWin(ctx, now);
@@ -255,7 +260,9 @@ export class GameRoom extends Room<{ state: GameState }> {
     state.bombs.clear();
     state.scorches.clear();
     state.npcs.clear();
+    const floors = MAPS[this.mapId()].floors;
     for (const def of NPCS) {
+      if (!floors.includes(def.floor)) continue;
       const npc = new NpcState();
       npc.id = def.id;
       npc.name = def.name;
@@ -266,8 +273,9 @@ export class GameRoom extends Room<{ state: GameState }> {
       npc.isAlive = true;
       state.npcs.set(def.id, npc);
     }
-    initWorldItems(state, this.spotQueues);
-    initDoors(state);
+    initWorldItems(state, this.spotQueues, floors);
+    initDoors(state, floors);
+    state.iceMeltsAt = 0;
     this.doorNearAt.clear();
     ctx.killers.clear();
     ctx.hadBloodEver.clear();
@@ -304,7 +312,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.state.phase = "LOBBY";
     let index = 0;
     for (const player of this.state.players.values()) {
-      const spot = lobbySpot(index++);
+      const spot = lobbySpot(index++, this.mapId());
       warpPlayer(player, spot.floor, spot.x, spot.y);
       player.isAlive = true;
       player.hasMud = false;
@@ -322,6 +330,27 @@ export class GameRoom extends Room<{ state: GameState }> {
     for (const socket of this.sockets.values()) socket.send("myBomb", { bomb: null });
     void this.unlock();
     this.sendSystem("로비로 돌아왔습니다. 방장이 다시 시작할 수 있습니다.");
+  }
+
+  private mapId() {
+    return isMapId(this.state.mapId) ? this.state.mapId : "MANSION";
+  }
+
+  /** 방장이 로비에서 맵을 고른다. 고른 맵의 로비로 모두 옮긴다. */
+  private handleSetMap(client: Client, mapId: unknown) {
+    if (client.sessionId !== this.hostId || this.state.phase !== "LOBBY") {
+      client.send("notice", { text: "방장만 로비에서 맵을 고를 수 있습니다." });
+      return;
+    }
+    if (!isMapId(mapId) || mapId === this.state.mapId) return;
+    this.state.mapId = mapId;
+    this.resetWorld();
+    let index = 0;
+    for (const player of this.state.players.values()) {
+      const spot = lobbySpot(index++, mapId);
+      warpPlayer(player, spot.floor, spot.x, spot.y);
+    }
+    this.sendSystem(`맵이 「${MAPS[mapId].name}」(으)로 바뀌었습니다.`);
   }
 
   private handleSetDeductionMin(client: Client, value: unknown) {
@@ -371,7 +400,7 @@ export class GameRoom extends Room<{ state: GameState }> {
         this.sockets.get(profile.sessionId)?.send("identity", { isKiller: profile.isKiller });
       }
     }, KILLER_REVEAL_DELAY_MS);
-    const spawns = drawSpawns(ids.length);
+    const spawns = drawSpawns(ids.length, this.mapId());
     ids.forEach((id, index) => {
       const player = this.state.players.get(id);
       const spot = spawns[index];
@@ -432,6 +461,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       active: this.farmJobs,
       now: Date.now(),
       blockers: sightBlockers(this.state, player.floor),
+      isKiller: this.ctx.killers.get(player.sessionId) === true,
     });
     if (err) client.send("notice", { text: err });
   }

@@ -1,5 +1,18 @@
-export const FLOOR_IDS = ["OUTDOOR", "FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP"] as const;
+/**
+ * 층 id. 맵마다 층 이름표가 따로 있어 세 맵이 한 데이터에 함께 실린다. 한 판은 고른 맵의 층만 쓴다.
+ * - 현재 맵(맨션): OUTDOOR · FLOOR_1~4 · ROOFTOP
+ * - 향수(바닷가 펜션): H_F1~3 · H_OUT(해변) · H_SHIP(여객선)
+ * - 사죄(학교): S_F1~4 · S_OUT(운동장)
+ */
+export const FLOOR_IDS = [
+  "OUTDOOR", "FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP",
+  "H_F1", "H_F2", "H_F3", "H_OUT", "H_SHIP",
+  "S_F1", "S_F2", "S_F3", "S_F4", "S_OUT",
+] as const;
 export type FloorId = (typeof FLOOR_IDS)[number];
+
+export const MAP_IDS = ["MANSION", "HYANGSU", "SAJOE"] as const;
+export type MapId = (typeof MAP_IDS)[number];
 
 export const PHASES = ["LOBBY", "PLAYING", "DEDUCTION", "RESULT"] as const;
 export type Phase = (typeof PHASES)[number];
@@ -95,6 +108,8 @@ export interface FarmSpotView {
   y: number;
   label: string;
   stock: number;
+  /** 살인마만 뒤질 수 있는 지점 */
+  killerOnly: boolean;
 }
 
 export interface TrashBinView {
@@ -150,6 +165,10 @@ export interface DoorView {
 
 export interface RoomView {
   phase: Phase;
+  /** 방장이 고른 맵 */
+  mapId: MapId;
+  /** 퓨즈에 얼음이 놓여 있으면 녹는 시각, 없으면 0 */
+  iceMeltsAt: number;
   playerKillMode: PlayerKillMode;
   roomCode: string;
   playerKillUsed: boolean;

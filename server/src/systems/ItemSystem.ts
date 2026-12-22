@@ -33,18 +33,21 @@ export function makeSlot(itemId: ItemId): ItemSlotState {
   return slot;
 }
 
-export function initWorldItems(state: GameState, spotQueues: Map<string, ItemId[]>): void {
+/** floors: 이번 판 맵의 층. 다른 맵의 파밍 지점·쓰레기통은 만들지 않는다. */
+export function initWorldItems(state: GameState, spotQueues: Map<string, ItemId[]>, floors?: readonly FloorId[]): void {
   state.farmSpots.clear();
   state.trashBins.clear();
   spotQueues.clear();
 
   for (const def of FARM_SPOTS) {
+    if (floors && !floors.includes(def.floor)) continue;
     const spot = new FarmSpotState();
     spot.id = def.id;
     spot.floor = def.floor;
     spot.x = def.x;
     spot.y = def.y;
     spot.label = def.label;
+    spot.killerOnly = def.killerOnly === true;
     const items = shuffle([...def.pool]);
     spot.stock = items.length;
     state.farmSpots.set(def.id, spot);
@@ -62,6 +65,7 @@ export function initWorldItems(state: GameState, spotQueues: Map<string, ItemId[
   }
 
   for (const def of TRASH_BINS) {
+    if (floors && !floors.includes(def.floor)) continue;
     const bin = new TrashBinState();
     bin.id = def.id;
     bin.floor = def.floor;
@@ -79,11 +83,14 @@ export function beginFarm(args: {
   active: Map<string, FarmJob>;
   now: number;
   blockers?: Wall[];
+  /** 이 플레이어가 살인마인지 (살인마 전용 지점 판정) */
+  isKiller?: boolean;
 }): string | null {
   const { player, spot, queue, active, now, blockers = [] } = args;
   if (!player.isAlive) return "사망 상태에서는 파밍할 수 없습니다.";
   if (active.has(player.sessionId)) return "이미 파밍 중입니다.";
   if (!spot || spot.floor !== player.floor) return "파밍 지점이 없습니다.";
+  if (spot.killerOnly && !args.isKiller) return "잠겨 있어 열 수 없습니다.";
   if (Math.hypot(spot.x - player.x, spot.y - player.y) > INTERACT_RADIUS) return "더 가까이 가야 합니다.";
   if (!hasLineOfSight(player.floor as FloorId, player.x, player.y, spot.x, spot.y, blockers)) return "벽에 가로막혀 있습니다.";
   if (!queue || queue.length === 0) return "이곳에는 남은 아이템이 없습니다.";

@@ -342,3 +342,51 @@ blood.putalpha(Image.composite(blood.getchannel("A"), Image.new("L", (96, 96), 0
 blood.save(OUT / "blood.png")
 
 print("assets ->", OUT, len(list(OUT.glob("*.png"))), "files")
+
+
+# ───────────────────────── 향수·사죄 맵 바닥 (맨 끝에 둬서 기존 그림의 난수 순서를 바꾸지 않는다) ─────────────────────────
+rnd = random.Random(23)
+
+
+def tex_water(name):
+    base = (30, 78, 120)
+    im = Image.new("RGBA", (S, S), base + (255,))
+    noise(im, 6, 17)
+    d = ImageDraw.Draw(im)
+    for row, y in enumerate(range(4, S, 12)):
+        off = (row * 11) % 16
+        for x in range(-16 + off, S, 16):
+            d.arc([x, y, x + 12, y + 6], 200, 340, fill=(120, 176, 214, 255), width=1)
+    im.save(OUT / f"{name}.png")
+
+
+def tex_deck(name):
+    base = (122, 92, 62)
+    im = Image.new("RGBA", (S, S), base + (255,))
+    d = ImageDraw.Draw(im)
+    for i, x in enumerate(range(0, S, 12)):
+        tone = shade(base, (-8, 6, -2, 10, -12)[i % 5])
+        d.rectangle([x, 0, x + 11, S], fill=tone + (255,))
+        d.line([x + 11, 0, x + 11, S], fill=shade(base, -50) + (255,))
+        for y in (rnd.randint(4, 28), rnd.randint(36, 60)):
+            d.point([x + 3, y], fill=shade(base, -60) + (255,))
+            d.point([x + 8, y], fill=shade(base, -60) + (255,))
+    noise(im, 5, 19).save(OUT / f"{name}.png")
+
+
+def tex_track(name):
+    base = (150, 84, 62)
+    im = Image.new("RGBA", (S, S), base + (255,))
+    noise(im, 12, 29)
+    d = ImageDraw.Draw(im)
+    for _ in range(60):
+        x, y = rnd.randint(0, S - 1), rnd.randint(0, S - 1)
+        d.point([x, y], fill=shade(base, rnd.choice((-30, 25))) + (255,))
+    im.save(OUT / f"{name}.png")
+
+
+tex_noise((206, 184, 136), 9, "floor_sand", ((172, 150, 104), 60))
+tex_water("floor_water")
+tex_deck("floor_deck")
+tex_tile((172, 178, 160), (140, 146, 128), "floor_linoleum", 64)
+tex_track("floor_track")

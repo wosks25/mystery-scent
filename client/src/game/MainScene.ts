@@ -441,7 +441,7 @@ export class MainScene extends Phaser.Scene {
       // 파밍 지점은 가구 바로 앞의 작은 돋보기 표시 (가구 자체가 그려져 있다)
       const node = this.prop(key, spot.x, spot.y, "mark_search", spot.label);
       node.body.setTexture(spot.stock > 0 ? "mark_search" : "mark_empty").setScale(1);
-      node.label.setText(`${spot.label} (${spot.stock})`);
+      node.label.setText(spot.killerOnly ? `${spot.label} · 잠김 (${spot.stock})` : `${spot.label} (${spot.stock})`);
     }
     for (const bin of view.trashBins) {
       if (bin.floor !== floor) continue;
@@ -586,7 +586,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   private syncNearby(view: RoomView, me: RoomView["players"][number] | undefined, walls: Wall[]) {
-    const next = me ? findClosestInteractable(view, me, walls) : null;
+    const next = me ? findClosestInteractable(view, me, walls, this.isKiller) : null;
     const key = next
       ? next.type === "portal"
         ? `p:${next.portal.id}`
@@ -636,7 +636,7 @@ export class MainScene extends Phaser.Scene {
   }
 }
 
-function findClosestInteractable(view: RoomView, me: RoomView["players"][number], walls: Wall[]): NearbyTarget | null {
+function findClosestInteractable(view: RoomView, me: RoomView["players"][number], walls: Wall[], isKiller = false): NearbyTarget | null {
   let bestDist = Number.POSITIVE_INFINITY;
   let best: NearbyTarget | null = null;
 
@@ -683,7 +683,7 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
         const label = mark.kind === "laundry"
           ? "세탁기 사용"
           : mark.kind === "fuse"
-            ? (blackout ? "배전반 퓨즈 올리기" : "배전반 퓨즈 내리기")
+            ? (!isKiller && view.iceMeltsAt > 0 ? "퓨즈 위 얼음 치우기" : !isKiller ? "퓨즈 (잠겨 있음)" : blackout ? "배전반 퓨즈 올리기" : "배전반 퓨즈 내리기")
             : mark.kind === "breaker"
               ? (blackout ? "차단기 올리기 (전기 복구)" : "차단기 (정상)")
               : mark.kind === "sink"

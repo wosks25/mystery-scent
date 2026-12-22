@@ -131,6 +131,7 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:steal", (payload) => next.send("steal", payload)));
   offs.push(eventBus.on("ui:stealth", () => next.send("stealth")));
   offs.push(eventBus.on("ui:setDeductionMin", (payload) => next.send("setDeductionMin", payload)));
+  offs.push(eventBus.on("ui:setMap", (payload) => next.send("setMap", payload)));
   offs.push(next.onMessage("stealth", (m: StealthMessage) => eventBus.emit("stealth", m)));
   offs.push(next.onMessage("killCooldown", (m: KillCooldownMessage) => eventBus.emit("killCooldown", m)));
   offs.push(eventBus.on("ui:callDeduction", () => next.send("callDeduction")));

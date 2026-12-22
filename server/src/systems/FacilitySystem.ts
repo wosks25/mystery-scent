@@ -9,6 +9,7 @@ import {
   type ItemId,
 } from "@mystery/shared";
 import type { ItemSlotState, PlayerState } from "../schema/GameState";
+import { breakerLabel, clearIce } from "./IceFuseSystem";
 import { consume } from "./InvestigationSystem";
 import { result, type ActionResult, type RoomContext } from "./RoomContext";
 
@@ -61,14 +62,15 @@ export function useSink(ctx: RoomContext, player: PlayerState): ActionResult {
 
 /** 옥상 504호 배전반: 살인마 전용 정전 (실내 1~4층만 암전). 누군가 차단기를 올릴 때까지 유지된다. */
 export function useFuse(ctx: RoomContext, player: PlayerState, now: number): ActionResult {
-  if (ctx.killers.get(player.sessionId) !== true) return result("배전반은 잠겨 있습니다.");
+  if (ctx.killers.get(player.sessionId) !== true) return clearIce(ctx, player) ?? result("배전반은 잠겨 있습니다.");
   if (!player.isAlive || ctx.state.phase !== "PLAYING") return result("지금은 쓸 수 없습니다.");
   if (!near(player, "fuse")) return result("배전반에 더 가까이 가야 합니다.");
   if (ctx.state.blackout) return useBreaker(ctx, player);
   if (now < ctx.fuseReadyAt.value) return result(`퓨즈를 다시 내리려면 ${Math.ceil((ctx.fuseReadyAt.value - now) / 1000)}초 기다려야 합니다.`);
   ctx.state.blackout = true;
+  ctx.state.iceMeltsAt = 0;
   ctx.fuseReadyAt.value = now + FUSE_COOLDOWN_MS;
-  ctx.announcements.push("건물 실내 전기가 나갔습니다! (1~4층 정전) 1층 관리실 차단기를 올리면 복구됩니다.");
+  ctx.announcements.push(`건물 실내 전기가 나갔습니다! ${breakerLabel(ctx)}를 올리면 복구됩니다.`);
   return result("퓨즈를 내렸습니다. 누군가 차단기를 올릴 때까지 실내가 정전됩니다.");
 }
 

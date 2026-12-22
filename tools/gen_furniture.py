@@ -360,6 +360,104 @@ KINDS = {
     "washer": (60, 56, washer), "breaker_box": (44, 24, breaker_box), "fuse_box": (48, 24, fuse_box),
 }
 
+
+# ───── 향수·사죄 맵 가구 ─────
+def school_desk(d, w, h):
+    box(d, 0, 0, w - 1, h - 14, (170, 130, 86))
+    d.rectangle([4, 4, w // 2, h - 20], fill=c((236, 232, 220)), outline=LINE)  # 공책
+    box(d, 8, h - 12, w - 9, h - 1, METAL)  # 의자
+
+
+def lectern(d, w, h):
+    box(d, 0, 0, w - 1, h - 1, WOOD_D)
+    box(d, 6, 5, w - 7, h - 12, WOOD)
+    d.rectangle([w // 2 - 14, 9, w // 2 + 14, h - 16], fill=c((230, 226, 210)), outline=LINE)
+
+
+def blackboard(d, w, h):
+    box(d, 0, 0, w - 1, h - 1, (40, 72, 56), bevel=False)
+    d.rectangle([0, 0, w - 1, h - 1], outline=c((150, 110, 70)), width=2)
+    for x in range(14, w - 20, 34):
+        d.line([x, 5, x + 16, 6], fill=c((220, 230, 220), 160))
+
+
+def computer_desk(d, w, h):
+    box(d, 0, 0, w - 1, h - 1, (160, 160, 168))
+    box(d, w // 2 - 20, 3, w // 2 + 20, 16, (30, 34, 44))
+    d.rectangle([w // 2 - 17, 5, w // 2 + 17, 14], fill=c((70, 140, 190)))
+    box(d, w // 2 - 22, 22, w // 2 + 22, 30, (210, 212, 216), bevel=False)
+    d.ellipse([w // 2 + 28, 22, w // 2 + 36, 32], fill=c(WHITE), outline=LINE)
+
+
+def water_cooler(d, w, h):
+    box(d, 2, 2, w - 3, h - 3, WHITE)
+    d.ellipse([7, 5, w - 8, h - 8], fill=c((120, 180, 230), 220), outline=LINE)
+    d.ellipse([12, 10, w - 13, h - 13], fill=c((180, 220, 250), 220))
+
+
+def piano(d, w, h):
+    box(d, 0, 0, w - 1, h - 1, (26, 22, 28))
+    d.rectangle([4, h - 18, w - 5, h - 5], fill=c(WHITE), outline=LINE)
+    for x in range(8, w - 6, 7):
+        d.line([x, h - 18, x, h - 5], fill=LINE)
+        if (x // 7) % 7 not in (2, 6):
+            d.rectangle([x - 2, h - 18, x + 2, h - 11], fill=LINE)
+
+
+def lab_table(d, w, h):
+    box(d, 0, 0, w - 1, h - 1, (52, 58, 64))
+    box(d, w // 2 - 14, h // 2 - 9, w // 2 + 14, h // 2 + 9, (180, 186, 196))  # 개수대
+    for x, col in ((16, (120, 210, 140)), (30, (230, 120, 120)), (w - 26, (140, 160, 240))):
+        d.ellipse([x, 10, x + 9, 19], fill=c(col, 220), outline=LINE)
+
+
+def tree(d, w, h):
+    d.ellipse([2, 2, w - 3, h - 3], fill=c((36, 84, 40)), outline=LINE)
+    for _ in range(14):
+        x, y = rnd.randint(8, w - 20), rnd.randint(8, h - 20)
+        d.ellipse([x, y, x + 12, y + 12], fill=c((56 + rnd.randint(0, 30), 118, 52)))
+    d.ellipse([w // 2 - 5, h // 2 - 5, w // 2 + 5, h // 2 + 5], fill=c((90, 62, 40)))
+
+
+def stage(d, w, h):
+    box(d, 0, 0, w - 1, h - 1, (110, 74, 46))
+    for x in range(0, w, 20):
+        d.line([x, 0, x, h], fill=c(sh((110, 74, 46), -24)))
+    d.rectangle([0, 0, w - 1, 12], fill=c((140, 30, 40)), outline=LINE)
+    for x in range(0, w, 12):
+        d.line([x, 0, x + 6, 12], fill=c((100, 20, 30)))
+
+
+def parasol(d, w, h):
+    cx, cy, r = w // 2, h // 2, w // 2 - 2
+    for i in range(8):
+        col = (230, 80, 70) if i % 2 == 0 else (245, 240, 230)
+        d.pieslice([cx - r, cy - r, cx + r, cy + r], i * 45, i * 45 + 45, fill=c(col), outline=LINE)
+    d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=c((60, 60, 60)))
+
+
+def powder_keg(d, w, h):
+    d.ellipse([2, 2, w - 3, h - 3], fill=c((112, 74, 44)), outline=LINE)
+    d.ellipse([8, 8, w - 9, h - 9], outline=c((60, 60, 66)), width=3)
+    d.ellipse([w // 2 - 7, h // 2 - 7, w // 2 + 7, h // 2 + 7], fill=c((40, 36, 34)))
+    d.line([w // 2, h // 2, w // 2 + 12, h // 2 - 12], fill=c((220, 200, 160)), width=2)
+
+
+def lifebuoy(d, w, h):
+    d.ellipse([2, 2, w - 3, h - 3], fill=c((240, 100, 60)), outline=LINE)
+    for a in (0, 90, 180, 270):
+        d.pieslice([2, 2, w - 3, h - 3], a + 25, a + 65, fill=c(WHITE))
+    d.ellipse([12, 12, w - 13, h - 13], fill=(0, 0, 0, 0), outline=LINE)
+
+
+KINDS.update({
+    "school_desk": (44, 38, school_desk), "lectern": (84, 40, lectern), "blackboard": (200, 14, blackboard),
+    "computer_desk": (96, 44, computer_desk), "water_cooler": (36, 36, water_cooler), "piano": (110, 56, piano),
+    "lab_table": (140, 56, lab_table), "tree": (64, 64, tree), "stage": (300, 90, stage), "parasol": (64, 64, parasol),
+    "powder_keg": (48, 48, powder_keg), "lifebuoy": (40, 40, lifebuoy),
+})
+
+
 def mark_search(d, w, h, col=(250, 214, 90)):
     """파밍 지점 표시: 반짝이는 돋보기"""
     d.ellipse([1, 1, 12, 12], fill=c(col, 90), outline=c(col), width=2)

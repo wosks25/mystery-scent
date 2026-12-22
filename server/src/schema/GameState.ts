@@ -59,6 +59,8 @@ export const FarmSpotState = schema({
   y: t.number().default(0),
   label: t.string().default(""),
   stock: t.number().default(0),
+  /** 살인마만 뒤질 수 있는 지점 (원작: 공구상자·체육창고) */
+  killerOnly: t.boolean().default(false),
 }, "FarmSpotState");
 export type FarmSpotState = SchemaType<typeof FarmSpotState>;
 
@@ -113,6 +115,10 @@ export type DoorState = SchemaType<typeof DoorState>;
 
 export const GameState = schema({
   phase: t.string().default("LOBBY"),
+  /** 방장이 로비에서 고른 맵: MANSION | HYANGSU | SAJOE */
+  mapId: t.string().default("MANSION"),
+  /** 퓨즈에 올려진 얼음이 녹아 정전되는 시각 (0이면 없음) */
+  iceMeltsAt: t.number().default(0),
   playerKillMode: t.string().default("ALLOWED"),
   roomCode: t.string().default(""),
   playerKillUsed: t.boolean().default(false),

@@ -1,10 +1,11 @@
-import { FURNITURE_KINDS, type FloorId, type Room } from "@mystery/shared";
+import { FURNITURE_KINDS, ZONES, type FloorId, type Room } from "@mystery/shared";
 import type Phaser from "phaser";
 
 /** tools/gen_assets.py 가 만든 client/public/assets 의 파일들 */
 const TEXTURES = [
   "floor_wood", "floor_wood_dark", "floor_carpet_blue", "floor_carpet_red", "floor_carpet_green", "floor_carpet_purple",
   "floor_tile", "floor_tile_mint", "floor_lobby", "floor_hall", "floor_concrete", "floor_asphalt", "floor_grass", "floor_cobble",
+  "floor_sand", "floor_water", "floor_deck", "floor_linoleum", "floor_track",
   "wall", "door", "blood", "corpse_base", "corpse_cloth",
   "prop_cabinet", "prop_cabinet_empty", "prop_trash", "prop_washer", "prop_fuse", "prop_breaker", "prop_table",
   "prop_elevator", "prop_stairs", "prop_gate", "prop_timebomb", "prop_remotebomb",
@@ -50,7 +51,7 @@ export function idleFrame(dir: Dir): number {
   return DIRS.indexOf(dir) * 3;
 }
 
-const CORRIDOR: Record<FloorId, string> = {
+const CORRIDOR: Partial<Record<FloorId, string>> = {
   OUTDOOR: "floor_grass",
   FLOOR_1: "floor_lobby",
   FLOOR_2: "floor_hall",
@@ -59,14 +60,27 @@ const CORRIDOR: Record<FloorId, string> = {
   ROOFTOP: "floor_concrete",
 };
 
+/** 복도(층 바탕) 바닥. 향수·사죄 층은 zone.floorTexture 를 쓴다. */
 export function corridorTexture(floor: FloorId): string {
-  return CORRIDOR[floor];
+  return CORRIDOR[floor] ?? ZONES[floor].floorTexture ?? "floor_hall";
 }
 
 const CARPETS = ["floor_wood", "floor_carpet_blue", "floor_wood_dark", "floor_carpet_red", "floor_carpet_green"];
 
 export function roomTexture(room: Room): string {
   const n = room.name;
+  if (n.includes("모래사장")) return "floor_sand";
+  if (n.includes("선착장") || n.includes("라운지")) return "floor_deck";
+  if (n.includes("운동장")) return "floor_track";
+  if (n.includes("숲")) return "floor_grass";
+  if (n.includes("앞마당")) return "floor_cobble";
+  if (n.includes("현관") || n.includes("홀") || n.includes("휴게")) return "floor_lobby";
+  if (n.includes("객실")) return "floor_carpet_blue";
+  if (n.includes("연회장") || n.includes("강당") || n.includes("음악실")) return "floor_carpet_red";
+  if (n.includes("도서실") || n.includes("교장실")) return "floor_wood_dark";
+  if (n.includes("양호실") || n.includes("생물실") || n.includes("물상실") || n.includes("가사실") || n.includes("매점")) return "floor_tile";
+  if (n.includes("설비실") || n.includes("화물칸")) return "floor_concrete";
+  if (/^\d-\d$/.test(n) || n.endsWith("실") || n.includes("동아리방")) return "floor_linoleum";
   if (n.includes("주차장")) return "floor_asphalt";
   if (n.includes("광장")) return "floor_cobble";
   if (n.includes("화장실") || n.includes("세탁실")) return "floor_tile_mint";

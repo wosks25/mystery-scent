@@ -2,6 +2,7 @@ import {
   FLOOR_IDS,
   JOB_IDS,
   PHASES,
+  isMapId,
   isPlayerKillMode,
   type BombView,
   type CorpseView,
@@ -66,6 +67,7 @@ interface RawFarmSpot {
   y: number;
   label: string;
   stock: number;
+  killerOnly?: boolean;
 }
 
 interface RawTrashBin {
@@ -100,6 +102,8 @@ interface RawBomb {
 
 interface RawState {
   phase?: string;
+  mapId?: string;
+  iceMeltsAt?: number;
   playerKillMode?: string;
   roomCode?: string;
   playerKillUsed?: boolean;
@@ -125,6 +129,8 @@ interface RawState {
 
 export const EMPTY_ROOM: RoomView = {
   phase: "LOBBY",
+  mapId: "MANSION",
+  iceMeltsAt: 0,
   playerKillMode: "ALLOWED",
   roomCode: "",
   playerKillUsed: false,
@@ -212,6 +218,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
       y: spot.y,
       label: spot.label,
       stock: spot.stock,
+      killerOnly: Boolean(spot.killerOnly),
     });
   });
 
@@ -287,6 +294,8 @@ export function toRoomView(state: RawState | undefined): RoomView {
 
   return {
     phase: asPhase(state.phase),
+    mapId: isMapId(state.mapId) ? state.mapId : "MANSION",
+    iceMeltsAt: state.iceMeltsAt ?? 0,
     playerKillMode: isPlayerKillMode(state.playerKillMode) ? state.playerKillMode : "ALLOWED",
     roomCode: state.roomCode ?? "",
     playerKillUsed: Boolean(state.playerKillUsed),

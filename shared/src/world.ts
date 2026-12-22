@@ -1,77 +1,44 @@
-import type { FloorId } from "./types";
+import type { FloorId, MapId } from "./types";
+import { HYANGSU_LABELS, HYANGSU_NPCS, HYANGSU_SPAWNS, HYANGSU_ZONES, hyangsuLobbySpot } from "./maps/hyangsu";
+import { SAJOE_LABELS, SAJOE_NPCS, SAJOE_SPAWNS, SAJOE_ZONES, sajoeLobbySpot } from "./maps/sajoe";
+import {
+  BOTTOM_ROW_Y,
+  CORRIDOR_TOP,
+  ROW_H,
+  TOP_ROW_Y,
+  WORLD_H,
+  WORLD_W,
+  borderWalls,
+  openingWalls,
+  room,
+  type NpcDef,
+  type Portal,
+  type Room,
+  type SpawnPoint,
+  type Wall,
+  type Zone,
+} from "./zonekit";
 
-export const WORLD_W = 2400;
-export const WORLD_H = 1500;
+export * from "./zonekit";
+
 export const PLAYER_RADIUS = 16;
 export const INTERACT_RADIUS = 72;
 export const ELEVATOR_WAIT_MS = 3000;
 export const ELEVATOR_ALERT_RADIUS = 460;
 export const PATROL_SPEED = 48;
 
-export const FLOOR_LABEL: Record<FloorId, string> = {
+export const FLOOR_LABEL = {
   OUTDOOR: "외부",
   FLOOR_1: "1층",
   FLOOR_2: "2층",
   FLOOR_3: "3층",
   FLOOR_4: "4층",
   ROOFTOP: "옥상",
-};
+  ...HYANGSU_LABELS,
+  ...SAJOE_LABELS,
+} as Record<FloorId, string>;
 
 export const INDOOR_FLOORS: FloorId[] = ["FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP"];
-
-export interface Wall {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export interface Room {
-  name: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  color: number;
-  dusty?: boolean;
-  killerOnly?: boolean;
-  /** 출입문이 있는 벽: 방 위쪽 벽(top) 또는 아래쪽 벽(bottom). 없으면 벽 없는 야외 구역. */
-  door?: "top" | "bottom";
-}
-
-export interface Portal {
-  id: string;
-  floor: FloorId;
-  kind: "left" | "right" | "elevator" | "gate";
-  x: number;
-  y: number;
-  label: string;
-  toFloor?: FloorId;
-  toX?: number;
-  toY?: number;
-}
-
-export interface Landmark {
-  id: string;
-  floor: FloorId;
-  kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink";
-  /** 서는 위치(상호작용 지점) */
-  x: number;
-  y: number;
-  label: string;
-  /** 붙어 있는 가구 id (furniture.ts). 없으면 단독 시설(추리대) */
-  furniture?: string;
-}
-
-export interface Zone {
-  id: FloorId;
-  bg: number;
-  corridor: string;
-  muddy: boolean;
-  rooms: Room[];
-  walls: Wall[];
-  portals: Portal[];
-}
 
 /** 이동을 막는 가구 (furniture.ts 가 등록). 시야는 막지 않는다. */
 const SOLIDS: Partial<Record<FloorId, Wall[]>> = {};
@@ -84,48 +51,6 @@ export function solidsOf(floor: FloorId): Wall[] {
   return SOLIDS[floor] ?? [];
 }
 
-export interface SpawnPoint {
-  floor: FloorId;
-  x: number;
-  y: number;
-}
-
-const T = 20;
-export const WALL_T = T;
-export const DOOR_WIDTH = 100;
-
-function borderWalls(): Wall[] {
-  return [
-    { x: 0, y: 0, w: WORLD_W, h: 24 },
-    { x: 0, y: WORLD_H - 24, w: WORLD_W, h: 24 },
-    { x: 0, y: 0, w: 24, h: WORLD_H },
-    { x: WORLD_W - 24, y: 0, w: 24, h: WORLD_H },
-  ];
-}
-
-function openingWalls(x: number, y: number, w: number, h: number, open: "top" | "bottom"): Wall[] {
-  const door = DOOR_WIDTH;
-  const mid = x + w / 2;
-  const leftW = mid - door / 2 - x;
-  const rightX = mid + door / 2;
-  const rightW = x + w - rightX;
-  const walls: Wall[] = [
-    { x, y, w: T, h },
-    { x: x + w - T, y, w: T, h },
-  ];
-  if (open === "bottom") {
-    walls.push({ x, y, w, h: T }, { x, y: y + h - T, w: leftW, h: T }, { x: rightX, y: y + h - T, w: rightW, h: T });
-  } else {
-    walls.push({ x, y: y + h - T, w, h: T }, { x, y, w: leftW, h: T }, { x: rightX, y, w: rightW, h: T });
-  }
-  return walls.filter((wall) => wall.w > 1 && wall.h > 1);
-}
-
-/** 실내 층 공통 구획: 위쪽 방 줄 / 복도 / 아래쪽 방 줄 */
-export const TOP_ROW_Y = 24;
-export const ROW_H = 476;
-export const CORRIDOR_TOP = TOP_ROW_Y + ROW_H; // 500
-export const BOTTOM_ROW_Y = 1000;
 /** 엘리베이터 샤프트: 위쪽 방 줄 가운데, 문이 복도를 향한다 */
 export const ELEVATOR_SHAFT: Wall = { x: 1130, y: TOP_ROW_Y, w: 140, h: ROW_H };
 
@@ -173,17 +98,7 @@ function topRow(names: [string, string, string, string], colors: number[]): Room
   return names.map((name, i) => room(name, xs[i], TOP_ROW_Y, leftW, ROW_H, colors[i]));
 }
 
-const room = (
-  name: string,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  color: number,
-  flags: Partial<Pick<Room, "dusty" | "killerOnly" | "door">> = {},
-): Room => ({ name, x, y, w, h, color, ...flags });
-
-export const ZONES: Record<FloorId, Zone> = {
+const MANSION_ZONES: Partial<Record<FloorId, Zone>> = {
   OUTDOOR: {
     id: "OUTDOOR",
     bg: 0x0f1f19,
@@ -269,6 +184,9 @@ export const ZONES: Record<FloorId, Zone> = {
 };
 
 
+/** 세 맵의 모든 층. 층 id 가 맵마다 달라 서로 섞이지 않는다. */
+export const ZONES = { ...MANSION_ZONES, ...HYANGSU_ZONES, ...SAJOE_ZONES } as Record<FloorId, Zone>;
+
 export const START_SPAWNS: SpawnPoint[] = [
   { floor: "OUTDOOR", x: 380, y: 300 },
   { floor: "OUTDOOR", x: 2000, y: 300 },
@@ -290,17 +208,7 @@ export const START_SPAWNS: SpawnPoint[] = [
   { floor: "ROOFTOP", x: 600, y: 780 },
 ];
 
-export interface NpcDef {
-  id: string;
-  name: string;
-  patrol: boolean;
-  floor: FloorId;
-  x: number;
-  y: number;
-  route?: SpawnPoint[];
-}
-
-export const NPCS: NpcDef[] = [
+const MANSION_NPCS: NpcDef[] = [
   { id: "n1", name: "식당 요리사", patrol: false, floor: "OUTDOOR", x: 400, y: 1220 },
   { id: "n2", name: "커피숍 바리스타", patrol: false, floor: "OUTDOOR", x: 1980, y: 1220 },
   { id: "n3", name: "주차장 관리원", patrol: false, floor: "OUTDOOR", x: 380, y: 280 },
@@ -341,12 +249,77 @@ export const NPCS: NpcDef[] = [
   },
 ];
 
-export function lobbySpot(index: number): SpawnPoint {
-  return { floor: "FLOOR_1", x: 860 + (index % 6) * 80, y: 760 };
+/** 세 맵의 NPC 전부. 판을 시작할 때 고른 맵의 층에 있는 NPC 만 만든다. */
+export const NPCS: NpcDef[] = [...MANSION_NPCS, ...HYANGSU_NPCS, ...SAJOE_NPCS];
+
+export interface MapDef {
+  id: MapId;
+  name: string;
+  /** 로비 선택 화면 한 줄 설명 */
+  desc: string;
+  /** 이 맵의 모든 층 */
+  floors: FloorId[];
+  /** 비상계단으로 이어진 실내 층 (아래층부터) */
+  stack: FloorId[];
+  /** 엘리베이터가 서는 층 (없으면 빈 배열) */
+  elevator: FloorId[];
+  lobby: (index: number) => SpawnPoint;
+  spawns: SpawnPoint[];
+  /** 추리대 시설 id (LANDMARKS) */
+  deduction: string;
 }
 
-export function drawSpawns(count: number): SpawnPoint[] {
-  const copy = [...START_SPAWNS];
+export const MAPS: Record<MapId, MapDef> = {
+  MANSION: {
+    id: "MANSION",
+    name: "맨션 (현재 맵)",
+    desc: "4층 맨션 + 옥상 + 주차장·광장. 엘리베이터와 비상계단, 옥상 배전반.",
+    floors: ["OUTDOOR", "FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP"],
+    stack: ["FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP"],
+    elevator: ["FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP"],
+    lobby: (index) => ({ floor: "FLOOR_1", x: 860 + (index % 6) * 80, y: 760 }),
+    spawns: START_SPAWNS,
+    deduction: "deduction",
+  },
+  HYANGSU: {
+    id: "HYANGSU",
+    name: "향수 (바닷가 펜션)",
+    desc: "원작 향수 구조: 3층 펜션 + 해변·숲 + 정박한 여객선. 추리대는 1층 식당.",
+    floors: ["H_F1", "H_F2", "H_F3", "H_OUT", "H_SHIP"],
+    stack: ["H_F1", "H_F2", "H_F3"],
+    elevator: [],
+    lobby: hyangsuLobbySpot,
+    spawns: HYANGSU_SPAWNS,
+    deduction: "h-deduction",
+  },
+  SAJOE: {
+    id: "SAJOE",
+    name: "사죄 (학교)",
+    desc: "원작 사죄 구조: 4층 학교 + 운동장·식당·도서실·강당. 추리대는 1층 교무실.",
+    floors: ["S_F1", "S_F2", "S_F3", "S_F4", "S_OUT"],
+    stack: ["S_F1", "S_F2", "S_F3", "S_F4"],
+    elevator: [],
+    lobby: sajoeLobbySpot,
+    spawns: SAJOE_SPAWNS,
+    deduction: "s-deduction",
+  },
+};
+
+export function isMapId(value: unknown): value is MapId {
+  return value === "MANSION" || value === "HYANGSU" || value === "SAJOE";
+}
+
+/** 층이 속한 맵 */
+export function mapOfFloor(floor: FloorId): MapDef {
+  return Object.values(MAPS).find((map) => map.floors.includes(floor)) ?? MAPS.MANSION;
+}
+
+export function lobbySpot(index: number, mapId: MapId = "MANSION"): SpawnPoint {
+  return MAPS[mapId].lobby(index);
+}
+
+export function drawSpawns(count: number, mapId: MapId = "MANSION"): SpawnPoint[] {
+  const copy = [...MAPS[mapId].spawns];
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
@@ -354,12 +327,14 @@ export function drawSpawns(count: number): SpawnPoint[] {
   return copy.slice(0, count);
 }
 
+/** 비상계단으로 바로 갈 수 있는 위·아래층 (층이 속한 맵 기준) */
 export function adjacentFloors(floor: FloorId): FloorId[] {
-  const index = INDOOR_FLOORS.indexOf(floor);
+  const stack = mapOfFloor(floor).stack;
+  const index = stack.indexOf(floor);
   if (index < 0) return [];
   const floors: FloorId[] = [];
-  if (index > 0) floors.push(INDOOR_FLOORS[index - 1]);
-  if (index < INDOOR_FLOORS.length - 1) floors.push(INDOOR_FLOORS[index + 1]);
+  if (index > 0) floors.push(stack[index - 1]!);
+  if (index < stack.length - 1) floors.push(stack[index + 1]!);
   return floors;
 }
 
@@ -402,7 +377,9 @@ export function zoneLabel(floor: FloorId, x: number, y: number): string {
     if (portal.kind === "elevator") return `${head} · 엘리베이터`;
     return `${head} · ${portal.label}`;
   }
-  const roomHit = ZONES[floor].rooms.find((room) => contains(room, x, y));
+  // 벽 있는 방을 먼저 본다 (운동장 안 체육창고처럼 구역 안에 방이 겹쳐 있을 수 있다)
+  const rooms = ZONES[floor].rooms;
+  const roomHit = rooms.find((room) => room.door && contains(room, x, y)) ?? rooms.find((room) => contains(room, x, y));
   if (roomHit) return `${head} · ${roomHit.name}`;
   return `${head} · ${ZONES[floor].corridor}`;
 }
@@ -427,6 +404,7 @@ function blocked(floor: FloorId, x: number, y: number, radius: number, allowKill
   const zone = ZONES[floor];
   if (zone.walls.some((wall) => circleHitsWall(x, y, radius, wall))) return true;
   if (SOLIDS[floor]?.some((wall) => circleHitsWall(x, y, radius, wall))) return true;
+  if (zone.water?.some((wall) => circleHitsWall(x, y, radius, wall))) return true;
   if (extra.some((wall) => circleHitsWall(x, y, radius, wall))) return true;
   if (allowKillerRoom) return false;
   return zone.rooms.some((room) => room.killerOnly && contains(room, x, y));

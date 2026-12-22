@@ -1,4 +1,4 @@
-import { LANDMARKS } from "@mystery/shared";
+import { LANDMARKS, MAPS, isMapId } from "@mystery/shared";
 import type { PlayerState } from "../schema/GameState";
 import { displayName, result, type ActionResult, type RoomContext } from "./RoomContext";
 
@@ -88,9 +88,10 @@ export function callDeduction(ctx: RoomContext, player: PlayerState, now: number
   if (state.phase !== "PLAYING") return result("게임 진행 중에만 추리를 시작할 수 있습니다.");
   if (!player.isAlive) return result("유령은 추리대를 쓸 수 없습니다.");
   if (state.deductionUsed) return result("이번 게임의 추리 기회는 이미 사용했습니다.");
-  const mark = LANDMARKS.find((item) => item.kind === "deduction");
+  const markId = MAPS[isMapId(state.mapId) ? state.mapId : "MANSION"].deduction;
+  const mark = LANDMARKS.find((item) => item.id === markId);
   const nearTable = (p: PlayerState) => Boolean(mark && p.floor === mark.floor && Math.hypot(mark.x - p.x, mark.y - p.y) <= GATHER_RADIUS);
-  if (!nearTable(player)) return result("1층 추리대에 더 가까이 가야 합니다.");
+  if (!nearTable(player)) return result(`${mark?.label ?? "추리대"}에 더 가까이 가야 합니다.`);
   const dead = npcDeaths(ctx);
   if (dead < state.deductionMinNpc) return result(`NPC ${state.deductionMinNpc}명 이상 사망해야 추리대가 열립니다. (현재 ${dead}명)`);
   const alive = [...state.players.values()].filter((p) => p.isAlive);

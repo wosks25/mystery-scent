@@ -256,7 +256,7 @@ export function App() {
           은신 중 {Math.ceil((stealth.stealthUntil - stealthNow) / 1000)}초 · 감시에는 보임
         </div>
       )}
-      {watch && <SurveillanceOverlay data={watch} onClose={() => setWatch(null)} />}
+      {watch && <SurveillanceOverlay data={watch} mapId={room?.mapId ?? "MANSION"} onClose={() => setWatch(null)} />}
       {frisk && <FriskModal data={frisk} onClose={() => setFrisk(null)} />}
       {coop && <CoopModal data={coop} onClose={() => setCoop(null)} />}
       {room?.phase === "DEDUCTION" && me && <DeductionModal key={room.phaseEndsAt} room={room} me={me} />}

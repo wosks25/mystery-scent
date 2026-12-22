@@ -5,7 +5,8 @@ import { ZONES, type Wall } from "./world";
 export const VISION_RADIUS = 320;
 /** 정전 중 실내(1~4층) 시야 반경 */
 export const BLACKOUT_VISION_RADIUS = 80;
-export const BLACKOUT_FLOORS: FloorId[] = ["FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4"];
+/** 정전되면 어두워지는 실내 층 (세 맵 모두). 한 판에는 한 맵만 쓰므로 섞이지 않는다. */
+export const BLACKOUT_FLOORS: FloorId[] = ["FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "H_F1", "H_F2", "H_F3", "H_SHIP", "S_F1", "S_F2", "S_F3", "S_F4"];
 
 export interface VisionPoint {
   x: number;

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { killModeLabel, type ChatMessage, type ClueMessage, type IdentityMessage, type PlayerKillMode, type PlayerView, type RoomView } from "@mystery/shared";
+import { MAPS, MAP_IDS, killModeLabel, type ChatMessage, type ClueMessage, type IdentityMessage, type PlayerKillMode, type PlayerView, type RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
+import { customServer, isDiscordActivity, normalizeServer, rememberServer } from "../net/endpoint";
 import { InventoryPanel } from "./InventoryPanel";
 import { Notebook } from "./Notebook";
 
@@ -70,6 +71,7 @@ export function SidePanel({ status, error, room, me, identity, selected, chats, 
             <p className="text-[11px] leading-relaxed text-slate-500">
               이동 확인은 일반 창과 시크릿 창에서 같은 방 코드로 입장하세요. 정식 인원은 4~6명입니다.
             </p>
+            {!isDiscordActivity() && <ServerPicker />}
           </form>
         )}
 
@@ -90,6 +92,29 @@ export function SidePanel({ status, error, room, me, identity, selected, chats, 
               <InventoryPanel room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} />
             )}
             {inRoom && me && room.phase !== "LOBBY" && <Notebook clues={clues} />}
+
+            <section className="rounded-xl border border-slate-700 bg-slate-950 p-3">
+              <h2 className="text-xs font-extrabold text-slate-200">맵</h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">방장만 로비에서 고릅니다. 규칙은 세 맵 모두 같습니다.</p>
+              <div className="mt-2 space-y-1.5">
+                {MAP_IDS.map((id) => {
+                  const map = MAPS[id];
+                  const selected = room.mapId === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={!me?.isHost || room.phase !== "LOBBY"}
+                      onClick={() => eventBus.emit("ui:setMap", { mapId: id })}
+                      className={`block w-full rounded-lg border px-2 py-1.5 text-left disabled:cursor-default ${selected ? "border-amber-500/70 bg-amber-500/10" : "border-slate-800"}`}
+                    >
+                      <span className={`block text-xs font-bold ${selected ? "text-amber-200" : "text-slate-100"}`}>{map.name}</span>
+                      <span className="block text-[11px] text-slate-500">{map.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
             <section className="rounded-xl border border-slate-700 bg-slate-950 p-3">
               <h2 className="text-xs font-extrabold text-slate-200">멀티 규칙 · 플레이어 살인</h2>
@@ -228,4 +253,54 @@ function channelTag(channel: ChatMessage["channel"]): string {
   if (channel === "GHOST") return "유령";
   if (channel === "SYSTEM") return "시스템";
   return "생존";
+}
+
+/** 접속 서버 고르기: 기본(Render) 또는 방장 PC 서버(trycloudflare 주소). 바꾸면 새로고침한다. */
+function ServerPicker() {
+  const current = customServer();
+  const [draft, setDraft] = useState(current ?? "");
+  const [bad, setBad] = useState(false);
+  const apply = (value: string | null) => {
+    rememberServer(value);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("server");
+    window.location.replace(url.toString());
+  };
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+      <div className="text-[11px] font-bold text-slate-300">접속 서버</div>
+      <p className="mt-0.5 break-all text-[11px] text-slate-500">
+        지금: {current ? <span className="text-sky-300">{current}</span> : "기본 서버 (Render)"}
+      </p>
+      <div className="mt-1.5 flex gap-1.5">
+        <input
+          value={draft}
+          placeholder="https://xxxx.trycloudflare.com"
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setBad(false);
+          }}
+          className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-white outline-none"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            const url = normalizeServer(draft);
+            if (!url) return setBad(true);
+            apply(url);
+          }}
+          className="rounded-lg bg-sky-700 px-2 text-[11px] font-bold text-white"
+        >
+          적용
+        </button>
+      </div>
+      {bad && <p className="mt-1 text-[11px] text-rose-300">주소 형식이 올바르지 않습니다.</p>}
+      {current && (
+        <button type="button" onClick={() => apply(null)} className="mt-1.5 text-[11px] font-bold text-slate-400 underline">
+          기본 서버로 돌아가기
+        </button>
+      )}
+      <p className="mt-1 text-[10px] leading-relaxed text-slate-600">방장이 내 PC 서버를 켰다면 그 주소를 모두 같이 넣으세요. 링크 끝에 ?server=주소 를 붙여 보내도 됩니다.</p>
+    </div>
+  );
 }

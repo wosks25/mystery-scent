@@ -27,6 +27,11 @@ export function drawFloorScene(scene: Phaser.Scene, floor: FloorId): Phaser.Game
     );
   }
 
+  // 바다: 지나갈 수 없지만 시야는 막지 않는다.
+  for (const water of zone.water ?? []) {
+    nodes.push(scene.add.tileSprite(water.x, water.y, water.w, water.h, "floor_water").setOrigin(0, 0).setDepth(0.2));
+  }
+
   const edge = scene.add.graphics().setDepth(1.1);
   for (const wall of zone.walls) {
     nodes.push(scene.add.tileSprite(wall.x, wall.y, wall.w, wall.h, "wall").setOrigin(0, 0).setDepth(1));

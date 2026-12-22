@@ -1,4 +1,4 @@
-import { killModeLabel, zoneLabel, type PlayerView, type RoomView } from "@mystery/shared";
+import { LANDMARKS, MAPS, killModeLabel, zoneLabel, type MapId, type PlayerView, type RoomView } from "@mystery/shared";
 import { useNow } from "./GameOverlays";
 
 interface HudProps {
@@ -53,7 +53,7 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
             첫 살인 제한 {Math.floor(noKill / 60)}:{String(noKill % 60).padStart(2, "0")}
           </span>
         )}
-        {blackout && <span className="rounded-full bg-black px-2 py-0.5 text-[11px] font-bold text-yellow-300">정전 중 · 1층 관리실 차단기로 복구</span>}
+        {blackout && <span className="rounded-full bg-black px-2 py-0.5 text-[11px] font-bold text-yellow-300">정전 중 · {breakerName(room?.mapId)}로 복구</span>}
         {me?.hasBlood && <span className="rounded-full bg-rose-900/80 px-2 py-0.5 text-[11px] font-bold text-rose-200">혈흔</span>}
         {me?.hasMud && <span className="rounded-full bg-amber-900/70 px-2 py-0.5 text-[11px] font-bold text-amber-200">진흙</span>}
         {me?.hasDust && <span className="rounded-full bg-stone-700 px-2 py-0.5 text-[11px] font-bold text-stone-200">먼지</span>}
@@ -90,4 +90,9 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
       </div>
     </header>
   );
+}
+
+function breakerName(mapId: MapId | undefined): string {
+  const floors: readonly string[] = MAPS[mapId ?? "MANSION"].floors;
+  return LANDMARKS.find((mark) => mark.kind === "breaker" && floors.includes(mark.floor))?.label ?? "차단기";
 }

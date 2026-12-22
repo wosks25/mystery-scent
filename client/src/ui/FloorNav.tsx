@@ -1,6 +1,6 @@
 import {
   FLOOR_LABEL,
-  INDOOR_FLOORS,
+  mapOfFloor,
   adjacentFloors,
   findPortal,
   type FloorId,
@@ -48,7 +48,7 @@ export function FloorNav({ portal, onClose }: FloorNavProps) {
 
 function choices(portal: NearbyPortal): FloorId[] {
   if (portal.kind === "left" || portal.kind === "right") return adjacentFloors(portal.floor);
-  if (portal.kind === "elevator") return INDOOR_FLOORS.filter((floor) => floor !== portal.floor);
+  if (portal.kind === "elevator") return mapOfFloor(portal.floor).elevator.filter((floor) => floor !== portal.floor);
   const gate = findPortal(portal.id);
   return gate?.toFloor ? [gate.toFloor] : [];
 }

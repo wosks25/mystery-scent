@@ -1,5 +1,7 @@
 import type { FloorId } from "./types";
 import { findFurniture, furnitureFront } from "./furniture";
+import { HYANGSU_BINS, HYANGSU_FARM } from "./maps/hyangsu";
+import { SAJOE_BINS, SAJOE_FARM } from "./maps/sajoe";
 
 export const BLOOD_PUDDLE_RADIUS = 48;
 export const INVESTIGATE_RADIUS = 72;
@@ -70,7 +72,8 @@ export type ItemId =
   | "surveillance"
   | "flashlight"
   | "button"
-  | "empty_vial";
+  | "empty_vial"
+  | "ice";
 
 export interface ItemDef {
   id: ItemId;
@@ -127,6 +130,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   flashlight: { id: "flashlight", name: "손전등", category: "DEDUCTION_TOOL", uses: 2, desc: "정전 중 10초간 개인 시야를 복구합니다." },
   button: { id: "button", name: "단추", category: "EVIDENCE", uses: null, desc: "둔기·교살 살해 때 떨어진 단추. 몸수색에 노출되는 증거품." },
   empty_vial: { id: "empty_vial", name: "약병", category: "EVIDENCE", uses: null, desc: "다 쓴 독극물 병. 몸수색에 노출되는 증거품." },
+  ice: { id: "ice", name: "얼음", category: "MURDER_SUPPORT", uses: 1, desc: "살인마만 사용. 배전반(퓨즈)에 올려두면 40초 뒤 녹아 정전됩니다. 그 전에 누구든 배전반에서 치울 수 있습니다." },
 };
 
 /** 시작 랜덤 도구 풀 (루미놀은 맵에 1개라 제외, 증거품 제외) */
@@ -164,6 +168,8 @@ export interface FarmSpotDef {
   pool: ItemId[];
   /** 붙어 있는 가구 id (furniture.ts) */
   furniture: string;
+  /** 살인마만 뒤질 수 있는 지점 (원작: 공구상자·체육창고) */
+  killerOnly?: boolean;
 }
 
 export interface TrashBinDef {
@@ -191,6 +197,8 @@ const FARM_SPOT_LIST: Array<Omit<FarmSpotDef, "x" | "y" | "floor">> = [
   { id: "f-4-402", furniture: "furn-402-safe", label: "402호 금고", pool: ["shotgun", "remote_bomb", "evidence_bag", "frisk"] },
   { id: "f-4-406", furniture: "furn-406-suitcase", label: "406호 짐가방", pool: ["knife", "cyanide", "raincoat", "trash_bag"] },
   { id: "f-roof-501", furniture: "furn-501-toolbox", label: "501호 공구함", pool: ["pipe", "time_bomb", "crossbow", "raincoat", "luminol"] },
+  ...HYANGSU_FARM,
+  ...SAJOE_FARM,
 ];
 
 export const FARM_SPOTS: FarmSpotDef[] = FARM_SPOT_LIST.map((spot) => {
@@ -207,4 +215,6 @@ export const TRASH_BINS: TrashBinDef[] = [
   { id: "bin-f3", floor: "FLOOR_3", x: 1360, y: 524, label: "3층 쓰레기통" },
   { id: "bin-f4", floor: "FLOOR_4", x: 1360, y: 524, label: "4층 쓰레기통" },
   { id: "bin-roof", floor: "ROOFTOP", x: 1420, y: 524, label: "옥상 쓰레기통" },
+  ...HYANGSU_BINS,
+  ...SAJOE_BINS,
 ];

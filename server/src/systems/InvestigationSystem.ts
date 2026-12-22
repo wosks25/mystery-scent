@@ -3,6 +3,7 @@ import {
   ITEMS,
   hasLineOfSight,
   isItemId,
+  traceOf,
   type FloorId,
   type WeaponFamily,
 } from "@mystery/shared";
@@ -78,12 +79,12 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
     if (corpse.droppedWeapon && isItemId(corpse.droppedWeapon)) lines.push(`시체 옆에 ${ITEMS[corpse.droppedWeapon].name}이(가) 버려져 있다.`);
     if (corpse.hasBloodPuddle) lines.push("바닥에 피웅덩이가 넓게 퍼져 있다.");
     if (!clue || clue.wiped) {
-      if (!corpse.hasBloodPuddle) lines.push("특별한 흔적을 찾지 못했다.");
+      lines.push("현장 흔적: 이상 없음.");
     } else {
       if (!corpse.hasBloodPuddle) lines.push("바닥에 핏자국은 없다.");
       if (clue.killerMud) lines.push("주변 바닥에 진흙 발자국이 찍혀 있다.");
       if (clue.killerDust) lines.push("누군가의 옷에서 떨어진 듯한 먼지가 보인다.");
-      if (family === "EXPLOSIVE") lines.push("주변이 검게 그을려 있다.");
+      lines.push(`현장 흔적: ${traceOf(clue.weaponId).scene}.`);
       if (player.profileReady && player.job === "DETECTIVE" && family) lines.push(`[탐정] 흉기 계열 추정: ${FAMILY_HINT[family]}`);
     }
     const text = `[돋보기] ${head}: ${lines.join(" ")}`;
@@ -96,11 +97,11 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
     if (corpse.droppedWeapon && isItemId(corpse.droppedWeapon) && (!clue || clue.wiped)) {
       text = `[시체상태] ${head}: 사인 총상 (옆에 ${ITEMS[corpse.droppedWeapon].name})`;
     } else if (!clue || clue.wiped || !family) {
-      text = `[시체상태] ${head}: 판독에 필요한 흔적이 훼손되어 사인을 알 수 없다.`;
+      text = `[시체상태] ${head}: 시체 상태 이상 없음.`;
     } else if (player.job === "DOCTOR") {
-      text = `[시체상태] ${head}: 사인 ${FAMILY_WOUND[family]} · 흉기 ${ITEMS[clue.weaponId].name}`;
+      text = `[시체상태] ${head}: ${traceOf(clue.weaponId).body} (${FAMILY_WOUND[family]}) · 흉기 ${ITEMS[clue.weaponId].name}`;
     } else {
-      text = `[시체상태] ${head}: 사인 ${FAMILY_WOUND[family]}`;
+      text = `[시체상태] ${head}: ${traceOf(clue.weaponId).body} (${FAMILY_WOUND[family]})`;
     }
     if (clue && player.job === "MED_STUDENT") {
       const sec = Math.max(30, Math.round((now - clue.diedAt) / 30000) * 30);
@@ -137,9 +138,12 @@ export function useOnBody(ctx: RoomContext, player: PlayerState, slot: ItemSlotS
   const name = displayName(target);
   let text: string;
   if (slot.itemId === "luminol") {
-    text = ctx.hadBloodEver.has(target.sessionId)
-      ? `[루미놀] ${name}: 양성 — 옷에서 혈흔 반응이 나타났다.`
-      : `[루미놀] ${name}: 음성 — 혈흔 반응 없음.`;
+    // 혈흔 3단계: 2 보임(hasBlood) · 1 씻음(hadBloodEver) · 0 없음. 루미놀은 1단계까지 잡는다.
+    text = target.hasBlood
+      ? `[루미놀] ${name}: 양성 — 옷에 혈흔이 그대로 묻어 있다.`
+      : ctx.hadBloodEver.has(target.sessionId)
+        ? `[루미놀] ${name}: 양성 — 씻어낸 혈흔 반응이 나타났다.`
+        : `[루미놀] ${name}: 음성 — 혈흔 반응 없음.`;
   } else {
     const yn = (v: boolean) => (v ? "있음" : "없음");
     text = `[몸상태] ${name}: 혈흔 ${yn(target.hasBlood)} · 흙 ${yn(target.hasMud)} · 먼지 ${yn(target.hasDust)} · 옷 젖음 ${yn(target.isWet)}`;
