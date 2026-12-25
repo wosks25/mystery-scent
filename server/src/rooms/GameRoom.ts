@@ -323,6 +323,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       player.farmingUntil = 0;
       player.characterName = "";
       player.age = 0;
+      player.ageBand = -1;
       player.gender = "";
       player.job = "";
       player.profileReady = false;
@@ -387,6 +388,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       if (!player) continue;
       player.characterName = profile.characterName;
       player.age = profile.age;
+      player.ageBand = ageBandOf(profile.age);
       player.gender = profile.gender;
       player.job = profile.job;
       player.profileReady = true;
@@ -502,4 +504,9 @@ export class GameRoom extends Room<{ state: GameState }> {
     const payload: ChatMessage = { channel: "SYSTEM", sender: "시스템", text, at: Date.now() };
     for (const socket of this.sockets.values()) socket.send("chat", payload);
   }
+}
+
+/** 겉모습 나이대 (신분증 사진과 같은 구간) */
+function ageBandOf(age: number): number {
+  return age <= 26 ? 0 : age <= 36 ? 1 : age <= 46 ? 2 : 3;
 }

@@ -35,6 +35,7 @@ import { applyAtmosphere } from "./Atmosphere";
 import { ScorchLayer } from "./ScorchLayer";
 import { SoundFx, loadSfx } from "./SoundFx";
 import { applyPixelFilters, createAnimations, createFireAnimation, preloadAssets } from "./assets";
+import { npcLook, playerLook } from "./looks";
 import { drawFloorScene, label as makeLabel } from "./WorldView";
 
 interface PropNode {
@@ -480,12 +481,14 @@ export class MainScene extends Phaser.Scene {
         const puddle = corpse.hasBloodPuddle
           ? this.add.image(corpse.x, corpse.y, "blood").setDisplaySize(BLOOD_PUDDLE_RADIUS * 2, BLOOD_PUDDLE_RADIUS * 2).setDepth(3)
           : undefined;
+        // 그 사람의 눕힌 모습 (플레이어는 옷을 그 사람 색으로)
         const victim = view.players.find((p) => p.sessionId === corpse.victimId);
-        const clothColor = corpse.isNpc ? NPC_CLOTH : hexColor(victim?.color ?? "#94a3b8");
-        const sex = corpse.gender === "FEMALE" ? "f" : "m";
-        const cloth = this.add.image(0, 0, `corpse_${sex}_cloth`).setScale(1.7).setTint(clothColor);
-        const base = this.add.image(0, 0, `corpse_${sex}_base`).setScale(1.7);
-        const body = this.add.container(corpse.x, corpse.y, [cloth, base]).setDepth(4);
+        const look = corpse.isNpc
+          ? npcLook({ name: corpse.name, gender: corpse.gender })
+          : playerLook(view.players, corpse.victimId, victim?.gender ?? corpse.gender, victim?.ageBand ?? -1);
+        const parts: Phaser.GameObjects.Image[] = [this.add.image(0, 2, "people_corpse", look.index).setTint(0xd9d4dc)];
+        if (look.cloth) parts.push(this.add.image(0, 2, "people_corpse_cloth", look.index).setTint(blendPale(hexColor(victim?.color ?? "#94a3b8"))));
+        const body = this.add.container(corpse.x, corpse.y, parts).setDepth(4);
         const dropped = corpse.droppedWeapon && isItemId(corpse.droppedWeapon) ? `\n옆에 버려진 ${ITEMS[corpse.droppedWeapon].name}` : "";
         const label = makeLabel(this, corpse.x, corpse.y - 22, `${corpse.name} (시체)${dropped}`, "#fecaca", 13).setDepth(4);
         node = { puddle, body, label };
@@ -562,7 +565,7 @@ export class MainScene extends Phaser.Scene {
         this.sfx?.steps(player.sessionId, player.x, player.y, this.prediction.x, this.prediction.y, !player.isAlive);
       }
       actor.setClothColor(hexColor(player.color));
-      actor.setGender(player.gender);
+      actor.setLook(playerLook(view.players, player.sessionId, player.gender, player.ageBand));
       actor.setAlpha(!player.isAlive ? 0.45 : mine && this.stealthUntil > Date.now() ? 0.5 : 1);
       actor.setMine(mine);
       actor.setSelected(this.selected?.type === "player" && this.selected.id === player.sessionId);
@@ -579,7 +582,7 @@ export class MainScene extends Phaser.Scene {
         id: npc.id,
         name: npc.name,
       });
-      actor.setGender(npc.gender);
+      actor.setLook(npcLook(npc));
       actor.setTarget(npc.x, npc.y);
       this.sfx?.steps(key, npc.x, npc.y, this.prediction.x, this.prediction.y, false);
       actor.setSelected(this.selected?.type === "npc" && this.selected.id === npc.id);
@@ -722,6 +725,15 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
     }
   }
   return best;
+}
+
+/** 시체 옷 색: 플레이어 색을 조금 탁하게 */
+function blendPale(color: number): number {
+  const r = (color >> 16) & 255;
+  const g = (color >> 8) & 255;
+  const b = color & 255;
+  const mix = (v: number) => Math.round(v * 0.78 + 40);
+  return (mix(r) << 16) | (mix(g) << 8) | mix(b);
 }
 
 function hexColor(value: string): number {

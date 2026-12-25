@@ -75,6 +75,8 @@ export interface PlayerView {
   isHost: boolean;
   characterName: string;
   age: number;
+  /** 겉모습 나이대 (공개, -1=로비) */
+  ageBand: number;
   gender: Gender | "";
   job: JobId | "";
   profileReady: boolean;

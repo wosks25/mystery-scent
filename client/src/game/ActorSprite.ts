@@ -1,15 +1,15 @@
 import Phaser from "phaser";
-import type { Gender } from "@mystery/shared";
-import { idleFrame, type Dir } from "./assets";
+import { lookFrame, type Dir } from "./assets";
+import type { LookRef } from "./looks";
 
-/** 16x32 도트 → 화면에서 24x48px */
-const SCALE = 1.5;
-/** 발이 몸 중심보다 14px 아래에 오도록 그림 위치 */
-const SPRITE_Y = 14 - (32 * SCALE) / 2;
+/** 40x56 칸 그대로 그린다 (사람 키 약 50px) */
+const SCALE = 1;
+/** 칸 안에서 발바닥은 아래에서 2px 위(54줄). 발이 몸 중심보다 14px 아래에 오도록 그림 위치 */
+const SPRITE_Y = 14 - (54 - 56 / 2) * SCALE;
 const SNAP_DISTANCE = 160;
 
 /**
- * 플레이어/NPC 캐릭터: 피부·머리(고정색) + 옷(tint) 2장 스프라이트. 남·여 그림이 따로 있다.
+ * 플레이어/NPC 캐릭터: 사람 그림(base) 위에 플레이어 색으로 물들인 옷(cloth)을 겹친다. 외모는 LookRef 로 고른다.
  * 서버 좌표(20Hz)를 목표로 부드럽게 보간하고, 이동 방향에 맞춰 걷기 애니메이션을 재생한다.
  */
 export class ActorSprite {
@@ -24,17 +24,16 @@ export class ActorSprite {
   private walking = false;
   /** 내 캐릭터: 서버 좌표 보간 대신 예측 좌표(place)로 직접 움직인다. */
   private predicted = false;
-  private sex: "m" | "f";
+  private look: LookRef = { index: 0, cloth: true };
 
-  constructor(scene: Phaser.Scene, x: number, y: number, clothColor: number, text: string, onSelect?: () => void, gender: Gender | "" = "MALE") {
-    this.sex = gender === "FEMALE" ? "f" : "m";
+  constructor(scene: Phaser.Scene, x: number, y: number, clothColor: number, text: string, onSelect?: () => void) {
     this.targetX = x;
     this.targetY = y;
     this.ring = scene.add.ellipse(0, 14, 34, 14).setStrokeStyle(3, 0xf43f5e, 1).setVisible(false);
     const shadow = scene.add.ellipse(0, 14, 22, 7, 0x000000, 0.35);
-    this.base = scene.add.sprite(0, SPRITE_Y, `char_${this.sex}_base`, 0).setScale(SCALE);
-    this.cloth = scene.add.sprite(0, SPRITE_Y, `char_${this.sex}_cloth`, 0).setScale(SCALE).setTint(clothColor);
-    this.container = scene.add.container(x, y, [this.ring, shadow, this.cloth, this.base]).setDepth(5);
+    this.base = scene.add.sprite(0, SPRITE_Y, "people_base", 0).setScale(SCALE);
+    this.cloth = scene.add.sprite(0, SPRITE_Y, "people_cloth", 0).setScale(SCALE).setTint(clothColor);
+    this.container = scene.add.container(x, y, [this.ring, shadow, this.base, this.cloth]).setDepth(5);
     this.label = scene.add.text(x, y - 42, text, {
       fontFamily: "Malgun Gothic, sans-serif",
       fontSize: "14px",
@@ -97,31 +96,32 @@ export class ActorSprite {
       this.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
     }
     if (moving) {
-      const key = `walk-${this.dir}`;
-      if (!this.walking || this.base.anims.currentAnim?.key !== `char_${this.sex}_base-${key}`) {
-        this.base.play(`char_${this.sex}_base-${key}`, true);
-        this.cloth.play(`char_${this.sex}_cloth-${key}`, true);
+      const key = `people_base-${this.look.index}-${this.dir}`;
+      if (!this.walking || this.base.anims.currentAnim?.key !== key) {
+        this.base.play(key, true);
+        if (this.look.cloth) this.cloth.play(`people_cloth-${this.look.index}-${this.dir}`, true);
       }
       this.walking = true;
     } else if (this.walking) {
       this.base.stop();
       this.cloth.stop();
-      this.base.setFrame(idleFrame(this.dir));
-      this.cloth.setFrame(idleFrame(this.dir));
+      this.base.setFrame(lookFrame(this.look.index, this.dir));
+      if (this.look.cloth) this.cloth.setFrame(lookFrame(this.look.index, this.dir));
       this.walking = false;
     }
   }
 
-  /** 성별 그림 바꾸기 (게임 시작 때 프로필이 정해지면) */
-  setGender(gender: Gender | ""): void {
-    const sex = gender === "FEMALE" ? "f" : "m";
-    if (sex === this.sex) return;
-    this.sex = sex;
+  /** 외모 바꾸기 (게임 시작 때 성별이 정해지면 다시 계산된다) */
+  setLook(look: LookRef): void {
+    const cur = this.look;
+    if (cur.index === look.index && cur.cloth === look.cloth) return;
+    this.look = look;
     this.walking = false;
     this.base.stop();
     this.cloth.stop();
-    this.base.setTexture(`char_${sex}_base`, idleFrame(this.dir));
-    this.cloth.setTexture(`char_${sex}_cloth`, idleFrame(this.dir));
+    this.base.setFrame(lookFrame(look.index, this.dir));
+    this.cloth.setVisible(Boolean(look.cloth));
+    if (look.cloth) this.cloth.setFrame(lookFrame(look.index, this.dir));
   }
 
   setClothColor(color: number): void {

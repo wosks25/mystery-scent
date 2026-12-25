@@ -34,6 +34,8 @@ export const PlayerState = schema({
   isHost: t.boolean().default(false),
   characterName: t.string().default(""),
   age: t.number().default(0).view(OWNER_TAG),
+  /** 겉모습용 나이대 (공개): -1 로비, 0=26세 이하, 1=27~36, 2=37~46, 3=47세 이상 */
+  ageBand: t.number().default(-1),
   gender: t.string().default(""),
   job: t.string().default("").view(OWNER_TAG),
   profileReady: t.boolean().default(false),

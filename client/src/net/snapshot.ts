@@ -44,6 +44,7 @@ interface RawPlayer {
   isHost: boolean;
   characterName: string;
   age: number;
+  ageBand?: number;
   gender: string;
   job: string;
   profileReady: boolean;
@@ -289,6 +290,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
       isHost: player.isHost,
       characterName: player.characterName,
       age: player.age,
+      ageBand: Number(player.ageBand ?? -1),
       gender: asGender(player.gender),
       job: asJob(player.job),
       profileReady: player.profileReady,

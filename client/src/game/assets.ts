@@ -1,5 +1,6 @@
 import { FURNITURE_KINDS, ZONES, type FloorId, type Room } from "@mystery/shared";
 import type Phaser from "phaser";
+import { CORPSE_FH, CORPSE_FW, LOOKS, PEOPLE_COLS, PEOPLE_FH, PEOPLE_FW } from "./peopleLooks";
 
 /** tools/gen_assets.py 가 만든 client/public/assets 의 파일들 */
 const TEXTURES = [
@@ -7,19 +8,18 @@ const TEXTURES = [
   "floor_tile", "floor_tile_mint", "floor_lobby", "floor_hall", "floor_concrete", "floor_asphalt", "floor_grass", "floor_cobble",
   "floor_sand", "floor_water", "floor_deck", "floor_linoleum", "floor_track",
   "wall", "door", "blood",
-  "corpse_m_base", "corpse_m_cloth", "corpse_f_base", "corpse_f_cloth",
   "prop_cabinet", "prop_cabinet_empty", "prop_trash", "prop_washer", "prop_fuse", "prop_breaker", "prop_table",
   "prop_elevator", "prop_stairs", "prop_gate", "prop_timebomb", "prop_remotebomb",
   "mark_search", "mark_empty", "fx_scorch", "fx_burn", "fx_smoke",
 ] as const;
 
-/** tools/gen_pack_characters.py 의 캐릭터 칸 크기 (호러 팩 Andreas 기반 16x32 도트) */
-export const CHAR_W = 16;
-export const CHAR_H = 32;
-/** 방향마다 걷기 프레임 수 (0번 = 서 있기) */
-export const CHAR_COLS = 7;
-/** 캐릭터 시트: 남(m)·여(f) × 피부·머리(base)·옷(cloth) */
-export const CHAR_SHEETS = ["char_m_base", "char_m_cloth", "char_f_base", "char_f_cloth"] as const;
+/** tools/build_people.py 가 만든 사람 시트. 칸 40x56, 한 사람 = 4방향 줄 x 4칸(서기·걷기·서기·걷기) */
+export const CHAR_SHEETS = ["people_base", "people_cloth"] as const;
+
+/** 사람 하나·방향 하나의 칸 번호 */
+export function lookFrame(index: number, dir: Dir, col = 0): number {
+  return (index * 4 + DIRS.indexOf(dir)) * PEOPLE_COLS + col;
+}
 export const DIRS = ["down", "left", "right", "up"] as const;
 export type Dir = (typeof DIRS)[number];
 
@@ -48,23 +48,29 @@ export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
   // tools/gen_furniture.py 가 만든 가구 그림 (furn_<종류>.png)
   for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, `assets/furn_${kind}.png`);
   load.spritesheet("fx_fire", "assets/fx_fire.png", { frameWidth: 20, frameHeight: 28 });
-  for (const sheet of CHAR_SHEETS) load.spritesheet(sheet, `assets/${sheet}.png`, { frameWidth: CHAR_W, frameHeight: CHAR_H });
+  for (const sheet of CHAR_SHEETS) load.spritesheet(sheet, `assets/${sheet}.png`, { frameWidth: PEOPLE_FW, frameHeight: PEOPLE_FH });
+  // 시체: 사람마다 눕힌 모습 1칸 (+ 물들일 옷)
+  for (const sheet of ["people_corpse", "people_corpse_cloth"]) {
+    load.spritesheet(sheet, `assets/${sheet}.png`, { frameWidth: CORPSE_FW, frameHeight: CORPSE_FH });
+  }
 }
 
-/** 방향별 걷기 애니메이션 (프레임: 서기 0, 걸음 1·2) */
+/** 방향별 걷기 애니메이션 (칸: 서기 0, 걷기 1, 서기 2, 걷기 3) */
 export function createAnimations(anims: Phaser.Animations.AnimationManager): void {
-  DIRS.forEach((dir, row) => {
+  for (const dir of DIRS) {
     for (const sheet of CHAR_SHEETS) {
-      const key = `${sheet}-walk-${dir}`;
-      if (anims.exists(key)) continue;
-      anims.create({
-        key,
-        frames: [1, 2, 3, 4, 5, 6].map((f) => ({ key: sheet, frame: row * CHAR_COLS + f })),
-        frameRate: 11,
-        repeat: -1,
-      });
+      for (let look = 0; look < LOOKS.length; look += 1) {
+        const key = `${sheet}-${look}-${dir}`;
+        if (anims.exists(key)) continue;
+        anims.create({
+          key,
+          frames: [1, 2, 3, 0].map((f) => ({ key: sheet, frame: lookFrame(look, dir, f) })),
+          frameRate: 7,
+          repeat: -1,
+        });
+      }
     }
-  });
+  }
 }
 
 /** 불길 깜빡임 애니메이션 */
@@ -73,8 +79,8 @@ export function createFireAnimation(anims: Phaser.Animations.AnimationManager): 
   anims.create({ key: "fx-fire", frames: [0, 1, 2, 1].map((frame) => ({ key: "fx_fire", frame })), frameRate: 10, repeat: -1 });
 }
 
-export function idleFrame(dir: Dir): number {
-  return DIRS.indexOf(dir) * CHAR_COLS;
+export function idleFrame(dir: Dir, look = 0): number {
+  return lookFrame(look, dir, 0);
 }
 
 const CORRIDOR: Partial<Record<FloorId, string>> = {
@@ -120,7 +126,7 @@ export function roomTexture(room: Room): string {
 
 /** 도트 그림(캐릭터·시체·호러 팩)은 확대해도 흐려지지 않게 가장 가까운 픽셀로 그린다 */
 export function applyPixelFilters(textures: Phaser.Textures.TextureManager): void {
-  const keys = [...CHAR_SHEETS, "corpse_m_base", "corpse_m_cloth", "corpse_f_base", "corpse_f_cloth", "pack_elevator"];
+  const keys: string[] = [...CHAR_SHEETS, "people_corpse", "people_corpse_cloth", "pack_elevator"];
   for (const kind of PACK_FURNITURE) keys.push(`pack_${kind}`);
   for (const kind of PACK_SIDE) keys.push(`pack_${kind}_side`);
   for (const key of PACK_FLOORS) keys.push(key);
