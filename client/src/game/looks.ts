@@ -31,22 +31,23 @@ export function playerLook(players: PlayerView[], sessionId: string, gender: Gen
 
 /** NPC 외모: 이름(역할)으로 복장을 고른다. [규칙, 남자 후보, 여자 후보] */
 const RULES: Array<[RegExp, string[], string[]]> = [
-  [/간호|양호|의사/, ["doctor_f"], ["doctor_f"]],
+  [/간호|양호/, ["doctor_f"], ["nurse_f"]],
+  [/의사/, ["doctor_f"], ["doctor_f"]],
   [/경비|순찰|경찰/, ["police_m"], ["police_m"]],
-  [/요리|주방장|셰프/, ["worker_cap_m"], ["apron_f"]],
-  [/매점|식당|아주머니|바리스타|카페|커피/, ["worker_cap_m"], ["apron_f"]],
-  [/청소|관리원/, ["worker_cap_m"], ["apron_f"]],
-  [/체육/, ["m_hoodie"], ["f_jacket_teal"]],
-  [/음악/, ["m_middle_teal"], ["f_coat"]],
-  [/교장|관리실 소장|소장|원장/, ["m_elder"], ["f_elder"]],
-  [/선생님|교사|학생부장|부장|사서/, ["m_middle_teal", "m_middle_black"], ["f_glasses_vest"]],
-  [/학생|반장|지각생|자습생|도서부|동아리/, ["m_hoodie", "m_jacket_blue"], ["f_sweater", "f_bun_dress"]],
-  [/선원|선장|항해|낚시|어부/, ["worker_cap_m"], ["apron_f"]],
-  [/매니저|사장|비서|직원|관리인|당직|사무/, ["m_trench", "m_middle_black"], ["f_coat", "f_jacket_teal"]],
-  [/할아버지|노인|할머니|어르신/, ["m_elder"], ["f_elder"]],
+  [/요리|주방장|셰프/, ["chef_m"], ["apron_f"]],
+  [/매점|식당|아주머니|바리스타|카페|커피|웨이터|종업원/, ["barista_m"], ["apron_f"]],
+  [/청소|관리원|미화/, ["worker_cap_m"], ["janitor_f"]],
+  [/체육/, ["m_red_hoodie", "m_hoodie"], ["f_jacket_teal"]],
+  [/음악/, ["m_middle_teal"], ["f_coat", "f_blazer"]],
+  [/교장|관리실 소장|소장|원장/, ["m_elder2", "m_elder"], ["f_elder", "f_vest_beige"]],
+  [/선생님|교사|학생부장|부장|사서/, ["m_middle_teal", "m_brown_jacket", "m_middle_black"], ["f_glasses_vest", "f_blazer"]],
+  [/학생|반장|지각생|자습생|도서부|동아리/, ["m_hoodie", "m_jacket_blue", "m_red_hoodie", "m_cap"], ["f_sweater", "f_bun_dress", "f_yellow_sweater", "f_pink"]],
+  [/선원|선장|항해|낚시|어부/, ["worker_cap_m"], ["janitor_f"]],
+  [/매니저|사장|비서|직원|관리인|당직|사무/, ["m_trench", "m_middle_black", "m_brown_jacket"], ["f_blazer", "f_coat", "f_purple"]],
+  [/할아버지|노인|할머니|어르신/, ["m_elder", "m_elder2", "m_teal_gray"], ["f_elder", "f_vest_beige"]],
 ];
-const GUESTS_M = ["m_jacket_black", "m_jacket_blue", "m_middle_black", "m_middle_teal", "m_trench", "m_elder"];
-const GUESTS_F = ["f_jacket_teal", "f_coat", "f_bun_dress", "f_sweater", "f_glasses_vest", "f_elder"];
+const GUESTS_M = ["m_jacket_black", "m_jacket_blue", "m_middle_black", "m_middle_teal", "m_trench", "m_denim", "m_green_jacket", "m_brown_jacket", "m_teal_gray", "m_cap"];
+const GUESTS_F = ["f_jacket_teal", "f_coat", "f_bun_dress", "f_sweater", "f_glasses_vest", "f_purple", "f_pink", "f_blazer", "f_vest_beige"];
 
 function hash(text: string): number {
   let h = 0;

@@ -33,7 +33,7 @@ def slice_sheet(f):
     im,mask,comps=load(f)
     body=[s for s in comps if s[1]<1420 and s[4]>8000]; corpse=[s for s in comps if s[1]>=1420]
     assert len(body)==16 and len(corpse)>=1,(f,len(body),len(corpse))
-    body.sort(key=lambda s:(s[1]//200, s[0]))
+    body.sort(key=lambda s:s[1]+s[3]/2)
     rows=[sorted(body[r*4:(r+1)*4],key=lambda s:s[0]) for r in range(4)]
     colx=[np.mean([rows[r][c][0]+rows[r][c][2]/2 for r in (0,3)]) for c in range(4)]
     frames=np.zeros((4,4,FH,FW,4),np.uint8)

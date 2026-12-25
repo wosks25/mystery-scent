@@ -1,6 +1,6 @@
 import { FURNITURE_KINDS, ZONES, type FloorId, type Room } from "@mystery/shared";
 import type Phaser from "phaser";
-import { CORPSE_FH, CORPSE_FW, LOOKS, PEOPLE_COLS, PEOPLE_FH, PEOPLE_FW } from "./peopleLooks";
+import { CORPSE_FH, CORPSE_FW, LOOKS, PEOPLE_COLS, PEOPLE_FH, PEOPLE_FW, PEOPLE_PER_ROW } from "./peopleLooks";
 
 /** tools/gen_assets.py 가 만든 client/public/assets 의 파일들 */
 const TEXTURES = [
@@ -13,12 +13,14 @@ const TEXTURES = [
   "mark_search", "mark_empty", "fx_scorch", "fx_burn", "fx_smoke",
 ] as const;
 
-/** tools/build_people.py 가 만든 사람 시트. 칸 40x56, 한 사람 = 4방향 줄 x 4칸(서기·걷기·서기·걷기) */
+/** tools/build_people.py 가 만든 사람 시트. 칸 40x56, 한 사람 = 4방향 줄 x 4칸(서기·걷기·서기·걷기), 시체는 사람 번호 = 칸 번호 */
 export const CHAR_SHEETS = ["people_base", "people_cloth"] as const;
 
-/** 사람 하나·방향 하나의 칸 번호 */
+/** 사람 하나·방향 하나의 칸 번호 (시트 한 줄에 PEOPLE_PER_ROW 명, 사람마다 4줄 x 4칸 덩어리) */
 export function lookFrame(index: number, dir: Dir, col = 0): number {
-  return (index * 4 + DIRS.indexOf(dir)) * PEOPLE_COLS + col;
+  const perLine = PEOPLE_PER_ROW * PEOPLE_COLS;
+  const row = Math.floor(index / PEOPLE_PER_ROW) * 4 + DIRS.indexOf(dir);
+  return row * perLine + (index % PEOPLE_PER_ROW) * PEOPLE_COLS + col;
 }
 export const DIRS = ["down", "left", "right", "up"] as const;
 export type Dir = (typeof DIRS)[number];
