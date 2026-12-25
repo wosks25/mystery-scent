@@ -196,6 +196,8 @@ export function buildIndoor(opts: {
 export interface NpcDef {
   id: string;
   name: string;
+  /** 겉모습(남·여 그림)과 시체 그림에 쓴다 */
+  gender: "MALE" | "FEMALE";
   patrol: boolean;
   floor: FloorId;
   x: number;

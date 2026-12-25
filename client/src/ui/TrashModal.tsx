@@ -1,5 +1,6 @@
 import { ITEMS, isItemId, type PlayerView, type TrashBinView } from "@mystery/shared";
 import { eventBus } from "../bridge/EventBus";
+import { useBackdropClose } from "./useBackdropClose";
 
 interface TrashModalProps {
   bin: TrashBinView;
@@ -8,8 +9,9 @@ interface TrashModalProps {
 }
 
 export function TrashModal({ bin, me, onClose }: TrashModalProps) {
+  const backdrop = useBackdropClose(onClose);
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4" onClick={onClose}>
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4" {...backdrop}>
       <div className="w-full max-w-lg rounded-2xl border border-emerald-700/70 bg-slate-900 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-extrabold text-emerald-300">{bin.label}</h2>

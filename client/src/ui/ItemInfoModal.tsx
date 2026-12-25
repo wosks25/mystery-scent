@@ -1,4 +1,5 @@
 import { ITEMS, isItemId, type PlayerView } from "@mystery/shared";
+import { useBackdropClose } from "./useBackdropClose";
 
 const CATEGORY: Record<string, string> = {
   MURDER_WEAPON: "살해도구 · 살인마만 사용 (시민은 보관·교환만)",
@@ -9,9 +10,10 @@ const CATEGORY: Record<string, string> = {
 
 /** F8 아이템 설명: 내 가방의 아이템마다 용도·사용 가능 직업·제약을 보여준다. */
 export function ItemInfoModal({ me, onClose }: { me: PlayerView | null; onClose: () => void }) {
+  const backdrop = useBackdropClose(onClose);
   const slots = me?.inventory.filter((slot) => isItemId(slot.itemId)) ?? [];
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/75 p-4" onClick={onClose}>
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/75 p-4" {...backdrop}>
       <div className="flex max-h-full w-full max-w-md flex-col rounded-2xl border border-emerald-700 bg-slate-900 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-extrabold text-emerald-300">아이템 설명 (F8)</h2>

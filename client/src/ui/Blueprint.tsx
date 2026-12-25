@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { FLOOR_LABEL, FURNITURE, LANDMARKS, WORLD_H, WORLD_W, ZONES, type FloorId } from "@mystery/shared";
+import { useBackdropClose } from "./useBackdropClose";
 
 interface BlueprintProps {
   floor: FloorId;
@@ -9,6 +10,7 @@ interface BlueprintProps {
 const SCALE = 600 / WORLD_W;
 
 export function Blueprint({ floor, onClose }: BlueprintProps) {
+  const backdrop = useBackdropClose(onClose);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -47,7 +49,7 @@ export function Blueprint({ floor, onClose }: BlueprintProps) {
   }, [floor]);
 
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/80 p-4" onClick={onClose}>
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/80 p-4" {...backdrop}>
       <div className="w-full max-w-3xl rounded-2xl border border-sky-800 bg-slate-900 p-4" onClick={(event) => event.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-extrabold text-sky-300">비상도 (F6) · {FLOOR_LABEL[floor]}</h2>

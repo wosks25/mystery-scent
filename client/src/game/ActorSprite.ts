@@ -1,11 +1,13 @@
 import Phaser from "phaser";
+import type { Gender } from "@mystery/shared";
 import { idleFrame, type Dir } from "./assets";
 
-const SCALE = 1.35;
+/** 64px 칸 → 화면에서 약 43px */
+const SCALE = 0.68;
 const SNAP_DISTANCE = 160;
 
 /**
- * 플레이어/NPC 캐릭터: 피부·머리(고정색) + 옷(tint) 2장 스프라이트.
+ * 플레이어/NPC 캐릭터: 피부·머리(고정색) + 옷(tint) 2장 스프라이트. 남·여 그림이 따로 있다.
  * 서버 좌표(20Hz)를 목표로 부드럽게 보간하고, 이동 방향에 맞춰 걷기 애니메이션을 재생한다.
  */
 export class ActorSprite {
@@ -20,13 +22,15 @@ export class ActorSprite {
   private walking = false;
   /** 내 캐릭터: 서버 좌표 보간 대신 예측 좌표(place)로 직접 움직인다. */
   private predicted = false;
+  private sex: "m" | "f";
 
-  constructor(scene: Phaser.Scene, x: number, y: number, clothColor: number, text: string, onSelect?: () => void) {
+  constructor(scene: Phaser.Scene, x: number, y: number, clothColor: number, text: string, onSelect?: () => void, gender: Gender | "" = "MALE") {
+    this.sex = gender === "FEMALE" ? "f" : "m";
     this.targetX = x;
     this.targetY = y;
     this.ring = scene.add.ellipse(0, 14, 34, 14).setStrokeStyle(3, 0xf43f5e, 1).setVisible(false);
-    this.base = scene.add.sprite(0, -4, "char_base", 0).setScale(SCALE);
-    this.cloth = scene.add.sprite(0, -4, "char_cloth", 0).setScale(SCALE).setTint(clothColor);
+    this.base = scene.add.sprite(0, -4, `char_${this.sex}_base`, 0).setScale(SCALE);
+    this.cloth = scene.add.sprite(0, -4, `char_${this.sex}_cloth`, 0).setScale(SCALE).setTint(clothColor);
     this.container = scene.add.container(x, y, [this.ring, this.cloth, this.base]).setDepth(5);
     this.label = scene.add.text(x, y - 30, text, {
       fontFamily: "Malgun Gothic, sans-serif",
@@ -91,9 +95,9 @@ export class ActorSprite {
     }
     if (moving) {
       const key = `walk-${this.dir}`;
-      if (!this.walking || this.base.anims.currentAnim?.key !== `char_base-${key}`) {
-        this.base.play(`char_base-${key}`, true);
-        this.cloth.play(`char_cloth-${key}`, true);
+      if (!this.walking || this.base.anims.currentAnim?.key !== `char_${this.sex}_base-${key}`) {
+        this.base.play(`char_${this.sex}_base-${key}`, true);
+        this.cloth.play(`char_${this.sex}_cloth-${key}`, true);
       }
       this.walking = true;
     } else if (this.walking) {
@@ -103,6 +107,18 @@ export class ActorSprite {
       this.cloth.setFrame(idleFrame(this.dir));
       this.walking = false;
     }
+  }
+
+  /** 성별 그림 바꾸기 (게임 시작 때 프로필이 정해지면) */
+  setGender(gender: Gender | ""): void {
+    const sex = gender === "FEMALE" ? "f" : "m";
+    if (sex === this.sex) return;
+    this.sex = sex;
+    this.walking = false;
+    this.base.stop();
+    this.cloth.stop();
+    this.base.setTexture(`char_${sex}_base`, idleFrame(this.dir));
+    this.cloth.setTexture(`char_${sex}_cloth`, idleFrame(this.dir));
   }
 
   setClothColor(color: number): void {

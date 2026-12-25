@@ -53,6 +53,7 @@ interface RawPlayer {
 interface RawNpc {
   id: string;
   name: string;
+  gender?: string;
   floor: string;
   x: number;
   y: number;
@@ -84,6 +85,7 @@ interface RawCorpse {
   victimId: string;
   name: string;
   isNpc: boolean;
+  gender?: string;
   floor: string;
   x: number;
   y: number;
@@ -201,6 +203,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
     npcs.push({
       id: npc.id || id,
       name: npc.name,
+      gender: npc.gender === "FEMALE" ? "FEMALE" : "MALE",
       inSight: typeof npc.x === "number",
       floor: asFloor(npc.floor),
       x: npc.x,
@@ -240,6 +243,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
       victimId: corpse.victimId,
       name: corpse.name,
       isNpc: Boolean(corpse.isNpc),
+      gender: corpse.gender === "FEMALE" ? "FEMALE" : "MALE",
       inSight: typeof corpse.x === "number",
       floor: asFloor(corpse.floor),
       x: corpse.x,

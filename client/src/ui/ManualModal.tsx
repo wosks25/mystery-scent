@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ITEMS, JOBS, JOB_IDS, type ItemCategory } from "@mystery/shared";
+import { useBackdropClose } from "./useBackdropClose";
 
 const CATEGORY_LABEL: Record<ItemCategory, string> = {
   MURDER_WEAPON: "살해도구 (살인마만 사용)",
@@ -94,6 +95,7 @@ function pages(): Page[] {
 
 /** F5 게임 설명서: 좌우 화살표로 페이지를 넘긴다. */
 export function ManualModal({ onClose }: { onClose: () => void }) {
+  const backdrop = useBackdropClose(onClose);
   const list = pages();
   const [index, setIndex] = useState(0);
   useEffect(() => {
@@ -107,7 +109,7 @@ export function ManualModal({ onClose }: { onClose: () => void }) {
   }, [list.length, onClose]);
   const page = list[index]!;
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-4" onClick={onClose}>
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-4" {...backdrop}>
       <div className="flex max-h-full w-full max-w-lg flex-col rounded-2xl border border-sky-700 bg-slate-900 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-extrabold text-sky-300">게임 설명서 (F5) · {page.title}</h2>

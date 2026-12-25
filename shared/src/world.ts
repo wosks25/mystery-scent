@@ -209,18 +209,19 @@ export const START_SPAWNS: SpawnPoint[] = [
 ];
 
 const MANSION_NPCS: NpcDef[] = [
-  { id: "n1", name: "식당 요리사", patrol: false, floor: "OUTDOOR", x: 400, y: 1220 },
-  { id: "n2", name: "커피숍 바리스타", patrol: false, floor: "OUTDOOR", x: 1980, y: 1220 },
-  { id: "n3", name: "주차장 관리원", patrol: false, floor: "OUTDOOR", x: 380, y: 280 },
-  { id: "n4", name: "102호 입주민", patrol: false, floor: "FLOOR_1", x: 935, y: 250 },
-  { id: "n5", name: "관리실 소장", patrol: false, floor: "FLOOR_1", x: 1960, y: 1310 },
-  { id: "n6", name: "202호 투숙객", patrol: false, floor: "FLOOR_2", x: 940, y: 260 },
-  { id: "n7", name: "205호 작가", patrol: false, floor: "FLOOR_2", x: 520, y: 1220 },
-  { id: "n8", name: "의무실 간호사", patrol: false, floor: "FLOOR_3", x: 2040, y: 1220 },
-  { id: "n9", name: "자료실 사서", patrol: false, floor: "FLOOR_4", x: 1200, y: 1280 },
-  { id: "n10", name: "옥상 관리원", patrol: false, floor: "ROOFTOP", x: 1200, y: 900 },
+  { id: "n1", gender: "MALE", name: "식당 요리사", patrol: false, floor: "OUTDOOR", x: 400, y: 1220 },
+  { id: "n2", gender: "FEMALE", name: "커피숍 바리스타", patrol: false, floor: "OUTDOOR", x: 1980, y: 1220 },
+  { id: "n3", gender: "MALE", name: "주차장 관리원", patrol: false, floor: "OUTDOOR", x: 380, y: 280 },
+  { id: "n4", gender: "FEMALE", name: "102호 입주민", patrol: false, floor: "FLOOR_1", x: 935, y: 250 },
+  { id: "n5", gender: "MALE", name: "관리실 소장", patrol: false, floor: "FLOOR_1", x: 1960, y: 1310 },
+  { id: "n6", gender: "MALE", name: "202호 투숙객", patrol: false, floor: "FLOOR_2", x: 940, y: 260 },
+  { id: "n7", gender: "FEMALE", name: "205호 작가", patrol: false, floor: "FLOOR_2", x: 520, y: 1220 },
+  { id: "n8", gender: "FEMALE", name: "의무실 간호사", patrol: false, floor: "FLOOR_3", x: 2040, y: 1220 },
+  { id: "n9", gender: "FEMALE", name: "자료실 사서", patrol: false, floor: "FLOOR_4", x: 1200, y: 1280 },
+  { id: "n10", gender: "MALE", name: "옥상 관리원", patrol: false, floor: "ROOFTOP", x: 1200, y: 900 },
   {
     id: "n11",
+    gender: "MALE",
     name: "1·2층 순찰 경비",
     patrol: true,
     floor: "FLOOR_1",
@@ -235,6 +236,7 @@ const MANSION_NPCS: NpcDef[] = [
   },
   {
     id: "n12",
+    gender: "FEMALE",
     name: "3·4층 순찰 직원",
     patrol: true,
     floor: "FLOOR_3",

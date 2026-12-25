@@ -7,6 +7,7 @@ import {
 } from "@mystery/shared";
 import type { NearbyPortal } from "../bridge/EventBus";
 import { eventBus } from "../bridge/EventBus";
+import { useBackdropClose } from "./useBackdropClose";
 
 interface FloorNavProps {
   portal: NearbyPortal;
@@ -14,10 +15,11 @@ interface FloorNavProps {
 }
 
 export function FloorNav({ portal, onClose }: FloorNavProps) {
+  const backdrop = useBackdropClose(onClose);
   const floors = choices(portal);
   const title = portal.kind === "elevator" ? "엘리베이터" : portal.kind === "gate" ? portal.label : portal.kind === "left" ? "왼쪽 비상계단" : "오른쪽 비상계단";
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-4" onClick={onClose}>
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-4" {...backdrop}>
       <div className="w-full max-w-sm rounded-2xl border border-indigo-800 bg-slate-900 p-4" onClick={(event) => event.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-extrabold text-indigo-300">{title}</h2>

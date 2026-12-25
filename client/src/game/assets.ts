@@ -6,13 +6,17 @@ const TEXTURES = [
   "floor_wood", "floor_wood_dark", "floor_carpet_blue", "floor_carpet_red", "floor_carpet_green", "floor_carpet_purple",
   "floor_tile", "floor_tile_mint", "floor_lobby", "floor_hall", "floor_concrete", "floor_asphalt", "floor_grass", "floor_cobble",
   "floor_sand", "floor_water", "floor_deck", "floor_linoleum", "floor_track",
-  "wall", "door", "blood", "corpse_base", "corpse_cloth",
+  "wall", "door", "blood",
+  "corpse_m_base", "corpse_m_cloth", "corpse_f_base", "corpse_f_cloth",
   "prop_cabinet", "prop_cabinet_empty", "prop_trash", "prop_washer", "prop_fuse", "prop_breaker", "prop_table",
   "prop_elevator", "prop_stairs", "prop_gate", "prop_timebomb", "prop_remotebomb",
   "mark_search", "mark_empty", "fx_scorch", "fx_burn", "fx_smoke",
 ] as const;
 
-export const CHAR_FRAME = 32;
+/** tools/gen_characters.py 의 캐릭터 칸 크기 */
+export const CHAR_FRAME = 64;
+/** 캐릭터 시트: 남(m)·여(f) × 피부·머리(base)·옷(cloth) */
+export const CHAR_SHEETS = ["char_m_base", "char_m_cloth", "char_f_base", "char_f_cloth"] as const;
 export const DIRS = ["down", "left", "right", "up"] as const;
 export type Dir = (typeof DIRS)[number];
 
@@ -21,14 +25,13 @@ export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
   // tools/gen_furniture.py 가 만든 가구 그림 (furn_<종류>.png)
   for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, `assets/furn_${kind}.png`);
   load.spritesheet("fx_fire", "assets/fx_fire.png", { frameWidth: 20, frameHeight: 28 });
-  load.spritesheet("char_base", "assets/char_base.png", { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
-  load.spritesheet("char_cloth", "assets/char_cloth.png", { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
+  for (const sheet of CHAR_SHEETS) load.spritesheet(sheet, `assets/${sheet}.png`, { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
 }
 
 /** 방향별 걷기 애니메이션 (프레임: 서기 0, 걸음 1·2) */
 export function createAnimations(anims: Phaser.Animations.AnimationManager): void {
   DIRS.forEach((dir, row) => {
-    for (const sheet of ["char_base", "char_cloth"]) {
+    for (const sheet of CHAR_SHEETS) {
       const key = `${sheet}-walk-${dir}`;
       if (anims.exists(key)) continue;
       anims.create({

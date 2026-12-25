@@ -44,6 +44,8 @@ export type PlayerState = SchemaType<typeof PlayerState>;
 export const NpcState = schema({
   id: t.string().default(""),
   name: t.string().default(""),
+  /** 겉모습용 성별 (공개) */
+  gender: t.string().default("MALE"),
   floor: t.string().default("FLOOR_1").view(),
   x: t.number().default(0).view(),
   y: t.number().default(0).view(),
@@ -79,6 +81,8 @@ export const CorpseState = schema({
   victimId: t.string().default(""),
   name: t.string().default(""),
   isNpc: t.boolean().default(false),
+  /** 시체 그림용 성별 (공개) */
+  gender: t.string().default("MALE"),
   floor: t.string().default("FLOOR_1").view(),
   x: t.number().default(0).view(),
   y: t.number().default(0).view(),

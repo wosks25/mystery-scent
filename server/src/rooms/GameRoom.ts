@@ -266,6 +266,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       const npc = new NpcState();
       npc.id = def.id;
       npc.name = def.name;
+      npc.gender = def.gender;
       npc.floor = def.floor;
       npc.x = def.x;
       npc.y = def.y;

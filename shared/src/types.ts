@@ -94,6 +94,7 @@ export interface NpcView {
   inSight: boolean;
   id: string;
   name: string;
+  gender: Gender;
   floor: FloorId;
   x: number;
   y: number;
@@ -130,6 +131,7 @@ export interface CorpseView {
   victimId: string;
   name: string;
   isNpc: boolean;
+  gender: Gender;
   floor: FloorId;
   x: number;
   y: number;

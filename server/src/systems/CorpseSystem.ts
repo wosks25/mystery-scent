@@ -49,6 +49,7 @@ export function killEntity(
     target.npc.isAlive = false;
     corpse.victimId = target.npc.id;
     corpse.name = target.npc.name;
+    corpse.gender = target.npc.gender;
     corpse.isNpc = true;
     corpse.floor = target.npc.floor;
     corpse.x = target.npc.x;
@@ -57,6 +58,7 @@ export function killEntity(
     target.player.isAlive = false;
     corpse.victimId = target.player.sessionId;
     corpse.name = target.name;
+    corpse.gender = target.player.gender || "MALE";
     corpse.isNpc = false;
     corpse.floor = target.player.floor;
     corpse.x = target.player.x;

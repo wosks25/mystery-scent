@@ -479,8 +479,9 @@ export class MainScene extends Phaser.Scene {
           : undefined;
         const victim = view.players.find((p) => p.sessionId === corpse.victimId);
         const clothColor = corpse.isNpc ? NPC_CLOTH : hexColor(victim?.color ?? "#94a3b8");
-        const cloth = this.add.image(0, 0, "corpse_cloth").setScale(1.35).setTint(clothColor);
-        const base = this.add.image(0, 0, "corpse_base").setScale(1.35);
+        const sex = corpse.gender === "FEMALE" ? "f" : "m";
+        const cloth = this.add.image(0, 0, `corpse_${sex}_cloth`).setScale(0.75).setTint(clothColor);
+        const base = this.add.image(0, 0, `corpse_${sex}_base`).setScale(0.75);
         const body = this.add.container(corpse.x, corpse.y, [cloth, base]).setDepth(4);
         const dropped = corpse.droppedWeapon && isItemId(corpse.droppedWeapon) ? `\n옆에 버려진 ${ITEMS[corpse.droppedWeapon].name}` : "";
         const label = makeLabel(this, corpse.x, corpse.y - 22, `${corpse.name} (시체)${dropped}`, "#fecaca", 13).setDepth(4);
@@ -558,6 +559,7 @@ export class MainScene extends Phaser.Scene {
         this.sfx?.steps(player.sessionId, player.x, player.y, this.prediction.x, this.prediction.y, !player.isAlive);
       }
       actor.setClothColor(hexColor(player.color));
+      actor.setGender(player.gender);
       actor.setAlpha(!player.isAlive ? 0.45 : mine && this.stealthUntil > Date.now() ? 0.5 : 1);
       actor.setMine(mine);
       actor.setSelected(this.selected?.type === "player" && this.selected.id === player.sessionId);
@@ -574,6 +576,7 @@ export class MainScene extends Phaser.Scene {
         id: npc.id,
         name: npc.name,
       });
+      actor.setGender(npc.gender);
       actor.setTarget(npc.x, npc.y);
       this.sfx?.steps(key, npc.x, npc.y, this.prediction.x, this.prediction.y, false);
       actor.setSelected(this.selected?.type === "npc" && this.selected.id === npc.id);

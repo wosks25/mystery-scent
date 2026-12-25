@@ -1,4 +1,5 @@
 import { bagLimit, bagWeightLabel, type PlayerView } from "@mystery/shared";
+import { useBackdropClose } from "./useBackdropClose";
 
 interface BodyStatusModalProps {
   me: PlayerView | null;
@@ -10,13 +11,14 @@ interface BodyStatusModalProps {
  * 세탁 후 남는 루미놀 이력(hadBloodEver)은 서버 스키마에도 포함하지 않고 여기서도 절대 표시하지 않는다.
  */
 export function BodyStatusModal({ me, onClose }: BodyStatusModalProps) {
+  const backdrop = useBackdropClose(onClose);
   const raincoatEquipped = Boolean(me?.inventory.some((slot) => slot.itemId === "raincoat" && slot.equipped));
   const count = me?.inventory.length ?? 0;
   const max = me ? bagLimit(me.job, me.profileReady) : 6;
   const weight = bagWeightLabel(count);
 
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4" onClick={onClose}>
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4" {...backdrop}>
       <div className="w-full max-w-sm rounded-2xl border border-amber-700/70 bg-slate-900 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-extrabold text-amber-300">내 몸 상태 (F7)</h2>
