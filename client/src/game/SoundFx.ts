@@ -1,9 +1,26 @@
 import { DOORS, type FloorId, type SoundMessage } from "@mystery/shared";
 import type Phaser from "phaser";
 
-/** 효과음 (client/public/assets/sfx_<이름>.wav). 합성음은 tools/gen_sounds.py, 녹음 소리(총성·피)는 tools/import_sfx.py */
-export const SFX = ["step1", "step2", "door_open", "door_close", "gunshot", "explosion", "scream", "blood", "elevator"] as const;
-type SfxKey = (typeof SFX)[number];
+/**
+ * 효과음 (client/public/assets/sfx_<파일>.wav).
+ * 소리 하나(그룹)에 파일이 여러 개면 날 때마다 무작위로 고른다.
+ * 향수 효과음 팩 v4: 발소리·문·총성·폭발·비명. 녹음 소리(피)는 tools/import_sfx.py, 엘리베이터는 tools/gen_sounds.py.
+ */
+export const SFX_GROUPS = {
+  step: ["footstep_01"],
+  door: ["door_wood_01", "door_wood_02", "door_wood_03", "door_wood_04"],
+  // gun_shot_02 는 5초짜리(재장전 포함)라 쓰지 않는다.
+  gunshot: ["gun_shot_01", "gun_shot_03"],
+  explosion: ["explosion_bomb"],
+  scream: ["scream_female", "scream_male"],
+  blood: ["blood"],
+  elevator: ["elevator"],
+} as const;
+type SfxKey = keyof typeof SFX_GROUPS;
+export const SFX: readonly string[] = Object.values(SFX_GROUPS).flat();
+
+/** 팩 README 권장 채널 음량 배율 */
+const VOL = { step: 0.35, door: 0.65, gunshot: 0.9, explosion: 0.9, scream: 0.85 } as const;
 
 const MUTE_KEY = "mystery-scent:muted";
 /** 이 거리 밖의 발소리·문소리는 들리지 않는다 (시야 반경과 비슷) */
@@ -12,7 +29,7 @@ const HEAR_RADIUS = 420;
 const STRIDE = 52;
 
 export function loadSfx(load: Phaser.Loader.LoaderPlugin): void {
-  for (const key of SFX) load.audio(`sfx_${key}`, `assets/sfx_${key}.wav`);
+  for (const name of SFX) load.audio(`sfx_${name}`, `assets/sfx_${name}.wav`);
 }
 
 export function isMuted(): boolean {
@@ -51,23 +68,25 @@ export class SoundFx {
   }
 
   private play(key: SfxKey, volume: number, rate = 1): void {
-    if (volume <= 0.02 || !this.scene.cache.audio.exists(`sfx_${key}`)) return;
+    const files = SFX_GROUPS[key].filter((name) => this.scene.cache.audio.exists(`sfx_${name}`));
+    if (volume <= 0.02 || files.length === 0) return;
     // 같은 소리가 한 순간에 겹쳐 터지지 않게 (여러 문이 동시에 열릴 때 등)
     const now = performance.now();
     if (now - (this.lastPlay.get(key) ?? 0) < 40) return;
     this.lastPlay.set(key, now);
-    this.scene.sound.play(`sfx_${key}`, { volume: Math.min(1, volume), rate });
+    const file = files[Math.floor(Math.random() * files.length)];
+    this.scene.sound.play(`sfx_${file}`, { volume: Math.min(1, volume), rate });
   }
 
   /** 서버가 보낸 총성·폭발·비명·엘리베이터 */
   onNetSound(message: SoundMessage): void {
     const far = message.sameFloor ? 1 : 0.35;
-    if (message.kind === "GUNSHOT") this.play("gunshot", 0.85 * far);
-    else if (message.kind === "EXPLOSION") this.play("explosion", 1 * far);
+    if (message.kind === "GUNSHOT") this.play("gunshot", VOL.gunshot * far);
+    else if (message.kind === "EXPLOSION") this.play("explosion", VOL.explosion * far);
     else if (message.kind === "SCREAM") {
       // 칼·둔기 살인: 피 튀는 소리 직후 비명
       this.play("blood", 0.8 * far, 0.95 + Math.random() * 0.1);
-      this.scene.time.delayedCall(160, () => this.play("scream", 0.7 * far, 0.94 + Math.random() * 0.12));
+      this.scene.time.delayedCall(160, () => this.play("scream", VOL.scream * far, 0.94 + Math.random() * 0.12));
     }
     else this.play("elevator", 0.5);
   }
@@ -92,8 +111,9 @@ export class SoundFx {
     prev.dist = 0;
     prev.foot ^= 1;
     const d = Math.hypot(x - listenerX, y - listenerY);
-    const volume = id === "me" ? 0.32 : 0.32 * Math.max(0, 1 - d / HEAR_RADIUS);
-    this.play(prev.foot ? "step1" : "step2", volume, 0.92 + Math.random() * 0.16);
+    const volume = id === "me" ? VOL.step : VOL.step * Math.max(0, 1 - d / HEAR_RADIUS);
+    // 발소리 파일이 하나라서 왼발·오른발은 음높이를 살짝 다르게 한다
+    this.play("step", volume, (prev.foot ? 1 : 0.9) * (0.96 + Math.random() * 0.08));
   }
 
   /** 화면에서 사라진 사람은 걸음 기록을 지운다 */
@@ -116,8 +136,9 @@ export class SoundFx {
       if (was === now) continue;
       const cx = def.closed.x + def.closed.w / 2;
       const cy = def.closed.y + def.closed.h / 2;
-      const volume = 0.45 * Math.max(0, 1 - Math.hypot(cx - listenerX, cy - listenerY) / HEAR_RADIUS);
-      this.play(now ? "door_open" : "door_close", volume, 0.95 + Math.random() * 0.1);
+      const volume = VOL.door * Math.max(0, 1 - Math.hypot(cx - listenerX, cy - listenerY) / HEAR_RADIUS);
+      // 열림·닫힘 파일이 따로 없어서 닫힐 때는 음높이를 낮춰 구분한다
+      this.play("door", volume, (now ? 1 : 0.88) * (0.96 + Math.random() * 0.08));
     }
     this.openDoors = mine;
   }

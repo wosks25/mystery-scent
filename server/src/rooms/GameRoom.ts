@@ -25,7 +25,7 @@ import { forgetClues } from "../systems/CorpseSystem";
 import { initDoors, moveBlockers, openDoorsNear, sightBlockers, stepAutoDoors } from "../systems/DoorSystem";
 import { useBreaker, useFuse, useSink, useWasher } from "../systems/FacilitySystem";
 import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
-import { chooseStealth, giveItem, stealItem } from "../systems/KillerSkillSystem";
+import { giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
 import { replyCoop } from "../systems/FriskSystem";
 import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
 import { applyClientPosition, warpPlayer, type MoveBudget } from "../systems/PositionSystem";
@@ -126,7 +126,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage("sink", (c) => this.withPlayer(c, (p) => useSink(this.ctx, p)));
     this.onMessage("give", (c, m: Msg) => this.withPlayer(c, (p) => giveItem(this.ctx, p, m?.targetId, m?.slotUid)));
     this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
-    this.onMessage("stealth", (c) => this.withPlayer(c, (p) => chooseStealth(this.ctx, p, Date.now())));
+    this.onMessage("stealth", (c) => this.withPlayer(c, (p) => toggleStealth(this.ctx, p, Date.now())));
     this.onMessage("setDeductionMin", (c, m: Msg) => this.handleSetDeductionMin(c, m?.value));
     this.onMessage("coopReply", (c, m: Msg) => this.withPlayer(c, (p) => replyCoop(this.ctx, p, m?.accept, Date.now())));
     this.onMessage("callDeduction", (c) => this.withPlayer(c, (p) => callDeduction(this.ctx, p, Date.now())));

@@ -53,6 +53,8 @@ export function App() {
   const [manualOpen, setManualOpen] = useState(false);
   const [itemInfoOpen, setItemInfoOpen] = useState(false);
   const [stealth, setStealth] = useState({ offerUntil: 0, stealthUntil: 0 });
+  const stealthRef = useRef(stealth);
+  stealthRef.current = stealth;
   const stealthNow = useNow(stealth.offerUntil > Date.now() || stealth.stealthUntil > Date.now());
   const touch = useTouchDevice();
   const sessionRef = useRef("");
@@ -148,6 +150,15 @@ export function App() {
         return;
       }
       if (typing) return;
+      if (event.code === "KeyC" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
+        // 은신 토글: 살인 직후 선택 기회 중이거나 은신 중일 때만 서버로 보낸다. (한글 입력 상태에서도 동작하도록 code 사용)
+        const now = Date.now();
+        if (stealthRef.current.offerUntil > now || stealthRef.current.stealthUntil > now) {
+          event.preventDefault();
+          eventBus.emit("ui:stealth", null);
+        }
+        return;
+      }
       if (event.key === "F7") {
         event.preventDefault();
         setBodyOpen((open) => !open);
@@ -174,6 +185,14 @@ export function App() {
       window.removeEventListener("keydown", onKey);
     };
   }, []);
+
+  useEffect(() => {
+    // 지속시간이 끝나 자동 해제될 때 알림. 수동 해제로 stealthUntil 이 0이 되면 타이머가 정리된다.
+    const left = stealth.stealthUntil - Date.now();
+    if (left <= 0) return;
+    const timer = window.setTimeout(() => eventBus.emit("notice", { text: "은신이 자동으로 해제되었습니다." }), left);
+    return () => window.clearTimeout(timer);
+  }, [stealth.stealthUntil]);
 
   useEffect(() => {
     if (!notice) return;
@@ -248,13 +267,17 @@ export function App() {
           }}
           className="absolute top-16 right-4 z-30 rounded-xl border border-violet-400 bg-violet-700/90 px-4 py-2 text-sm font-extrabold text-white shadow-xl"
         >
-          은신하기 ({Math.ceil((stealth.offerUntil - stealthNow) / 1000)}초)
+          은신하기 [C] ({Math.ceil((stealth.offerUntil - stealthNow) / 1000)}초)
         </button>
       )}
       {stealth.stealthUntil > stealthNow && (
-        <div className="pointer-events-none absolute top-16 right-4 z-20 rounded-lg bg-violet-950/90 px-3 py-1.5 text-xs font-bold text-violet-200">
-          은신 중 {Math.ceil((stealth.stealthUntil - stealthNow) / 1000)}초 · 감시에는 보임
-        </div>
+        <button
+          type="button"
+          onClick={() => eventBus.emit("ui:stealth", null)}
+          className="absolute top-16 right-4 z-20 rounded-lg bg-violet-950/90 px-3 py-1.5 text-xs font-bold text-violet-200"
+        >
+          은신 중 {Math.ceil((stealth.stealthUntil - stealthNow) / 1000)}초 · [C] 해제 · 감시에는 보임
+        </button>
       )}
       {watch && <SurveillanceOverlay data={watch} mapId={room?.mapId ?? "MANSION"} onClose={() => setWatch(null)} />}
       {frisk && <FriskModal data={frisk} onClose={() => setFrisk(null)} />}

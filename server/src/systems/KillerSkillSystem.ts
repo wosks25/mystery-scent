@@ -70,14 +70,25 @@ export function stealItem(ctx: RoomContext, actor: PlayerState, targetId: unknow
   return result(`${displayName(target)}에게서 ${name}을(를) 몰래 훔쳤습니다.`);
 }
 
-/** 살인 직후 10초 안에 선택하면 2분간 은신 (플레이어 감시에는 표시됨) */
-export function chooseStealth(ctx: RoomContext, actor: PlayerState, now: number): ActionResult {
+/**
+ * 은신 토글 (C 키).
+ * - 은신 중이면 즉시 해제한다. (해제 후 다시 은신할 수는 없다.)
+ * - 살인 직후 30초 안이면 은신을 시작한다. 지속시간(2분)이 지나면 시간 비교로 자동 해제된다.
+ */
+export function toggleStealth(ctx: RoomContext, actor: PlayerState, now: number): ActionResult {
+  if (!isKiller(ctx, actor) || !actor.isAlive) return result("은신할 수 없습니다.");
+  if (isStealthed(ctx, actor.sessionId, now)) {
+    ctx.stealthUntil.delete(actor.sessionId);
+    return result("은신을 해제했습니다.", [
+      { to: actor.sessionId, type: "stealth", payload: { offerUntil: 0, stealthUntil: 0 } },
+    ]);
+  }
   const offer = ctx.stealthOffers.get(actor.sessionId) ?? 0;
   ctx.stealthOffers.delete(actor.sessionId);
-  if (!isKiller(ctx, actor) || !actor.isAlive || now > offer) return result("은신할 수 있는 시간이 지났습니다.");
+  if (now > offer) return result("은신할 수 있는 시간이 지났습니다.");
   const until = now + STEALTH_MS;
   ctx.stealthUntil.set(actor.sessionId, until);
-  return result("2분간 은신합니다. 다른 사람에게 보이지 않지만 플레이어 감시에는 잡힙니다.", [
+  return result("2분간 은신합니다. 다시 C를 누르면 해제됩니다. 다른 사람에게 보이지 않지만 플레이어 감시에는 잡힙니다.", [
     { to: actor.sessionId, type: "stealth", payload: { offerUntil: 0, stealthUntil: until } },
   ]);
 }
