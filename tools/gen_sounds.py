@@ -76,7 +76,13 @@ def reverb(x, size=0.25, wet=0.35, _unused=None):
     return out * (1 - wet) + tail * wet * 2
 
 
+# tools/import_sfx.py 가 녹음 소리로 대신하는 이름 (여기서는 만들지 않는다)
+IMPORTED = {"gunshot", "blood"}
+
+
 def save(name, x, gain=0.9):
+    if name in IMPORTED:
+        return
     x = x / (np.max(np.abs(x)) + 1e-9) * gain
     fade = min(len(x), int(SR * 0.01))
     x[-fade:] *= np.linspace(1, 0, fade)

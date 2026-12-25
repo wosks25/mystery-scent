@@ -1,8 +1,8 @@
 import { DOORS, type FloorId, type SoundMessage } from "@mystery/shared";
 import type Phaser from "phaser";
 
-/** tools/gen_sounds.py 가 만든 효과음 (client/public/assets/sfx_<이름>.wav) */
-export const SFX = ["step1", "step2", "door_open", "door_close", "gunshot", "explosion", "scream", "elevator"] as const;
+/** 효과음 (client/public/assets/sfx_<이름>.wav). 합성음은 tools/gen_sounds.py, 녹음 소리(총성·피)는 tools/import_sfx.py */
+export const SFX = ["step1", "step2", "door_open", "door_close", "gunshot", "explosion", "scream", "blood", "elevator"] as const;
 type SfxKey = (typeof SFX)[number];
 
 const MUTE_KEY = "mystery-scent:muted";
@@ -64,7 +64,11 @@ export class SoundFx {
     const far = message.sameFloor ? 1 : 0.35;
     if (message.kind === "GUNSHOT") this.play("gunshot", 0.85 * far);
     else if (message.kind === "EXPLOSION") this.play("explosion", 1 * far);
-    else if (message.kind === "SCREAM") this.play("scream", 0.7 * far, 0.94 + Math.random() * 0.12);
+    else if (message.kind === "SCREAM") {
+      // 칼·둔기 살인: 피 튀는 소리 직후 비명
+      this.play("blood", 0.8 * far, 0.95 + Math.random() * 0.1);
+      this.scene.time.delayedCall(160, () => this.play("scream", 0.7 * far, 0.94 + Math.random() * 0.12));
+    }
     else this.play("elevator", 0.5);
   }
 
