@@ -31,6 +31,7 @@ import Phaser from "phaser";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
 import { ActorSprite } from "./ActorSprite";
 import { LocalPrediction } from "./Prediction";
+import { applyAtmosphere } from "./Atmosphere";
 import { ScorchLayer } from "./ScorchLayer";
 import { SoundFx, loadSfx } from "./SoundFx";
 import { createAnimations, createFireAnimation, preloadAssets } from "./assets";
@@ -140,6 +141,7 @@ export class MainScene extends Phaser.Scene {
       });
     }
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
+    applyAtmosphere(this.cameras.main);
     this.scale.on("resize", () => this.fitZoom());
     this.fitZoom();
     // 시야 밖 어둠: 월드 크기 렌더텍스처를 검게 채운 뒤 시야 다각형만큼 지운다.

@@ -20,8 +20,28 @@ export const CHAR_SHEETS = ["char_m_base", "char_m_cloth", "char_f_base", "char_
 export const DIRS = ["down", "left", "right", "up"] as const;
 export type Dir = (typeof DIRS)[number];
 
+/**
+ * 구매한 호러 팩(Modern House - With a horror twist)에서 잘라 만든 그림 (tools/gen_pack_assets.py → assets/pack/)
+ * 바닥: 같은 이름의 기본 그림을 대신한다. 가구: 앞모습이라 회전하지 않고 세워 그린다.
+ */
+const PACK_FLOORS = new Set([
+  "floor_wood", "floor_wood_dark", "floor_carpet_red", "floor_carpet_blue", "floor_tile", "floor_tile_mint",
+  "floor_concrete", "floor_hall",
+]);
+export const PACK_FURNITURE = new Set([
+  "bed", "sofa", "bookshelf", "tv", "wardrobe", "dresser", "nightstand", "table", "plant", "rug",
+  "toilet", "basin", "fridge", "counter", "stove", "washer", "cabinet", "chair",
+]);
+/** 벽 옆(90°·270°)에 놓일 때 쓰는 옆모습이 있는 가구 */
+export const PACK_SIDE = new Set(["sofa", "toilet"]);
+/** 가로로 이어 붙여 길이를 맞추는 가구 */
+export const PACK_TILED = new Set(["bookshelf", "counter"]);
+
 export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
-  for (const key of TEXTURES) load.image(key, `assets/${key}.png`);
+  for (const key of TEXTURES) load.image(key, PACK_FLOORS.has(key) ? `assets/pack/${key}.png` : `assets/${key}.png`);
+  for (const kind of PACK_FURNITURE) load.image(`pack_${kind}`, `assets/pack/${kind}.png`);
+  for (const kind of PACK_SIDE) load.image(`pack_${kind}_side`, `assets/pack/${kind}_side.png`);
+  load.image("pack_elevator", "assets/pack/prop_elevator.png");
   // tools/gen_furniture.py 가 만든 가구 그림 (furn_<종류>.png)
   for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, `assets/furn_${kind}.png`);
   load.spritesheet("fx_fire", "assets/fx_fire.png", { frameWidth: 20, frameHeight: 28 });
