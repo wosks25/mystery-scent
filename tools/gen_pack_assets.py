@@ -83,8 +83,8 @@ FLOORS = {
     "floor_carpet_blue": (BED, 13, 13, 1, 1),
     "floor_tile": (BATH, 0, 0, 2, 2),
     "floor_tile_mint": (BATH, 0, 15, 2, 2),
-    "floor_concrete": (CORR, 4, 5, 2, 2),
-    "floor_hall": (CORR, 7, 5, 2, 2),
+    "floor_concrete": (CORR, 5, 6, 1, 1),
+    "floor_hall": (CORR, 8, 6, 1, 1),
     "floor_wood_dark": (KITCHEN, 3, 6, 3, 3),
 }
 for key, (name, tx, ty, tw, th) in FLOORS.items():

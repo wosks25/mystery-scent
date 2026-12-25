@@ -2,8 +2,10 @@ import Phaser from "phaser";
 import type { Gender } from "@mystery/shared";
 import { idleFrame, type Dir } from "./assets";
 
-/** 64px 칸 → 화면에서 약 43px */
-const SCALE = 0.68;
+/** 16x32 도트 → 화면에서 24x48px */
+const SCALE = 1.5;
+/** 발이 몸 중심보다 14px 아래에 오도록 그림 위치 */
+const SPRITE_Y = 14 - (32 * SCALE) / 2;
 const SNAP_DISTANCE = 160;
 
 /**
@@ -29,10 +31,11 @@ export class ActorSprite {
     this.targetX = x;
     this.targetY = y;
     this.ring = scene.add.ellipse(0, 14, 34, 14).setStrokeStyle(3, 0xf43f5e, 1).setVisible(false);
-    this.base = scene.add.sprite(0, -4, `char_${this.sex}_base`, 0).setScale(SCALE);
-    this.cloth = scene.add.sprite(0, -4, `char_${this.sex}_cloth`, 0).setScale(SCALE).setTint(clothColor);
-    this.container = scene.add.container(x, y, [this.ring, this.cloth, this.base]).setDepth(5);
-    this.label = scene.add.text(x, y - 30, text, {
+    const shadow = scene.add.ellipse(0, 14, 22, 7, 0x000000, 0.35);
+    this.base = scene.add.sprite(0, SPRITE_Y, `char_${this.sex}_base`, 0).setScale(SCALE);
+    this.cloth = scene.add.sprite(0, SPRITE_Y, `char_${this.sex}_cloth`, 0).setScale(SCALE).setTint(clothColor);
+    this.container = scene.add.container(x, y, [this.ring, shadow, this.cloth, this.base]).setDepth(5);
+    this.label = scene.add.text(x, y - 42, text, {
       fontFamily: "Malgun Gothic, sans-serif",
       fontSize: "14px",
       color: "#f8fafc",
@@ -72,7 +75,7 @@ export class ActorSprite {
     this.targetX = x;
     this.targetY = y;
     c.setPosition(x, y);
-    this.label.setPosition(x, y - 30);
+    this.label.setPosition(x, y - 42);
     this.animate(dx, dy, Math.hypot(dx, dy) > 0.3);
   }
 
@@ -85,7 +88,7 @@ export class ActorSprite {
     const dist = Math.hypot(dx, dy);
     const k = Math.min(1, (deltaMs / 1000) * 14);
     c.setPosition(c.x + dx * k, c.y + dy * k);
-    this.label.setPosition(c.x, c.y - 30);
+    this.label.setPosition(c.x, c.y - 42);
     this.animate(dx, dy, dist > 1.5);
   }
 

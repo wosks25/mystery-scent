@@ -34,7 +34,7 @@ import { LocalPrediction } from "./Prediction";
 import { applyAtmosphere } from "./Atmosphere";
 import { ScorchLayer } from "./ScorchLayer";
 import { SoundFx, loadSfx } from "./SoundFx";
-import { createAnimations, createFireAnimation, preloadAssets } from "./assets";
+import { applyPixelFilters, createAnimations, createFireAnimation, preloadAssets } from "./assets";
 import { drawFloorScene, label as makeLabel } from "./WorldView";
 
 interface PropNode {
@@ -126,6 +126,7 @@ export class MainScene extends Phaser.Scene {
 
   create() {
     createAnimations(this.anims);
+    applyPixelFilters(this.textures);
     createFireAnimation(this.anims);
     this.scorchLayer = new ScorchLayer(this);
     this.sfx = new SoundFx(this);
@@ -482,8 +483,8 @@ export class MainScene extends Phaser.Scene {
         const victim = view.players.find((p) => p.sessionId === corpse.victimId);
         const clothColor = corpse.isNpc ? NPC_CLOTH : hexColor(victim?.color ?? "#94a3b8");
         const sex = corpse.gender === "FEMALE" ? "f" : "m";
-        const cloth = this.add.image(0, 0, `corpse_${sex}_cloth`).setScale(0.75).setTint(clothColor);
-        const base = this.add.image(0, 0, `corpse_${sex}_base`).setScale(0.75);
+        const cloth = this.add.image(0, 0, `corpse_${sex}_cloth`).setScale(1.7).setTint(clothColor);
+        const base = this.add.image(0, 0, `corpse_${sex}_base`).setScale(1.7);
         const body = this.add.container(corpse.x, corpse.y, [cloth, base]).setDepth(4);
         const dropped = corpse.droppedWeapon && isItemId(corpse.droppedWeapon) ? `\n옆에 버려진 ${ITEMS[corpse.droppedWeapon].name}` : "";
         const label = makeLabel(this, corpse.x, corpse.y - 22, `${corpse.name} (시체)${dropped}`, "#fecaca", 13).setDepth(4);

@@ -13,8 +13,11 @@ const TEXTURES = [
   "mark_search", "mark_empty", "fx_scorch", "fx_burn", "fx_smoke",
 ] as const;
 
-/** tools/gen_characters.py 의 캐릭터 칸 크기 */
-export const CHAR_FRAME = 64;
+/** tools/gen_pack_characters.py 의 캐릭터 칸 크기 (호러 팩 Andreas 기반 16x32 도트) */
+export const CHAR_W = 16;
+export const CHAR_H = 32;
+/** 방향마다 걷기 프레임 수 (0번 = 서 있기) */
+export const CHAR_COLS = 7;
 /** 캐릭터 시트: 남(m)·여(f) × 피부·머리(base)·옷(cloth) */
 export const CHAR_SHEETS = ["char_m_base", "char_m_cloth", "char_f_base", "char_f_cloth"] as const;
 export const DIRS = ["down", "left", "right", "up"] as const;
@@ -45,7 +48,7 @@ export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
   // tools/gen_furniture.py 가 만든 가구 그림 (furn_<종류>.png)
   for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, `assets/furn_${kind}.png`);
   load.spritesheet("fx_fire", "assets/fx_fire.png", { frameWidth: 20, frameHeight: 28 });
-  for (const sheet of CHAR_SHEETS) load.spritesheet(sheet, `assets/${sheet}.png`, { frameWidth: CHAR_FRAME, frameHeight: CHAR_FRAME });
+  for (const sheet of CHAR_SHEETS) load.spritesheet(sheet, `assets/${sheet}.png`, { frameWidth: CHAR_W, frameHeight: CHAR_H });
 }
 
 /** 방향별 걷기 애니메이션 (프레임: 서기 0, 걸음 1·2) */
@@ -56,8 +59,8 @@ export function createAnimations(anims: Phaser.Animations.AnimationManager): voi
       if (anims.exists(key)) continue;
       anims.create({
         key,
-        frames: [1, 0, 2, 0].map((f) => ({ key: sheet, frame: row * 3 + f })),
-        frameRate: 9,
+        frames: [1, 2, 3, 4, 5, 6].map((f) => ({ key: sheet, frame: row * CHAR_COLS + f })),
+        frameRate: 11,
         repeat: -1,
       });
     }
@@ -71,7 +74,7 @@ export function createFireAnimation(anims: Phaser.Animations.AnimationManager): 
 }
 
 export function idleFrame(dir: Dir): number {
-  return DIRS.indexOf(dir) * 3;
+  return DIRS.indexOf(dir) * CHAR_COLS;
 }
 
 const CORRIDOR: Partial<Record<FloorId, string>> = {
@@ -113,4 +116,13 @@ export function roomTexture(room: Room): string {
   if (n.includes("관리실")) return "floor_carpet_purple";
   const num = Number.parseInt(n, 10);
   return Number.isFinite(num) ? CARPETS[num % CARPETS.length] : "floor_wood";
+}
+
+/** 도트 그림(캐릭터·시체·호러 팩)은 확대해도 흐려지지 않게 가장 가까운 픽셀로 그린다 */
+export function applyPixelFilters(textures: Phaser.Textures.TextureManager): void {
+  const keys = [...CHAR_SHEETS, "corpse_m_base", "corpse_m_cloth", "corpse_f_base", "corpse_f_cloth", "pack_elevator"];
+  for (const kind of PACK_FURNITURE) keys.push(`pack_${kind}`);
+  for (const kind of PACK_SIDE) keys.push(`pack_${kind}_side`);
+  for (const key of PACK_FLOORS) keys.push(key);
+  for (const key of keys) if (textures.exists(key)) textures.get(key).setFilter(1 /* Phaser.Textures.FilterMode.NEAREST */);
 }
