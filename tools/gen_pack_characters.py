@@ -1,11 +1,11 @@
 """
-호러 팩의 Andreas(남자) 그림으로 게임 캐릭터를 만든다. 여자는 Andreas 를 고쳐 만든다(긴 머리·치마·스타킹).
-원본: art_src/Andreas.zip (재배포 금지, 저장소에 올리지 않음)
+호러 팩 캐릭터로 게임 캐릭터를 만든다. 남자 = Andreas, 여자 = Lisa (같은 제작자 ManicPixelDreamGirl).
+원본: art_src/Andreas.zip, art_src/Lisa.zip (재배포 금지, 저장소에 올리지 않음)
 실행: python tools/gen_pack_characters.py
 출력 (client/public/assets):
   char_m_base/cloth.png, char_f_base/cloth.png : 16x32 칸, 가로 7프레임 x 세로 4방향(아래·왼쪽·오른쪽·위)
   corpse_m_base/cloth.png, corpse_f_base/cloth.png : 32x16 (누운 모습)
-cloth = 재킷(파란색)을 밝은 회색으로 바꾼 층 → 게임에서 플레이어 색으로 물들인다.
+cloth = 옷(Andreas 파란 재킷, Lisa 초록 원피스)을 밝은 회색으로 바꾼 층 → 게임에서 플레이어 색으로 물들인다.
 """
 import io
 import zipfile
@@ -15,6 +15,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "art_src" / "Andreas.zip"
+SRC_F = ROOT / "art_src" / "Lisa.zip"
+_src = SRC
 OUT = ROOT / "client" / "public" / "assets"
 FW, FH, COLS = 16, 32, 7
 
@@ -27,7 +29,7 @@ EYE_SHUT = (60, 36, 34)
 
 
 def load(name):
-    with zipfile.ZipFile(SRC) as z:
+    with zipfile.ZipFile(_src) as z:
         path = next(n for n in z.namelist() if n.lower().endswith(name.lower()))
         return Image.open(io.BytesIO(z.read(path))).convert("RGBA")
 
@@ -42,17 +44,23 @@ def is_blue(p):
     return a > 0 and b > 40 and b > r * 1.5 and b > g * 1.4
 
 
-def split(frame, skirt_mask=None):
-    """재킷(파랑)·치마 → 회색 cloth 층, 나머지 → base 층"""
+def is_green(p):
+    r, g, b, a = p
+    return a > 0 and g > r + 12 and g > b + 4
+
+
+def split(frame, skirt_mask=None, cloth_test=None):
+    """옷(재킷·원피스) → 회색 cloth 층, 나머지 → base 층"""
+    test = cloth_test or is_blue
     base = frame.copy()
     cloth = Image.new("RGBA", frame.size, (0, 0, 0, 0))
     bp, cp = base.load(), cloth.load()
     for y in range(frame.height):
         for x in range(frame.width):
             p = bp[x, y]
-            if is_blue(p):
-                # 어두운 남색일수록 어두운 회색 → 물들였을 때 명암이 살아 있게
-                lum = (p[0] * 0.3 + p[1] * 0.3 + p[2] * 0.9) / 115
+            if test(p):
+                # 어두운 옷일수록 어두운 회색 → 물들였을 때 명암이 살아 있게
+                lum = (p[0] * 0.3 + p[1] * 0.9 + p[2] * 0.3) / 165 if test is is_green else (p[0] * 0.3 + p[1] * 0.3 + p[2] * 0.9) / 115
                 v = int(150 + min(1, lum) * 105)
                 cp[x, y] = (v, v, v, 255)
                 bp[x, y] = (0, 0, 0, 0)
@@ -123,40 +131,45 @@ def feminize(frame, direction):
 
 
 def build(female):
-    rows = [
-        ("down", frames("andreas walk down.png", 7)),
-        ("left", frames("andreas left walk.png", 7)),
-        ("right", frames("andreas right side walk.png", 7)),
-        ("up", frames("Andreas walk back.png", 6)),
-    ]
+    global _src
+    _src = SRC_F if female else SRC
+    test = is_green if female else is_blue
+    if female:
+        rows = [
+            ("down", frames("Blonde Girl_greenDress_WalkingDownAnimation.png", 6)),
+            ("left", frames("Blonde girl side left walk.png", 7)),
+            ("right", frames("Blonde girl side right walk.png", 7)),
+            ("up", frames("Blonde Girl back walk.png", 6)),
+        ]
+    else:
+        rows = [
+            ("down", frames("andreas walk down.png", 7)),
+            ("left", frames("andreas left walk.png", 7)),
+            ("right", frames("andreas right side walk.png", 7)),
+            ("up", frames("Andreas walk back.png", 6)),
+        ]
     base_sheet = Image.new("RGBA", (FW * COLS, FH * 4), (0, 0, 0, 0))
     cloth_sheet = base_sheet.copy()
     for r, (d, fs) in enumerate(rows):
         fs = fs + fs[: COLS - len(fs)]
         for c, fr in enumerate(fs):
-            skirt = None
-            if female:
-                fr, skirt = feminize(fr, d)
-            b, cl = split(fr, skirt)
+            b, cl = split(fr, None, test)
             base_sheet.alpha_composite(b, (c * FW, r * FH))
             cloth_sheet.alpha_composite(cl, (c * FW, r * FH))
     tag = "f" if female else "m"
     base_sheet.save(OUT / f"char_{tag}_base.png")
     cloth_sheet.save(OUT / f"char_{tag}_cloth.png")
-    # 시체: 정면 서 있는 그림을 눕히고(머리 왼쪽) 눈을 감긴다
-    stand = frames("andreas walk down.png", 1)[0]
-    skirt = None
-    if female:
-        stand, skirt = feminize(stand, "down")
+    # 시체: 정면 서 있는 그림을 눕히고(머리 왼쪽) 눈을 감긴다 (팩의 죽는 동작은 칸 밖으로 잘려 있다)
+    stand = rows[0][1][0].copy()
     sp = stand.load()
-    for y in range(4, 11):
+    for y in range(4, 12):
         for x in range(16):
-            if sp[x, y][:3] == (0, 77, 64) or (sp[x, y][3] > 0 and sp[x, y][0] < 40 and sp[x, y][2] > sp[x, y][0] + 20):
+            p = sp[x, y]
+            if p[3] and (p[:3] == (0, 77, 64) or (p[2] > p[0] + 40 and p[2] > 90 and y < 11)):
                 sp[x, y] = EYE_SHUT + (255,)
-    b, cl = split(stand, skirt)
+    b, cl = split(stand, None, test)
     b = b.rotate(90, expand=True)
     cl = cl.rotate(90, expand=True)
-    # 창백하게
     bp = b.load()
     for y in range(b.height):
         for x in range(b.width):
