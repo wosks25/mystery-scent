@@ -27,6 +27,7 @@ import { TrashModal } from "./TrashModal";
 interface NetStatus {
   status: "idle" | "connecting" | "inroom" | "error";
   error?: string;
+  detail?: string;
 }
 
 export function App() {
@@ -260,7 +261,7 @@ export function App() {
               ✕
             </button>
           )}
-          <SidePanel status={net.status} error={net.error} room={room} me={me} identity={identity} selected={selected} chats={chats} hasRemoteBomb={hasRemoteBomb} clues={clues} killReadyAt={killReadyAt} />
+          <SidePanel status={net.status} error={net.error} detail={net.detail} room={room} me={me} identity={identity} selected={selected} chats={chats} hasRemoteBomb={hasRemoteBomb} clues={clues} killReadyAt={killReadyAt} />
         </div>
       </div>
       {profileOpen && <ProfileModal room={room} me={me} identity={identity} onClose={() => setProfileOpen(false)} />}

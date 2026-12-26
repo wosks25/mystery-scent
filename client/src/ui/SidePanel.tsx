@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MAPS, MAP_IDS, killModeLabel, type ChatMessage, type ClueMessage, type IdentityMessage, type PlayerKillMode, type PlayerView, type RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
 import { clearInviteFromUrl, customServer, inviteCodeFromUrl, isDiscordActivity, normalizeServer, rememberServer } from "../net/endpoint";
@@ -8,6 +8,7 @@ import { Notebook } from "./Notebook";
 interface SidePanelProps {
   status: "idle" | "connecting" | "inroom" | "error";
   error?: string;
+  detail?: string;
   room: RoomView | null;
   me: PlayerView | null;
   identity: IdentityMessage | null;
@@ -20,13 +21,20 @@ interface SidePanelProps {
 
 const NICK_KEY = "mystery-scent:nickname";
 
-function loadNickname(): string {
+function savedNickname(): string {
   try {
-    return localStorage.getItem(NICK_KEY) || "민수";
+    return localStorage.getItem(NICK_KEY)?.trim() ?? "";
   } catch {
-    return "민수";
+    return "";
   }
 }
+
+function loadNickname(): string {
+  return savedNickname() || "민수";
+}
+
+/** 초대 링크 자동 참가는 페이지당 한 번만 */
+let autoJoined = false;
 
 function saveNickname(value: string): void {
   try {
@@ -36,7 +44,7 @@ function saveNickname(value: string): void {
   }
 }
 
-export function SidePanel({ status, error, room, me, identity, selected, chats, hasRemoteBomb, clues, killReadyAt }: SidePanelProps) {
+export function SidePanel({ status, error, detail, room, me, identity, selected, chats, hasRemoteBomb, clues, killReadyAt }: SidePanelProps) {
   const [nickname, setNicknameState] = useState(loadNickname);
   const setNickname = (value: string) => {
     setNicknameState(value);
@@ -45,6 +53,22 @@ export function SidePanel({ status, error, room, me, identity, selected, chats, 
   // 초대 링크(?join=코드)로 들어오면 코드를 미리 채운다
   const [invited] = useState(inviteCodeFromUrl);
   const [code, setCode] = useState(invited);
+  const joinInvite = (name: string) => {
+    if (!name.trim()) return;
+    autoJoined = true;
+    clearInviteFromUrl();
+    saveNickname(name.trim());
+    eventBus.emit("ui:join", { nickname: name.trim(), code: invited });
+  };
+  // 초대 링크: 전에 쓴 닉네임이 있으면 링크를 열자마자 바로 참가한다
+  useEffect(() => {
+    if (!invited || autoJoined || status !== "idle") return;
+    const name = savedNickname();
+    if (!name) return;
+    // 네트워크 연결 준비(App 쪽 효과)가 끝난 뒤에 참가 요청을 보낸다
+    const timer = window.setTimeout(() => joinInvite(name), 100);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [draft, setDraft] = useState("");
   const inRoom = status === "inroom" && room;
   const playing = Boolean(inRoom && (room.phase === "PLAYING" || room.phase === "DEDUCTION"));
@@ -57,9 +81,30 @@ export function SidePanel({ status, error, room, me, identity, selected, chats, 
           <form className="space-y-3" onSubmit={(event) => event.preventDefault()}>
             <h2 className="text-sm font-extrabold text-amber-300">방 입장</h2>
             {invited && (
-              <p className="rounded-lg border border-indigo-500/70 bg-indigo-950/60 px-3 py-2 text-xs font-bold text-indigo-100">
-                초대받은 방 <span className="font-mono tracking-widest text-amber-300">{invited}</span> — 닉네임을 정하고 아래 [참가]를 누르세요.
-              </p>
+              <div className="space-y-2 rounded-xl border border-indigo-500/70 bg-indigo-950/60 p-3">
+                <p className="text-xs font-bold text-indigo-100">
+                  초대받은 방 <span className="font-mono tracking-widest text-amber-300">{invited}</span>
+                </p>
+                <input
+                  autoFocus
+                  value={nickname}
+                  maxLength={10}
+                  placeholder="내 닉네임"
+                  onChange={(event) => setNickname(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") joinInvite(nickname);
+                  }}
+                  className="w-full rounded-lg border border-indigo-400/60 bg-slate-950 px-3 py-2 text-sm text-white outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={status === "connecting" || !nickname.trim()}
+                  onClick={() => joinInvite(nickname)}
+                  className="w-full rounded-xl bg-indigo-500 py-2.5 text-sm font-extrabold text-white disabled:opacity-50"
+                >
+                  이 닉네임으로 바로 참가
+                </button>
+              </div>
             )}
             <label className="block text-[11px] text-slate-400">
               닉네임
@@ -98,7 +143,7 @@ export function SidePanel({ status, error, room, me, identity, selected, chats, 
                 참가
               </button>
             </div>
-            {status === "connecting" && <p className="text-xs text-indigo-300">연결 중...</p>}
+            {status === "connecting" && <p className="text-xs text-indigo-300">{detail ?? "연결 중..."}</p>}
             {error && <p className="text-xs text-rose-300">{error}</p>}
             <p className="text-[11px] leading-relaxed text-slate-500">
               이동 확인은 일반 창과 시크릿 창에서 같은 방 코드로 입장하세요. 정식 인원은 4~6명입니다.

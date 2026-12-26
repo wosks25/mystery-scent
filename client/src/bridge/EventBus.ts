@@ -59,7 +59,7 @@ export interface BusEvents {
   "ui:muted": boolean;
   /** 전체 음량 0~1 */
   "ui:volume": number;
-  "net:status": { status: "idle" | "connecting" | "inroom" | "error"; error?: string };
+  "net:status": { status: "idle" | "connecting" | "inroom" | "error"; error?: string; detail?: string };
   /** 내 예측 위치 → 서버 검증 (warp: 서버 강제 이동 번호) */
   pos: { x: number; y: number; floor: string; warp: number };
   "ui:toggleProfile": null;

@@ -97,7 +97,7 @@ export function inviteLink(code: string): string {
   const url = new URL(window.location.origin + window.location.pathname);
   url.searchParams.set("join", code);
   const custom = customServer();
-  if (custom) url.searchParams.set("server", custom);
+  if (custom && custom !== defaultServer()) url.searchParams.set("server", custom);
   return url.toString();
 }
 

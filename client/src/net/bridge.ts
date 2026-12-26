@@ -76,13 +76,38 @@ async function connect(kind: "create" | "join", nickname: string, code?: string)
   await leaveCurrent(false);
   const client = new Client(ENDPOINT);
   try {
-    room = kind === "create"
-      ? await createWithRetry(client, nickname)
-      : await client.join("game", { nickname, code: (code ?? "").trim().toUpperCase() });
+    room = await retryNetwork(() => kind === "create"
+      ? createWithRetry(client, nickname)
+      : client.join("game", { nickname, code: (code ?? "").trim().toUpperCase() }));
     bindRoom(room);
   } catch (error) {
     room = null;
     eventBus.emit("net:status", { status: "error", error: errorText(error) });
+  }
+}
+
+/** 연결 자체가 안 된 오류 (서버가 잠들었거나 재시작 중, 인터넷 끊김) */
+function isNetworkError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return error instanceof TypeError || /load failed|failed to fetch|networkerror|network request|timed? ?out|ECONN|502|503|504/i.test(message);
+}
+
+/**
+ * 무료 서버는 한동안 아무도 없으면 잠들고 깨는 데 약 50초 걸린다.
+ * 연결 오류면 최대 약 70초 동안 다시 시도한다. (방이 없다는 등 서버가 답한 오류는 바로 보여준다)
+ */
+async function retryNetwork<T>(run: () => Promise<T>): Promise<T> {
+  const started = Date.now();
+  let wait = 2000;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      if (!isNetworkError(error) || Date.now() - started > 70_000) throw error;
+      eventBus.emit("net:status", { status: "connecting", detail: `서버를 깨우는 중입니다… (최대 1분, ${attempt}번째 재시도)` });
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      wait = Math.min(8000, wait * 1.5);
+    }
   }
 }
 
@@ -180,5 +205,6 @@ function errorText(error: unknown): string {
   if (/not found|no rooms|seat reservation/i.test(message)) return "해당 코드의 방이 없습니다.";
   if (message.includes("이미 시작")) return message;
   if (message.includes("방 코드")) return message;
+  if (isNetworkError(error)) return "서버에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요. (서버가 업데이트 중이었다면 방이 사라졌을 수 있습니다)";
   return message || "방에 연결하지 못했습니다.";
 }
