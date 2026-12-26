@@ -1,7 +1,7 @@
 import { LANDMARKS, MAPS, killModeLabel, zoneLabel, type MapId, type PlayerView, type RoomView } from "@mystery/shared";
 import { useState } from "react";
 import { eventBus } from "../bridge/EventBus";
-import { isMuted } from "../game/SoundFx";
+import { isMuted, loadVolume } from "../game/SoundFx";
 import { useNow } from "./GameOverlays";
 
 interface HudProps {
@@ -81,10 +81,10 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
           몸 상태 F7
         </button>
         <button type="button" onClick={onItemInfo} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-emerald-200">
-          아이템 F8
+          아이템 Tab
         </button>
         <button type="button" onClick={onProfile} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200">
-          프로필 Tab
+          프로필 F8
         </button>
         {inRoom && (
           <button type="button" onClick={onLeave} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-300">
@@ -101,21 +101,60 @@ function breakerName(mapId: MapId | undefined): string {
   return LANDMARKS.find((mark) => mark.kind === "breaker" && floors.includes(mark.floor))?.label ?? "차단기";
 }
 
-/** 효과음 켜기/끄기. 설정은 이 브라우저에 저장된다. */
+/** 소리 설정: 누르면 음량 조절 창이 열린다. 설정은 이 브라우저에 저장된다. */
 function SoundToggle() {
   const [muted, setMuted] = useState(isMuted);
+  const [volume, setVolume] = useState(loadVolume);
+  const [open, setOpen] = useState(false);
+  const percent = Math.round(volume * 100);
+  const icon = muted || percent === 0 ? "🔇" : percent < 40 ? "🔈" : "🔊";
   return (
-    <button
-      type="button"
-      title="효과음 켜기/끄기"
-      onClick={() => {
-        const next = !muted;
-        setMuted(next);
-        eventBus.emit("ui:muted", next);
-      }}
-      className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200"
-    >
-      {muted ? "🔇 소리 꺼짐" : "🔊 소리"}
-    </button>
+    <div className="relative">
+      <button
+        type="button"
+        title="소리 설정"
+        onClick={() => setOpen((v) => !v)}
+        className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200"
+      >
+        {icon} {muted ? "소리 꺼짐" : `소리 ${percent}%`}
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onPointerDown={() => setOpen(false)} />
+          <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-xl">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
+              <span>전체 음량</span>
+              <span className="tabular-nums text-sky-300">{percent}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={percent}
+              disabled={muted}
+              onChange={(event) => {
+                const next = Number(event.target.value) / 100;
+                setVolume(next);
+                eventBus.emit("ui:volume", next);
+              }}
+              className="mt-2 w-full accent-sky-400 disabled:opacity-40"
+            />
+            <label className="mt-2 flex cursor-pointer items-center gap-2 text-[11px] font-bold text-slate-300">
+              <input
+                type="checkbox"
+                checked={muted}
+                onChange={(event) => {
+                  setMuted(event.target.checked);
+                  eventBus.emit("ui:muted", event.target.checked);
+                }}
+                className="accent-rose-400"
+              />
+              소리 끄기
+            </label>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

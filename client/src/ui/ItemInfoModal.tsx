@@ -8,7 +8,7 @@ const CATEGORY: Record<string, string> = {
   EVIDENCE: "증거품 · 몸수색에 노출",
 };
 
-/** F8 아이템 설명: 내 가방의 아이템마다 용도·사용 가능 직업·제약을 보여준다. */
+/** Tab 아이템 설명: 내 가방의 아이템마다 용도·사용 가능 직업·제약을 보여준다. */
 export function ItemInfoModal({ me, onClose }: { me: PlayerView | null; onClose: () => void }) {
   const backdrop = useBackdropClose(onClose);
   const slots = me?.inventory.filter((slot) => isItemId(slot.itemId)) ?? [];
@@ -16,7 +16,7 @@ export function ItemInfoModal({ me, onClose }: { me: PlayerView | null; onClose:
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/75 p-4" {...backdrop}>
       <div className="flex max-h-full w-full max-w-md flex-col rounded-2xl border border-emerald-700 bg-slate-900 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-emerald-300">아이템 설명 (F8)</h2>
+          <h2 className="text-base font-extrabold text-emerald-300">아이템 설명 (Tab)</h2>
           <button type="button" onClick={onClose} className="px-2 text-sm font-bold text-slate-400">✕</button>
         </div>
         {slots.length === 0 && <p className="text-xs text-slate-400">가방이 비어 있습니다.</p>}

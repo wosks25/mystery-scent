@@ -145,8 +145,9 @@ export function App() {
     const onKey = (event: KeyboardEvent) => {
       const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
       if (event.key === "Tab") {
+        // Tab: 내 아이템 설명 (채팅 중에도 칸 이동 대신 이 창을 연다)
         event.preventDefault();
-        eventBus.emit("ui:toggleProfile", null);
+        setItemInfoOpen((open) => !open);
         return;
       }
       if (typing) return;
@@ -171,7 +172,7 @@ export function App() {
       }
       if (event.key === "F8") {
         event.preventDefault();
-        setItemInfoOpen((open) => !open);
+        eventBus.emit("ui:toggleProfile", null);
         return;
       }
       if (event.key === "F6" || event.key === "m" || event.key === "M") {

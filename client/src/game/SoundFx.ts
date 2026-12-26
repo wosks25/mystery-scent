@@ -28,6 +28,7 @@ export const SFX: readonly string[] = Object.values(SFX_GROUPS).flat();
 const VOL = { step: 0.35, door: 0.65, gunshot: 0.9, explosion: 0.9, scream: 0.85, item: 0.7, empty: 0.9 } as const;
 
 const MUTE_KEY = "mystery-scent:muted";
+const VOLUME_KEY = "mystery-scent:volume";
 /** 이 거리 밖의 발소리·문소리는 들리지 않는다 (시야 반경과 비슷) */
 const HEAR_RADIUS = 420;
 /** 이만큼 걸을 때마다 발소리 한 번 */
@@ -42,6 +43,25 @@ export function isMuted(): boolean {
     return localStorage.getItem(MUTE_KEY) === "1";
   } catch {
     return false;
+  }
+}
+
+/** 전체 음량 0~1 (기본 0.8). 이 브라우저에 저장된다. */
+export function loadVolume(): number {
+  try {
+    const raw = localStorage.getItem(VOLUME_KEY);
+    const value = raw === null ? 0.8 : Number(raw);
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.8;
+  } catch {
+    return 0.8;
+  }
+}
+
+export function saveVolume(volume: number): void {
+  try {
+    localStorage.setItem(VOLUME_KEY, String(volume));
+  } catch {
+    // 저장소를 못 쓰면 이번 접속에만 적용
   }
 }
 
@@ -65,11 +85,18 @@ export class SoundFx {
 
   constructor(private scene: Phaser.Scene) {
     scene.sound.mute = isMuted();
+    scene.sound.volume = loadVolume();
   }
 
   setMuted(muted: boolean): void {
     this.scene.sound.mute = muted;
     saveMuted(muted);
+  }
+
+  /** 전체 음량 (0~1) */
+  setVolume(volume: number): void {
+    this.scene.sound.volume = volume;
+    saveVolume(volume);
   }
 
   private play(key: SfxKey, volume: number, rate = 1): void {
