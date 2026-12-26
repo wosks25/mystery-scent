@@ -162,7 +162,7 @@ export function SidePanel({ status, error, room, me, identity, selected, chats, 
             {room.phase === "LOBBY" && !me?.isHost && (
               <p className="text-xs text-slate-400">방장이 시작할 때까지 대기합니다. WASD 또는 방향키로 움직일 수 있습니다.</p>
             )}
-            {playing && (
+            {playing && import.meta.env.DEV && (
               <div className="flex gap-2">
                 <button type="button" onClick={() => eventBus.emit("ui:setAlive", { alive: false })} className="flex-1 rounded-lg bg-violet-900 px-2 py-1.5 text-[11px] font-bold text-violet-100">
                   사망 처리 (채팅 테스트)

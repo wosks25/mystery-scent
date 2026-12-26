@@ -429,6 +429,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   }
 
   private handleDebugAlive(client: Client, alive: unknown) {
+    // 테스트 전용: 배포 서버에서는 꺼져 있다(치트 방지). 로컬에서 ALLOW_DEBUG=1 로 켠다.
+    if (process.env.ALLOW_DEBUG !== "1") return;
     if (this.state.phase !== "PLAYING" || typeof alive !== "boolean") return;
     const player = this.state.players.get(client.sessionId);
     if (!player) return;
