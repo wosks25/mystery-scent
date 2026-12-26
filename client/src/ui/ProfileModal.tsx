@@ -36,7 +36,9 @@ export function ProfileModal({ room, me, identity, onClose }: ProfileModalProps)
             </dl>
             <div className="rounded-xl border border-rose-900/70 bg-rose-950/40 px-3 py-2 text-sm">
               <div className="text-[11px] font-bold text-rose-300">살인마 여부 (본인 화면만)</div>
-              <div className="mt-1 font-extrabold">{identity?.isKiller ? "살인마" : identity ? "아님" : "확인 중"}</div>
+              <div className={`mt-1 text-lg font-extrabold ${identity?.isKiller ? "text-rose-400" : "text-slate-100"}`}>
+                {identity?.isKiller ? "살인마" : identity ? "아님 (시민)" : "확인 중"}
+              </div>
             </div>
           </div>
         )}

@@ -1,26 +1,8 @@
 import { useState } from "react";
-import { INVESTIGATE_RADIUS, ITEMS, bagLimit, isItemId, type IdentityMessage, type PlayerView, type RoomView } from "@mystery/shared";
+import { ITEMS, bagLimit, isItemId, type IdentityMessage, type PlayerView, type RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
 import { useNow } from "./GameOverlays";
-
-const CORPSE_TOOLS = new Set(["magnifier", "corpse_state", "poison_test", "evidence_bag"]);
-const PLAYER_TOOLS = new Set(["body_check", "luminol", "frisk", "e_bracelet"]);
-/** 가방에 있기만 하면 효과가 나는 아이템 / 증거품 — 사용 버튼 대신 상태만 표시 */
-const PASSIVES = new Set(["silencer", "laser_sight"]);
-
-function nearestCorpse(room: RoomView, me: PlayerView): string {
-  let best = "";
-  let bestDist = INVESTIGATE_RADIUS;
-  for (const corpse of room.corpses) {
-    if (!corpse.inSight || corpse.floor !== me.floor) continue;
-    const d = Math.hypot(corpse.x - me.x, corpse.y - me.y);
-    if (d <= bestDist) {
-      best = corpse.id;
-      bestDist = d;
-    }
-  }
-  return best;
-}
+import { PASSIVES, buttonLabel, useSlot } from "./itemActions";
 
 interface InventoryPanelProps {
   room: RoomView;
@@ -47,19 +29,10 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
       setBagUid(null);
       return;
     }
-    if (itemId === "trash_bag") {
-      setBagUid(slotUid);
-      return;
-    }
-    if (CORPSE_TOOLS.has(itemId)) {
-      eventBus.emit("ui:useItem", { slotUid, targetType: "corpse", targetId: nearestCorpse(room, me) });
-      return;
-    }
-    if (PLAYER_TOOLS.has(itemId)) {
-      eventBus.emit("ui:useItem", { slotUid, targetType: "player", targetId: selected?.type === "player" ? selected.id : "" });
-      return;
-    }
-    eventBus.emit("ui:useItem", { slotUid, targetType: selected?.type ?? "none", targetId: selected?.id ?? "" });
+    const slot = me.inventory.find((s) => s.uid === slotUid);
+    if (!slot) return;
+    // 쓰레기봉투는 없앨 아이템을 따로 고른다
+    if (itemId === "trash_bag" || !useSlot(slot, { room, me, isKiller, selected, hasRemoteBomb, killWait })) setBagUid(slotUid);
   };
 
   return (
@@ -164,19 +137,4 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
       </ul>
     </section>
   );
-}
-
-function buttonLabel(itemId: string, equipped: boolean, hasRemoteBomb: boolean, weaponBlocked: boolean): string {
-  if (weaponBlocked) return "사용 불가";
-  if (itemId === "bloody_raincoat") return "착용 불가";
-  if (itemId === "raincoat") return equipped ? "벗기" : "착용";
-  if (PASSIVES.has(itemId)) return "소지 중";
-  if (itemId === "button" || itemId === "empty_vial" || itemId === "bloody_raincoat") return "증거품";
-  if (itemId === "e_bracelet") return "팔찌 채우기";
-  if (itemId === "time_bomb" || itemId === "dry_ice") return "설치";
-  if (itemId === "remote_bomb") return hasRemoteBomb ? "기폭" : "설치";
-  if (CORPSE_TOOLS.has(itemId)) return itemId === "evidence_bag" ? "현장 인멸" : "시체 조사";
-  if (PLAYER_TOOLS.has(itemId)) return itemId === "frisk" ? "몸수색" : "대상 검사";
-  if (itemId === "trash_bag") return "고르기";
-  return "사용";
 }

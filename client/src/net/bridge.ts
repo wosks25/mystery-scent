@@ -161,13 +161,14 @@ async function leaveCurrent(notify: boolean): Promise<void> {
   const current = room;
   room = null;
   clearRoomBindings();
-  if (!current) return;
-  await current.leave().catch(() => undefined);
+  // 화면은 서버 응답을 기다리지 않고 바로 메인으로 돌린다 (느린 서버·끊긴 연결에서도 나가지도록)
   if (notify) {
     lastSessionId = "";
     eventBus.emit("state", EMPTY_ROOM);
     eventBus.emit("net:status", { status: "idle" });
   }
+  if (!current) return;
+  await Promise.race([current.leave().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 3000))]);
 }
 
 function clearRoomBindings(): void {

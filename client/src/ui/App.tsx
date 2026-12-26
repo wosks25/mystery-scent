@@ -20,6 +20,7 @@ import { ItemInfoModal } from "./ItemInfoModal";
 import { ManualModal } from "./ManualModal";
 import { TouchControls, useTouchDevice } from "./TouchControls";
 import { ProfileModal } from "./ProfileModal";
+import { QuickBar } from "./QuickBar";
 import { SidePanel } from "./SidePanel";
 import { TrashModal } from "./TrashModal";
 
@@ -213,7 +214,13 @@ export function App() {
         room={room}
         me={me}
         inRoom={inRoom}
-        onLeave={() => eventBus.emit("ui:leave", null)}
+        onLeave={() => {
+          // 게임 중에는 실수로 누르지 않게 한 번 묻는다
+          const playing = room?.phase === "PLAYING" || room?.phase === "DEDUCTION";
+          if (playing && !window.confirm("게임에서 나가 메인 화면으로 갈까요?")) return;
+          setPanelOpen(false);
+          eventBus.emit("ui:leave", null);
+        }}
         onProfile={() => setProfileOpen(true)}
         onBlueprint={() => setBlueprintOpen(true)}
         onBodyStatus={() => setBodyOpen(true)}
@@ -230,8 +237,11 @@ export function App() {
             </div>
           )}
           {touch && inRoom && <TouchControls nearby={nearby} />}
+          {inRoom && room && me && (
+            <QuickBar room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} touch={touch} />
+          )}
           {nearby && !travelOpen && !activeBin && !touch && (
-            <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-amber-400/70 bg-slate-950/90 px-3 py-1 text-xs font-semibold text-amber-100">
+            <div className="pointer-events-none absolute bottom-[104px] left-1/2 z-10 -translate-x-1/2 rounded-lg border border-amber-400/70 bg-slate-950/90 px-3 py-1 text-xs font-semibold text-amber-100">
               E · {nearby.label}
             </div>
           )}
@@ -287,7 +297,7 @@ export function App() {
       {room?.phase === "RESULT" && <ResultModal room={room} />}
       {activeBin && me && <TrashModal bin={activeBin} me={me} onClose={() => setTrashBinId(null)} />}
       {notice && (
-        <div className="pointer-events-none absolute bottom-4 left-1/2 z-40 max-w-md -translate-x-1/2 rounded-lg border border-amber-500/70 bg-slate-950/95 px-4 py-2 text-center text-xs font-semibold text-amber-100">
+        <div className="pointer-events-none absolute bottom-36 left-1/2 z-40 max-w-md -translate-x-1/2 rounded-lg border border-amber-500/70 bg-slate-950/95 px-4 py-2 text-center text-xs font-semibold text-amber-100">
           {notice}
         </div>
       )}
