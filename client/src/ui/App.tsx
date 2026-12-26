@@ -298,7 +298,7 @@ export function App() {
       {room?.phase === "RESULT" && <ResultModal room={room} />}
       {activeBin && me && <TrashModal bin={activeBin} me={me} onClose={() => setTrashBinId(null)} />}
       {notice && (
-        <div className="pointer-events-none absolute bottom-36 left-1/2 z-40 max-w-md -translate-x-1/2 rounded-lg border border-amber-500/70 bg-slate-950/95 px-4 py-2 text-center text-xs font-semibold text-amber-100">
+        <div className="pointer-events-none absolute top-14 left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-lg border border-amber-500/70 bg-slate-950/95 px-4 py-2 text-center text-xs font-semibold text-amber-100">
           {notice}
         </div>
       )}

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { IdentityMessage, PlayerView, RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
 import { useNow } from "./GameOverlays";
+import { BASE_E } from "./TouchControls";
+import { touchScale, useViewport } from "./useViewport";
 import { blockedReason, giveNearby, itemDef, stealNearby, useSlot, type UseContext } from "./itemActions";
 
 /** 퀵슬롯에서 쓰기. 쓰레기봉투처럼 따로 골라야 하는 것은 가방 창으로 안내한다. */
@@ -87,16 +89,39 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const { w, h } = useViewport();
   if (!me.isAlive || (room.phase !== "PLAYING" && room.phase !== "DEDUCTION")) return null;
 
-  const size = touch ? (slots.length > 6 ? 52 : 60) : 56;
+  // ── 모바일 배치: 화면 크기에 맞춰 버튼 크기와 퀵슬롯 위치를 정해 서로 겹치지 않게 한다 ──
+  const scale = touchScale(w, h);
+  const eSize = Math.round(BASE_E * scale);
+  const useSize = Math.round(64 * scale);
+  const keySize = Math.round(60 * scale);
+  const useRight = 20 + eSize + 8;
+  const useBottom = 32 + Math.round((eSize - useSize) / 2);
+  const rBottom = 32 + eSize + 8;
+  const fBottom = rBottom + keySize + 8;
+  const n = Math.max(1, slots.length);
+  const leftCluster = 20 + Math.round(128 * scale) + 8;
+  const rightCluster = useRight + useSize + 8;
+  // 넓은 화면(lg 이상)은 오른쪽에 패널(340px)이 붙어 게임 영역이 그만큼 좁다
+  const areaW = w >= 1024 ? w - 340 : w;
+  const between = areaW - 2 * Math.max(leftCluster, rightCluster) - 8;
+  const fitSize = Math.floor((between - 12) / n - 6);
+  const raised = touch && fitSize < 44;
+  const size = !touch
+    ? 56
+    : raised
+      ? Math.max(40, Math.min(60, Math.floor((areaW - 28) / n - 6)))
+      : Math.min(60, fitSize);
+  const barBottom = !touch ? 12 : raised ? (isKiller && room.phase === "PLAYING" ? fBottom + keySize : 32 + eSize) + 12 : 12;
   const pickedDef = picked ? itemDef(picked) : null;
   const pickedWeapon = pickedDef?.category === "MURDER_WEAPON";
   const showKillerKeys = isKiller && room.phase === "PLAYING";
 
   return (
     <>
-      <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1">
+      <div className="pointer-events-none absolute left-1/2 z-20 flex max-w-full -translate-x-1/2 flex-col items-center gap-1" style={{ bottom: barBottom }}>
         {!touch && slots.length > 0 && (
           <div className="rounded-md bg-slate-950/80 px-2 py-0.5 text-[11px] font-bold text-slate-300">
             <Key>1</Key>~<Key>{slots.length}</Key> 고르기 · <Key>Space</Key> 사용
@@ -132,7 +157,7 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
               >
                 <span className="absolute top-0.5 left-1 text-[10px] font-black text-slate-400">{index + 1}</span>
                 {slot.usesLeft >= 0 && <span className="absolute top-0.5 right-1 text-[10px] font-bold text-sky-300">{slot.usesLeft}</span>}
-                <span className={`line-clamp-2 text-[11px] leading-tight font-bold ${weapon ? "text-rose-200" : "text-slate-100"}`}>{def.name}</span>
+                <span className={`line-clamp-2 leading-tight font-bold ${size < 52 ? "pt-2 text-[10px]" : "text-[11px]"} ${weapon ? "text-rose-200" : "text-slate-100"}`}>{def.name}</span>
                 {slot.equipped && <span className="text-[9px] font-bold text-sky-300">착용</span>}
                 {cooling && (
                   <span className="absolute inset-0 flex items-center justify-center rounded-md bg-slate-950/70 font-mono text-sm font-black text-rose-300">
@@ -152,13 +177,13 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
             event.preventDefault();
             quickUse(picked, ctxRef.current);
           }}
-          className={`absolute right-[108px] bottom-10 z-20 flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 text-white shadow-xl ${
+          className={`absolute z-20 flex flex-col items-center justify-center rounded-full border-2 text-white shadow-xl ${
             pickedWeapon ? "border-rose-300 bg-rose-700/90" : "border-sky-300 bg-sky-700/90"
           }`}
-          style={{ touchAction: "none" }}
+          style={{ touchAction: "none", right: useRight, bottom: useBottom, width: useSize, height: useSize }}
         >
           <span className="text-sm font-black">{pickedWeapon ? "살해" : "사용"}</span>
-          <span className="max-w-[58px] truncate px-1 text-[9px] font-bold">{pickedDef?.name}</span>
+          <span className="truncate px-1 text-[9px] font-bold" style={{ maxWidth: useSize - 6 }}>{pickedDef?.name}</span>
         </button>
       )}
       {touch && showKillerKeys && (
@@ -169,8 +194,8 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
               event.preventDefault();
               stealNearby(ctxRef.current);
             }}
-            className="absolute right-6 bottom-[188px] z-20 flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 border-rose-400 bg-slate-900/90 text-rose-200 shadow-xl"
-            style={{ touchAction: "none" }}
+            className="absolute z-20 flex flex-col items-center justify-center rounded-full border-2 border-rose-400 bg-slate-900/90 text-rose-200 shadow-xl"
+            style={{ touchAction: "none", right: 20 + Math.round((eSize - keySize) / 2), bottom: fBottom, width: keySize, height: keySize }}
           >
             <span className="text-lg font-black">F</span>
             <span className="text-[9px] font-bold">훔치기</span>
@@ -181,8 +206,8 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
               event.preventDefault();
               giveNearby(picked, ctxRef.current);
             }}
-            className="absolute right-6 bottom-[116px] z-20 flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 border-rose-400 bg-slate-900/90 text-rose-200 shadow-xl"
-            style={{ touchAction: "none" }}
+            className="absolute z-20 flex flex-col items-center justify-center rounded-full border-2 border-rose-400 bg-slate-900/90 text-rose-200 shadow-xl"
+            style={{ touchAction: "none", right: 20 + Math.round((eSize - keySize) / 2), bottom: rBottom, width: keySize, height: keySize }}
           >
             <span className="text-lg font-black">R</span>
             <span className="text-[9px] font-bold">넘기기</span>

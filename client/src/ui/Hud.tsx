@@ -4,6 +4,7 @@ import { eventBus } from "../bridge/EventBus";
 import { isMuted, loadVolume } from "../game/SoundFx";
 import { useNow } from "./GameOverlays";
 import { copyText, inviteLink } from "../net/endpoint";
+import { isCompact, useViewport } from "./useViewport";
 
 interface HudProps {
   room: RoomView | null;
@@ -35,32 +36,109 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
   const blackout = Boolean(room?.blackout && room.phase !== "LOBBY");
   const place = me ? zoneLabel(me.floor, me.x, me.y) : "";
 
+  const { w } = useViewport();
+  const compact = isCompact(w);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const shortMode = room?.playerKillMode === "FORBIDDEN" ? "살인 금지" : "살인 가능";
+  const modeTone = room?.playerKillMode === "FORBIDDEN" ? "border-sky-700 text-sky-300" : "border-rose-800 text-rose-300";
+
+  const status = (
+    <>
+      <span className="shrink-0 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">{phaseLabel}</span>
+      {inRoom && room?.roomCode && (
+        <span className="shrink-0 rounded-full border border-amber-400/60 bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold tracking-widest text-amber-300">
+          {room.roomCode}
+        </span>
+      )}
+      {inRoom && room?.roomCode && <InviteButton code={room.roomCode} compact={compact} />}
+      {place && <span className="shrink-0 truncate text-xs font-bold text-sky-200">{place}</span>}
+      {room && room.phase !== "LOBBY" && (
+        <span className="shrink-0 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+          사망 {room.deathCount}/{room.killWinDeaths}{compact ? "" : ` · 추리 ${room.deductionUsed ? "사용함" : "1회 남음"}`}
+        </span>
+      )}
+      {noKill > 0 && (
+        <span className="shrink-0 rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-400">
+          {compact ? "첫 살인 " : "첫 살인 제한 "}{Math.floor(noKill / 60)}:{String(noKill % 60).padStart(2, "0")}
+        </span>
+      )}
+      {blackout && <span className="shrink-0 rounded-full bg-black px-2 py-0.5 text-[11px] font-bold text-yellow-300">정전{compact ? "" : ` 중 · ${breakerName(room?.mapId)}로 복구`}</span>}
+      {me?.hasBlood && <span className="shrink-0 rounded-full bg-rose-900/80 px-2 py-0.5 text-[11px] font-bold text-rose-200">혈흔</span>}
+      {me?.hasMud && <span className="shrink-0 rounded-full bg-amber-900/70 px-2 py-0.5 text-[11px] font-bold text-amber-200">진흙</span>}
+      {me?.hasDust && <span className="shrink-0 rounded-full bg-stone-700 px-2 py-0.5 text-[11px] font-bold text-stone-200">먼지</span>}
+    </>
+  );
+
+  const menuItems: Array<[string, string, () => void]> = [
+    ["설명서", "F5", onManual],
+    ["비상도", "F6", onBlueprint],
+    ["몸 상태", "F7", onBodyStatus],
+    ["아이템", "Tab", onItemInfo],
+    ["프로필", "F8", onProfile],
+  ];
+
+  if (compact) {
+    // 좁은 화면: 한 줄. 상태 칩은 가로로 밀어서 보고, 메뉴 버튼들은 ☰ 안에 넣는다.
+    return (
+      <header className="relative z-40 flex items-center gap-1.5 border-b border-slate-800 bg-slate-950 px-2 py-1.5">
+        <span className="shrink-0 text-sm font-extrabold tracking-tight text-amber-300">향수</span>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">{status}</div>
+        {inRoom && (
+          <button type="button" onClick={onTogglePanel} className="shrink-0 rounded-lg bg-amber-500 px-2 py-1 text-[11px] font-extrabold text-slate-950 lg:hidden">
+            가방·채팅
+          </button>
+        )}
+        <SoundToggle compact />
+        <button
+          type="button"
+          aria-label="메뉴"
+          onClick={() => setMenuOpen((v) => !v)}
+          className={`shrink-0 rounded-lg px-2.5 py-1 text-sm font-black ${menuOpen ? "bg-sky-700 text-white" : "bg-slate-800 text-slate-200"}`}
+        >
+          ☰
+        </button>
+        {menuOpen && (
+          <>
+            <div className="fixed inset-0 z-40" onPointerDown={() => setMenuOpen(false)} />
+            <div className="absolute top-full right-2 z-50 mt-1 grid w-60 grid-cols-2 gap-1.5 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl">
+              <div className={`col-span-2 rounded-lg border px-2 py-1 text-center text-[11px] font-bold ${modeTone}`}>{mode}</div>
+              {menuItems.map(([label, key, run]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    run();
+                  }}
+                  className="rounded-lg bg-slate-800 px-2 py-2 text-xs font-bold text-slate-100"
+                >
+                  {label} <span className="text-[10px] text-slate-500">{key}</span>
+                </button>
+              ))}
+              {inRoom && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onLeave();
+                  }}
+                  className="rounded-lg bg-rose-900/80 px-2 py-2 text-xs font-bold text-rose-100"
+                >
+                  나가기
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </header>
+    );
+  }
+
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-slate-800 bg-slate-950 px-3 py-2">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="text-sm font-extrabold tracking-tight text-amber-300">추리게임: 향수</span>
-        <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">{phaseLabel}</span>
-        {inRoom && room?.roomCode && (
-          <span className="rounded-full border border-amber-400/60 bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold tracking-widest text-amber-300">
-            {room.roomCode}
-          </span>
-        )}
-        {inRoom && room?.roomCode && <InviteButton code={room.roomCode} />}
-        {place && <span className="truncate text-xs font-bold text-sky-200">{place}</span>}
-        {room && room.phase !== "LOBBY" && (
-          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
-            사망 {room.deathCount}/{room.killWinDeaths} · 추리 {room.deductionUsed ? "사용함" : "1회 남음"}
-          </span>
-        )}
-        {noKill > 0 && (
-          <span className="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-400">
-            첫 살인 제한 {Math.floor(noKill / 60)}:{String(noKill % 60).padStart(2, "0")}
-          </span>
-        )}
-        {blackout && <span className="rounded-full bg-black px-2 py-0.5 text-[11px] font-bold text-yellow-300">정전 중 · {breakerName(room?.mapId)}로 복구</span>}
-        {me?.hasBlood && <span className="rounded-full bg-rose-900/80 px-2 py-0.5 text-[11px] font-bold text-rose-200">혈흔</span>}
-        {me?.hasMud && <span className="rounded-full bg-amber-900/70 px-2 py-0.5 text-[11px] font-bold text-amber-200">진흙</span>}
-        {me?.hasDust && <span className="rounded-full bg-stone-700 px-2 py-0.5 text-[11px] font-bold text-stone-200">먼지</span>}
+        {status}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {inRoom && (
@@ -68,25 +146,15 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
             가방·채팅
           </button>
         )}
-        <span className={`hidden rounded-full border px-2 py-0.5 text-[11px] font-bold sm:inline ${room?.playerKillMode === "FORBIDDEN" ? "border-sky-700 text-sky-300" : "border-rose-800 text-rose-300"}`}>
-          {mode}
+        <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${modeTone}`} title={mode}>
+          {w < 1400 ? shortMode : mode}
         </span>
         <SoundToggle />
-        <button type="button" onClick={onManual} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-sky-200">
-          설명서 F5
-        </button>
-        <button type="button" onClick={onBlueprint} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-sky-200">
-          비상도 F6
-        </button>
-        <button type="button" onClick={onBodyStatus} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-amber-200">
-          몸 상태 F7
-        </button>
-        <button type="button" onClick={onItemInfo} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-emerald-200">
-          아이템 Tab
-        </button>
-        <button type="button" onClick={onProfile} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200">
-          프로필 F8
-        </button>
+        {menuItems.map(([label, key, run]) => (
+          <button key={label} type="button" onClick={run} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-sky-200">
+            {label} {key}
+          </button>
+        ))}
         {inRoom && (
           <button type="button" onClick={onLeave} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-300">
             나가기
@@ -103,21 +171,21 @@ function breakerName(mapId: MapId | undefined): string {
 }
 
 /** 소리 설정: 누르면 음량 조절 창이 열린다. 설정은 이 브라우저에 저장된다. */
-function SoundToggle() {
+function SoundToggle({ compact = false }: { compact?: boolean }) {
   const [muted, setMuted] = useState(isMuted);
   const [volume, setVolume] = useState(loadVolume);
   const [open, setOpen] = useState(false);
   const percent = Math.round(volume * 100);
   const icon = muted || percent === 0 ? "🔇" : percent < 40 ? "🔈" : "🔊";
   return (
-    <div className="relative">
+    <div className="relative shrink-0">
       <button
         type="button"
         title="소리 설정"
         onClick={() => setOpen((v) => !v)}
         className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200"
       >
-        {icon} {muted ? "소리 꺼짐" : `소리 ${percent}%`}
+        {compact ? icon : `${icon} ${muted ? "소리 꺼짐" : `소리 ${percent}%`}`}
       </button>
       {open && (
         <>
@@ -161,7 +229,7 @@ function SoundToggle() {
 }
 
 /** 초대 링크 복사 (버튼 또는 F9). 링크로 들어온 친구는 방 코드가 미리 채워진다. */
-function InviteButton({ code }: { code: string }) {
+function InviteButton({ code, compact = false }: { code: string; compact?: boolean }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = useCallback(async () => {
     const link = inviteLink(code);
@@ -184,9 +252,9 @@ function InviteButton({ code }: { code: string }) {
       type="button"
       title="친구에게 보낼 초대 링크를 복사합니다"
       onClick={() => void copy()}
-      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${state === "copied" ? "bg-emerald-700 text-white" : "bg-indigo-700 text-white hover:bg-indigo-600"}`}
+      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${state === "copied" ? "bg-emerald-700 text-white" : "bg-indigo-700 text-white hover:bg-indigo-600"}`}
     >
-      {state === "copied" ? "✓ 링크 복사됨" : "🔗 초대 링크 F9"}
+      {state === "copied" ? (compact ? "✓ 복사됨" : "✓ 링크 복사됨") : compact ? "🔗 초대" : "🔗 초대 링크 F9"}
     </button>
   );
 }

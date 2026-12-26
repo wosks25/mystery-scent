@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { eventBus, type NearbyTarget } from "../bridge/EventBus";
 
-const PAD = 128;
-const KNOB = 52;
+import { touchScale, useViewport } from "./useViewport";
+
+const BASE_PAD = 128;
+const BASE_KNOB = 52;
+/** E 버튼 지름 (배율 1 기준). QuickBar 가 이 값으로 옆 버튼 자리를 잡는다. */
+export const BASE_E = 80;
 
 /** 터치 기기 여부 (마우스가 없는 화면) */
 export function useTouchDevice(): boolean {
@@ -18,6 +22,11 @@ export function useTouchDevice(): boolean {
 
 /** 모바일 가상 조이스틱 + 상호작용 버튼 */
 export function TouchControls({ nearby }: { nearby: NearbyTarget | null }) {
+  const { w, h } = useViewport();
+  const scale = touchScale(w, h);
+  const PAD = Math.round(BASE_PAD * scale);
+  const KNOB = Math.round(BASE_KNOB * scale);
+  const E = Math.round(BASE_E * scale);
   const padRef = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const pointerId = useRef<number | null>(null);
@@ -84,11 +93,11 @@ export function TouchControls({ nearby }: { nearby: NearbyTarget | null }) {
           e.preventDefault();
           eventBus.emit("ui:interact", null);
         }}
-        className="absolute right-5 bottom-8 z-20 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-amber-300/80 bg-amber-500/80 text-slate-950 shadow-xl disabled:border-slate-600 disabled:bg-slate-800/60 disabled:text-slate-500"
-        style={{ touchAction: "none" }}
+        className="absolute right-5 bottom-8 z-20 flex flex-col items-center justify-center rounded-full border-2 border-amber-300/80 bg-amber-500/80 text-slate-950 shadow-xl disabled:border-slate-600 disabled:bg-slate-800/60 disabled:text-slate-500"
+        style={{ touchAction: "none", width: E, height: E }}
       >
         <span className="text-xl font-black">E</span>
-        <span className="max-w-[72px] truncate px-1 text-[9px] font-bold">{nearby ? nearby.label : "상호작용"}</span>
+        <span className="truncate px-1 text-[9px] font-bold" style={{ maxWidth: E - 8 }}>{nearby ? nearby.label : "상호작용"}</span>
       </button>
     </>
   );

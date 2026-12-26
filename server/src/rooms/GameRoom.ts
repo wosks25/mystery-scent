@@ -30,7 +30,7 @@ import { replyCoop } from "../systems/FriskSystem";
 import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
 import { applyClientPosition, warpPlayer, type MoveBudget } from "../systems/PositionSystem";
 import { registerSelf, updateViews } from "../systems/VisionSystem";
-import { NO_KILL_LIMIT_MS, callDeduction, castVote, checkWin, killWinDeathsFor } from "../systems/PhaseSystem";
+import { NO_KILL_LIMIT_MS, callDeduction, castVote, checkWin, finish, killWinDeathsFor } from "../systems/PhaseSystem";
 import { assignProfiles } from "../systems/ProfileSystem";
 import type { ActionResult, RoomContext } from "../systems/RoomContext";
 import { playersNearElevator, stepSimulation } from "../systems/SimulationSystem";
@@ -70,6 +70,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   private readonly views = new Map<string, StateView>();
   private ctx!: RoomContext;
   private killerTimer?: { clear: () => void };
+  /** 이번 판 살인마 (살인마 통보 3초 전에도 알고 있도록 배정 때 기록) */
+  private assignedKiller = "";
 
   onCreate(options: JoinOptions) {
     const code = String(options.code ?? "").trim().toUpperCase();
@@ -161,6 +163,16 @@ export class GameRoom extends Room<{ state: GameState }> {
 
   onLeave(client: Client) {
     const id = client.sessionId;
+    // 살인마가 나가거나 연결이 끊기면 그 자리에서 시민 승리
+    const inGame = this.state.phase === "PLAYING" || this.state.phase === "DEDUCTION";
+    if (inGame && id === this.assignedKiller) {
+      // 이름이 결과 화면에 나오도록 지우기 전에 끝낸다 (통보 전 3초 안이면 직접 표시)
+      this.assignedKiller = "";
+      const leaver = this.state.players.get(id);
+      finish(this.ctx, "CITIZEN", "살인마가 게임을 떠났습니다.", Date.now());
+      if (leaver && this.state.killerName === "(퇴장함)") this.state.killerName = `${leaver.characterName || leaver.nickname} (${leaver.nickname}, 퇴장)`;
+      while (this.ctx.announcements.length > 0) this.sendSystem(this.ctx.announcements.shift()!);
+    }
     this.state.players.delete(id);
     this.sockets.delete(id);
     this.moveBudgets.delete(id);
@@ -386,6 +398,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     }
     this.resetWorld();
     const assigned = assignProfiles(ids);
+    this.assignedKiller = assigned.find((profile) => profile.isKiller)?.sessionId ?? "";
     for (const profile of assigned) {
       const player = this.state.players.get(profile.sessionId);
       if (!player) continue;
