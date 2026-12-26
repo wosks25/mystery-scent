@@ -135,7 +135,7 @@ export const EMPTY_ROOM: RoomView = {
   phase: "LOBBY",
   mapId: "MANSION",
   iceMeltsAt: 0,
-  playerKillMode: "ALLOWED",
+  playerKillMode: "FORBIDDEN",
   roomCode: "",
   playerKillUsed: false,
   phaseEndsAt: 0,

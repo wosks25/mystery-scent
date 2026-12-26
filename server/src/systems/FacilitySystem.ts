@@ -60,9 +60,15 @@ export function useSink(ctx: RoomContext, player: PlayerState): ActionResult {
   return result(had ? "신발과 옷의 흙을 씻어냈습니다." : "씻을 흙이 없습니다.", had ? [sfxOut(player.sessionId, "WATER")] : []);
 }
 
-/** 옥상 504호 배전반: 살인마 전용 정전 (실내 1~4층만 암전). 누군가 차단기를 올릴 때까지 유지된다. */
+/**
+ * 배전반 퓨즈: 내리는 것은 살인마만 (모든 층 암전). 정전 중에는 누구나 여기서 퓨즈를 올려 복구할 수 있다.
+ * 누군가 차단기나 퓨즈를 올릴 때까지 정전이 유지된다.
+ */
 export function useFuse(ctx: RoomContext, player: PlayerState, now: number): ActionResult {
-  if (ctx.killers.get(player.sessionId) !== true) return clearIce(ctx, player) ?? result("배전반은 잠겨 있습니다.");
+  if (ctx.killers.get(player.sessionId) !== true) {
+    if (ctx.state.blackout && near(player, "fuse")) return useBreaker(ctx, player);
+    return clearIce(ctx, player) ?? result("퓨즈를 내리는 것은 살인마만 할 수 있습니다. 정전되면 여기서 다시 올릴 수 있습니다.");
+  }
   if (!player.isAlive || ctx.state.phase !== "PLAYING") return result("지금은 쓸 수 없습니다.");
   if (!near(player, "fuse")) return result("배전반에 더 가까이 가야 합니다.");
   if (ctx.state.blackout) return useBreaker(ctx, player);
@@ -70,21 +76,21 @@ export function useFuse(ctx: RoomContext, player: PlayerState, now: number): Act
   ctx.state.blackout = true;
   ctx.state.iceMeltsAt = 0;
   ctx.fuseReadyAt.value = now + FUSE_COOLDOWN_MS;
-  ctx.announcements.push(`건물 실내 전기가 나갔습니다! ${breakerLabel(ctx)}를 올리면 복구됩니다.`);
-  return result("퓨즈를 내렸습니다. 누군가 차단기를 올릴 때까지 실내가 정전됩니다.");
+  ctx.announcements.push(`전기가 나갔습니다! ${breakerLabel(ctx)}나 배전반 퓨즈를 올리면 복구됩니다.`);
+  return result("퓨즈를 내렸습니다. 누군가 차단기나 퓨즈를 올릴 때까지 정전됩니다.");
 }
 
-/** 1층 관리실 차단기: 누구나 정전을 복구할 수 있다. (살인마는 504호 배전반에서도 가능) */
+/** 차단기: 누구나 정전을 복구할 수 있다. 배전반 퓨즈 앞에서도 누구나 복구할 수 있다. */
 export function useBreaker(ctx: RoomContext, player: PlayerState): ActionResult {
   if (!player.isAlive) return result("유령은 차단기를 올릴 수 없습니다.");
   if (ctx.state.phase !== "PLAYING" && ctx.state.phase !== "DEDUCTION") return result("게임 중에만 쓸 수 있습니다.");
-  if (!near(player, "breaker") && !(near(player, "fuse") && ctx.killers.get(player.sessionId) === true)) {
+  if (!near(player, "breaker") && !near(player, "fuse")) {
     return result("차단기에 더 가까이 가야 합니다.");
   }
   if (!ctx.state.blackout) return result("전기가 정상입니다.");
   ctx.state.blackout = false;
-  ctx.announcements.push("누군가 차단기를 올려 전기가 복구되었습니다.");
-  return result("차단기를 올렸습니다.");
+  ctx.announcements.push(near(player, "fuse") ? "누군가 배전반 퓨즈를 올려 전기가 복구되었습니다." : "누군가 차단기를 올려 전기가 복구되었습니다.");
+  return result(near(player, "fuse") ? "배전반 퓨즈를 올렸습니다. 전기가 돌아왔습니다." : "차단기를 올렸습니다.");
 }
 
 export function useSurveillance(ctx: RoomContext, player: PlayerState, slot: ItemSlotState, now: number): ActionResult {

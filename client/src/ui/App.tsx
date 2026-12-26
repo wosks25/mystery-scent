@@ -266,7 +266,14 @@ export function App() {
         </div>
       </div>
       {profileOpen && <ProfileModal room={room} me={me} identity={identity} onClose={() => setProfileOpen(false)} />}
-      {blueprintOpen && <Blueprint floor={me?.floor ?? "FLOOR_1"} onClose={() => setBlueprintOpen(false)} />}
+      {blueprintOpen && (
+        <Blueprint
+          floor={me?.floor ?? "FLOOR_1"}
+          mapId={room?.mapId ?? "MANSION"}
+          me={me ? { x: me.x, y: me.y } : null}
+          onClose={() => setBlueprintOpen(false)}
+        />
+      )}
       {bodyOpen && <BodyStatusModal me={me} onClose={() => setBodyOpen(false)} />}
       {travelOpen && nearby?.type === "portal" && <FloorNav portal={nearby.portal} onClose={() => setTravelOpen(false)} />}
       {manualOpen && <ManualModal onClose={() => setManualOpen(false)} />}

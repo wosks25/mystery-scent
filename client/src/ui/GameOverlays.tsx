@@ -155,7 +155,10 @@ export function DeductionModal({ room, me }: { room: RoomView; me: PlayerView })
                   }}
                   className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm ${voted === p.sessionId ? "border-amber-400 bg-amber-500/15 text-amber-100" : "border-slate-700 bg-slate-950 text-slate-100 hover:border-indigo-400"}`}
                 >
-                  <span>{p.characterName} <span className="text-xs text-slate-500">({p.nickname})</span></span>
+                  <span className="flex flex-col leading-tight">
+                    <span className="font-bold">{p.characterName || "(이름 없음)"}</span>
+                    <span className="text-xs text-sky-300">닉네임 · {p.nickname}</span>
+                  </span>
                   {voted === p.sessionId && <span className="text-xs font-bold">지목함</span>}
                 </button>
               </li>

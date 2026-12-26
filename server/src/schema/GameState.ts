@@ -125,7 +125,7 @@ export const GameState = schema({
   mapId: t.string().default("MANSION"),
   /** 퓨즈에 올려진 얼음이 녹아 정전되는 시각 (0이면 없음) */
   iceMeltsAt: t.number().default(0),
-  playerKillMode: t.string().default("ALLOWED"),
+  playerKillMode: t.string().default("FORBIDDEN"),
   roomCode: t.string().default(""),
   playerKillUsed: t.boolean().default(false),
   /** PLAYING: 첫 살인 제한 시각(0이면 해제) / DEDUCTION: 투표 마감 / RESULT: 로비 복귀 시각 */

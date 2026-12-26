@@ -12,6 +12,13 @@ export const CLOSE_SHOT_RANGE = 180;
 export const SNIPE_RANGE = 600;
 export const SNIPE_CHANCE_CORRIDOR = 0.5;
 export const SNIPE_CHANCE_OUTDOOR = 1 / 3;
+/** 총기 빗나감: 권총 사거리(340px)에서 남성 30%. 거리에 비례하고 여성은 2배. 최대 90%. */
+export const GUN_MISS_AT_RANGE = 0.3;
+export const GUN_MISS_MAX = 0.9;
+export function gunMissChance(distance: number, female: boolean): number {
+  const base = Math.max(0, distance) / RANGED_RANGE * GUN_MISS_AT_RANGE;
+  return Math.min(GUN_MISS_MAX, base * (female ? 2 : 1));
+}
 /** 저격 실패 시 강제 알리바이 타이머 (그동안 살해 불가) */
 export const ALIBI_TIMER_MS = 120_000;
 export const BLAST_RADIUS = 170;
@@ -25,7 +32,8 @@ export const STEALTH_MS = 120_000;
 /** 넘기기·훔치기 밀착 거리, 경찰 감지 반경 */
 export const CONTACT_RANGE = 56;
 export const POLICE_BLOCK_RADIUS = 320;
-export const STEAL_COOLDOWN_MS = 20_000;
+/** 훔치기·넘기기가 함께 쓰는 대기시간 */
+export const STEAL_COOLDOWN_MS = 120_000;
 /** 옷 젖음: 실내 기준 건조 시간, 야외는 4배 빠르게 마름 */
 export const WET_DRY_MS = 120_000;
 export const OUTDOOR_DRY_FACTOR = 4;

@@ -39,10 +39,20 @@ function reachContact(ctx: RoomContext, actor: PlayerState, targetId: unknown): 
   return target;
 }
 
-/** 넘기기: 내 아이템을 상대 가방에 몰래 넣는다. (누명 씌우기) */
-export function giveItem(ctx: RoomContext, actor: PlayerState, targetId: unknown, slotUid: unknown): ActionResult {
+function cooldownLeft(ctx: RoomContext, actor: PlayerState, now: number): string | null {
+  const readyAt = ctx.stealReadyAt.get(actor.sessionId) ?? 0;
+  if (now >= readyAt) return null;
+  const sec = Math.ceil((readyAt - now) / 1000);
+  const text = sec >= 60 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : `${sec}초`;
+  return `훔치기·넘기기는 ${text} 뒤에 다시 할 수 있습니다.`;
+}
+
+/** 넘기기: 내 아이템을 상대 가방에 몰래 넣는다. (누명 씌우기) 훔치기와 대기시간을 함께 쓴다. */
+export function giveItem(ctx: RoomContext, actor: PlayerState, targetId: unknown, slotUid: unknown, now: number): ActionResult {
   const target = reachContact(ctx, actor, targetId);
   if (typeof target === "string") return result(target);
+  const wait = cooldownLeft(ctx, actor, now);
+  if (wait) return result(wait);
   const index = actor.inventory.findIndex((slot) => slot.uid === slotUid);
   const slot = actor.inventory[index];
   if (!slot || !isItemId(slot.itemId)) return result("넘길 아이템을 찾을 수 없습니다.");
@@ -50,6 +60,7 @@ export function giveItem(ctx: RoomContext, actor: PlayerState, targetId: unknown
   actor.inventory.splice(index, 1);
   slot.equipped = false;
   target.inventory.push(slot);
+  ctx.stealReadyAt.set(actor.sessionId, now + STEAL_COOLDOWN_MS);
   return result(`${displayName(target)}의 가방에 ${ITEMS[slot.itemId].name}을(를) 몰래 넣었습니다.`);
 }
 
@@ -57,8 +68,8 @@ export function giveItem(ctx: RoomContext, actor: PlayerState, targetId: unknown
 export function stealItem(ctx: RoomContext, actor: PlayerState, targetId: unknown, now: number, rng = Math.random): ActionResult {
   const target = reachContact(ctx, actor, targetId);
   if (typeof target === "string") return result(target);
-  const readyAt = ctx.stealReadyAt.get(actor.sessionId) ?? 0;
-  if (now < readyAt) return result(`다시 훔치려면 ${Math.ceil((readyAt - now) / 1000)}초 기다려야 합니다.`);
+  const wait = cooldownLeft(ctx, actor, now);
+  if (wait) return result(wait);
   if (actor.inventory.length >= bagLimit(actor.job, actor.profileReady)) return result("내 가방이 가득 찼습니다.");
   const candidates = target.inventory.filter((slot) => !slot.equipped);
   if (candidates.length === 0) return result("훔칠 만한 물건이 없습니다.");

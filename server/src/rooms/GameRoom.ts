@@ -80,7 +80,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     const state = new GameState();
     state.roomCode = code;
     state.phase = "LOBBY";
-    state.playerKillMode = "ALLOWED";
+    state.playerKillMode = "FORBIDDEN";
     this.state = state;
     this.ctx = {
       state,
@@ -127,7 +127,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage("fuse", (c) => this.withPlayer(c, (p) => useFuse(this.ctx, p, Date.now())));
     this.onMessage("breaker", (c) => this.withPlayer(c, (p) => useBreaker(this.ctx, p)));
     this.onMessage("sink", (c) => this.withPlayer(c, (p) => useSink(this.ctx, p)));
-    this.onMessage("give", (c, m: Msg) => this.withPlayer(c, (p) => giveItem(this.ctx, p, m?.targetId, m?.slotUid)));
+    this.onMessage("give", (c, m: Msg) => this.withPlayer(c, (p) => giveItem(this.ctx, p, m?.targetId, m?.slotUid, Date.now())));
     this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
     this.onMessage("stealth", (c) => this.withPlayer(c, (p) => toggleStealth(this.ctx, p, Date.now())));
     this.onMessage("setDeductionMin", (c, m: Msg) => this.handleSetDeductionMin(c, m?.value));

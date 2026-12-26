@@ -4,9 +4,7 @@ import {
   FLOOR_LABEL,
   ITEMS,
   KILL_COOLDOWN_MS,
-  SNIPE_CHANCE_CORRIDOR,
-  SNIPE_CHANCE_OUTDOOR,
-  ZONES,
+  gunMissChance,
   STEALTH_OFFER_MS,
   hasLineOfSight,
   isItemId,
@@ -128,10 +126,11 @@ export function useMurderWeapon(args: {
 
   // 저격: 석궁·기관총·소총으로 180px 보다 먼 대상을 쏘면 확률 판정
   let sniping = false;
+  const tx = target.kind === "player" ? target.player.x : target.npc.x;
+  const ty = target.kind === "player" ? target.player.y : target.npc.y;
+  const distance = Math.hypot(tx - actor.x, ty - actor.y);
   if (def.snipe) {
-    const tx = target.kind === "player" ? target.player.x : target.npc.x;
-    const ty = target.kind === "player" ? target.player.y : target.npc.y;
-    if (Math.hypot(tx - actor.x, ty - actor.y) > CLOSE_SHOT_RANGE) {
+    if (distance > CLOSE_SHOT_RANGE) {
       const allowed = canSnipe(actor, def);
       if (!allowed.ok) return fail(allowed.reason);
       sniping = true;
@@ -140,12 +139,15 @@ export function useMurderWeapon(args: {
   const silenced = def.family === "FIREARM" && hasItem(actor, "silencer");
   const depleted = consumeSlot(actor, slotIndex);
 
-  if (sniping) {
-    const chance = ZONES[actor.floor as FloorId]?.muddy ? SNIPE_CHANCE_OUTDOOR : SNIPE_CHANCE_CORRIDOR;
-    if (rng() >= chance) {
-      startCooldown(ALIBI_TIMER_MS);
-      const alerts: SoundAlert[] = def.sound === "SILENT" || silenced ? [] : [{ kind: "GUNSHOT", floor: actor.floor as FloorId }];
-      return { notice: `저격 실패! 살인으로 인정되지 않고 120초 알리바이 타이머가 시작됩니다.`, alerts };
+  // 총기(석궁 포함): 멀수록 빗나갈 확률이 오르고 여성은 2배. 빗나가도 총성은 모두에게 들린다.
+  if (def.family === "FIREARM") {
+    const miss = gunMissChance(distance, actor.gender === "FEMALE");
+    if (rng() < miss) {
+      startCooldown(sniping ? ALIBI_TIMER_MS : undefined);
+      const alerts: SoundAlert[] = def.sound === "SILENT" || silenced || !def.sound ? [] : [{ kind: def.sound as SoundAlert["kind"], floor: actor.floor as FloorId }];
+      const pct = Math.round(miss * 100);
+      const tail = sniping ? " 살인으로 인정되지 않고 120초 알리바이 타이머가 시작됩니다." : "";
+      return { notice: `빗나갔습니다! (빗나갈 확률 ${pct}%)${tail}`, alerts, emptied: depleted };
     }
   }
   startCooldown();

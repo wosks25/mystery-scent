@@ -708,7 +708,7 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
         const label = mark.kind === "laundry"
           ? "세탁기 사용"
           : mark.kind === "fuse"
-            ? (!isKiller && view.iceMeltsAt > 0 ? "퓨즈 위 얼음 치우기" : !isKiller ? "퓨즈 (잠겨 있음)" : blackout ? "배전반 퓨즈 올리기" : "배전반 퓨즈 내리기")
+            ? (blackout ? "배전반 퓨즈 올리기 (전기 복구)" : !isKiller && view.iceMeltsAt > 0 ? "퓨즈 위 얼음 치우기" : !isKiller ? "배전반 퓨즈 (정상)" : "배전반 퓨즈 내리기")
             : mark.kind === "breaker"
               ? (blackout ? "차단기 올리기 (전기 복구)" : "차단기 (정상)")
               : mark.kind === "sink"

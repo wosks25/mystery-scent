@@ -117,8 +117,12 @@ export function useSlot(slot: InventorySlotView, ctx: UseContext): boolean {
     return true;
   }
   if (PLAYER_TOOLS.has(def.id)) {
-    const target = ctx.selected?.type === "player" ? ctx.selected : nearestActor(ctx.room, ctx.me, MELEE_RANGE + 40, true);
-    if (!target) eventBus.emit("notice", { text: "가까이에 있는 플레이어를 선택하세요." });
+    // 선택해 둔 사람이 사거리 안에 있으면 그 사람, 아니면 바로 옆 사람을 자동으로 고른다.
+    const picked = ctx.selected?.type === "player" ? ctx.room.players.find((p) => p.sessionId === ctx.selected!.id) : undefined;
+    const pickedNear = picked && picked.isAlive && picked.floor === ctx.me.floor
+      && Math.hypot(picked.x - ctx.me.x, picked.y - ctx.me.y) <= INVESTIGATE_RADIUS + 8;
+    const target = pickedNear ? ctx.selected : nearestActor(ctx.room, ctx.me, INVESTIGATE_RADIUS + 8, true);
+    if (!target) eventBus.emit("notice", { text: "플레이어에게 더 가까이(72px) 붙으세요." });
     else eventBus.emit("ui:useItem", { slotUid: slot.uid, targetType: "player", targetId: target.id });
     return true;
   }

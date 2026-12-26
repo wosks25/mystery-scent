@@ -42,5 +42,5 @@ export function stepIce(ctx: RoomContext, now: number): void {
   ctx.state.iceMeltsAt = 0;
   if (ctx.state.phase !== "PLAYING" || ctx.state.blackout) return;
   ctx.state.blackout = true;
-  ctx.announcements.push(`퓨즈가 젖어 합선되었습니다! 실내가 정전됐습니다. ${breakerLabel(ctx)}를 올리면 복구됩니다.`);
+  ctx.announcements.push(`퓨즈가 젖어 합선되었습니다! 정전됐습니다. ${breakerLabel(ctx)}나 배전반 퓨즈를 올리면 복구됩니다.`);
 }

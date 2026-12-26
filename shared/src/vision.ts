@@ -1,12 +1,12 @@
-import type { FloorId } from "./types";
+import { FLOOR_IDS, type FloorId } from "./types";
 import { ZONES, type Wall } from "./world";
 
 /** 플레이어 시야 반경(px). 벽은 시야를 완전히 가린다. */
 export const VISION_RADIUS = 320;
-/** 정전 중 실내(1~4층) 시야 반경 */
-export const BLACKOUT_VISION_RADIUS = 80;
-/** 정전되면 어두워지는 실내 층 (세 맵 모두). 한 판에는 한 맵만 쓰므로 섞이지 않는다. */
-export const BLACKOUT_FLOORS: FloorId[] = ["FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "H_F1", "H_F2", "H_F3", "H_SHIP", "S_F1", "S_F2", "S_F3", "S_F4"];
+/** 정전 중 시야 반경: 캐릭터끼리 거의 붙어야 서로 보인다. */
+export const BLACKOUT_VISION_RADIUS = 56;
+/** 정전되면 어두워지는 층: 세 맵의 모든 층(야외·옥상 포함). */
+export const BLACKOUT_FLOORS: FloorId[] = [...FLOOR_IDS];
 
 export interface VisionPoint {
   x: number;

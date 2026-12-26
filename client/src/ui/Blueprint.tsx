@@ -1,73 +1,246 @@
-import { useEffect, useRef } from "react";
-import { FLOOR_LABEL, FURNITURE, LANDMARKS, WORLD_H, WORLD_W, ZONES, type FloorId } from "@mystery/shared";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  FLOOR_LABEL,
+  FURNITURE,
+  LANDMARKS,
+  MAPS,
+  TRASH_BINS,
+  WORLD_H,
+  WORLD_W,
+  ZONES,
+  type FloorId,
+  type MapId,
+} from "@mystery/shared";
 import { useBackdropClose } from "./useBackdropClose";
+import { useViewport } from "./useViewport";
 
 interface BlueprintProps {
+  /** 지금 내가 있는 층 (처음 열 때 이 층을 보여준다) */
   floor: FloorId;
+  mapId: MapId;
+  /** 내 위치 (지금 층에서만 표시) */
+  me?: { x: number; y: number } | null;
   onClose: () => void;
 }
 
-const SCALE = 600 / WORLD_W;
+/** 캔버스는 2배 해상도로 그려 글자가 또렷하게 보이게 한다. */
+const CANVAS_W = 1200;
+const SCALE = CANVAS_W / WORLD_W;
+const CANVAS_H = Math.round(WORLD_H * SCALE);
+/** 그리기 배율 (캔버스가 화면에 작게 보이면 커진다) */
+let K = 1;
 
-export function Blueprint({ floor, onClose }: BlueprintProps) {
+type MarkKind = "deduction" | "wash" | "trash" | "fuse" | "breaker";
+
+interface Mark {
+  kind: MarkKind;
+  floor: FloorId;
+  x: number;
+  y: number;
+  label: string;
+}
+
+const STYLE: Record<MarkKind, { color: string; icon: string; name: string }> = {
+  deduction: { color: "#fbbf24", icon: "⚖", name: "추리대" },
+  wash: { color: "#22d3ee", icon: "💧", name: "씻는 곳" },
+  trash: { color: "#a3e635", icon: "🗑", name: "쓰레기통" },
+  fuse: { color: "#f43f5e", icon: "⚡", name: "퓨즈" },
+  breaker: { color: "#fb923c", icon: "🔌", name: "차단기" },
+};
+
+const ORDER: MarkKind[] = ["deduction", "fuse", "breaker", "wash", "trash"];
+
+function marksOf(floors: FloorId[]): Mark[] {
+  const list: Mark[] = [];
+  for (const mark of LANDMARKS) {
+    if (!floors.includes(mark.floor)) continue;
+    const kind: MarkKind | null =
+      mark.kind === "deduction" ? "deduction"
+        : mark.kind === "sink" || mark.kind === "laundry" ? "wash"
+          : mark.kind === "fuse" ? "fuse"
+            : mark.kind === "breaker" ? "breaker"
+              : null;
+    if (kind) list.push({ kind, floor: mark.floor, x: mark.x, y: mark.y, label: mark.label });
+  }
+  for (const bin of TRASH_BINS) {
+    if (floors.includes(bin.floor)) list.push({ kind: "trash", floor: bin.floor, x: bin.x, y: bin.y, label: bin.label });
+  }
+  return list;
+}
+
+export function Blueprint({ floor, mapId, me, onClose }: BlueprintProps) {
   const backdrop = useBackdropClose(onClose);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const floors = useMemo(() => {
+    const list = MAPS[mapId]?.floors ?? [floor];
+    return list.includes(floor) ? list : [floor, ...list];
+  }, [mapId, floor]);
+  const [shown, setShown] = useState<FloorId>(floor);
+  const allMarks = useMemo(() => marksOf(floors), [floors]);
+  const marks = allMarks.filter((m) => m.floor === shown);
+  const { w: viewW } = useViewport();
+
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const zone = ZONES[floor];
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const zone = ZONES[shown];
+    // 화면에 작게 보일수록(휴대폰) 표시와 글자를 키운다
+    K = Math.min(2.4, Math.max(1, 720 / (canvas.clientWidth || 720)));
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#0f172a";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 2;
     for (const room of zone.rooms) {
       ctx.fillStyle = "#1e293b";
       ctx.fillRect(room.x * SCALE, room.y * SCALE, room.w * SCALE, room.h * SCALE);
       ctx.strokeRect(room.x * SCALE, room.y * SCALE, room.w * SCALE, room.h * SCALE);
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = "11px sans-serif";
-      ctx.fillText(room.name, room.x * SCALE + 4, room.y * SCALE + 14);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = `${Math.round(20 * K)}px sans-serif`;
+      ctx.fillText(room.name, room.x * SCALE + 8, room.y * SCALE + 8 + 18 * K);
     }
     // 벽과 가구 윤곽 (도면처럼 흐릿하게)
     ctx.fillStyle = "#475569";
-    for (const wall of zone.walls) ctx.fillRect(wall.x * SCALE, wall.y * SCALE, Math.max(1, wall.w * SCALE), Math.max(1, wall.h * SCALE));
+    for (const wall of zone.walls) ctx.fillRect(wall.x * SCALE, wall.y * SCALE, Math.max(2, wall.w * SCALE), Math.max(2, wall.h * SCALE));
     ctx.fillStyle = "#3f3a33";
     for (const item of FURNITURE) {
-      if (item.floor !== floor || !item.solid) continue;
+      if (item.floor !== shown || !item.solid) continue;
       ctx.fillRect(item.rect.x * SCALE, item.rect.y * SCALE, item.rect.w * SCALE, item.rect.h * SCALE);
     }
     for (const portal of zone.portals) {
       const caption = portal.kind === "left" ? "왼계" : portal.kind === "right" ? "오계" : portal.kind === "elevator" ? "엘베" : portal.label;
-      dot(ctx, portal.x, portal.y, portal.kind === "elevator" ? "#818cf8" : "#fbbf24", caption);
+      smallDot(ctx, portal.x, portal.y, portal.kind === "elevator" ? "#818cf8" : "#cbd5e1", caption);
     }
-    for (const mark of LANDMARKS.filter((item) => item.floor === floor && (item.kind === "laundry" || item.kind === "deduction" || item.kind === "breaker" || item.kind === "sink"))) {
-      dot(ctx, mark.x, mark.y, "#f472b6", mark.label);
-    }
-  }, [floor]);
+    // 중요 시설은 크게 강조
+    for (const mark of marks) highlight(ctx, mark);
+    if (me && shown === floor) meDot(ctx, me.x, me.y);
+  }, [shown, marks, me, floor, viewW]);
+
+  // 시설이 어느 층에 있는지 한눈에: 누르면 그 층으로 간다
+  const summary = ORDER.map((kind) => ({
+    kind,
+    floors: [...new Set(allMarks.filter((m) => m.kind === kind).map((m) => m.floor))],
+  })).filter((s) => s.floors.length > 0);
 
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/80 p-4" {...backdrop}>
-      <div className="w-full max-w-3xl rounded-2xl border border-sky-800 bg-slate-900 p-4" onClick={(event) => event.stopPropagation()}>
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/80 p-2 sm:p-4" {...backdrop}>
+      <div className="flex max-h-full w-full max-w-3xl flex-col overflow-y-auto rounded-2xl border border-sky-800 bg-slate-900 p-3 sm:p-4" onClick={(event) => event.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-extrabold text-sky-300">비상도 (F6) · {FLOOR_LABEL[floor]}</h2>
+          <h2 className="text-sm font-extrabold text-sky-300">비상도 (F6) · {FLOOR_LABEL[shown]}{shown === floor ? " · 지금 층" : ""}</h2>
           <button type="button" onClick={onClose} className="px-2 text-sm font-bold text-slate-400">✕</button>
         </div>
-        <p className="mb-2 text-[11px] text-slate-500">방·벽·가구 배치와 왼계, 오계, 엘베, 세탁기, 세면대, 차단기, 추리대를 표시합니다. 다른 사람의 위치는 나오지 않습니다.</p>
-        <canvas ref={canvasRef} width={600} height={WORLD_H * SCALE} className="h-auto w-full rounded-lg bg-slate-950" />
+
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {floors.map((id) => {
+            const active = id === shown;
+            const here = id === floor;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setShown(id)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${active ? "border-sky-400 bg-sky-500/20 text-sky-100" : "border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-600"}`}
+              >
+                {here && "📍 "}{FLOOR_LABEL[id]}
+              </button>
+            );
+          })}
+        </div>
+
+        <canvas ref={canvasRef} width={CANVAS_W} height={CANVAS_H} className="h-auto w-full rounded-lg bg-slate-950" />
+
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px]">
+          {summary.map(({ kind, floors: at }) => (
+            <span key={kind} className="flex flex-wrap items-center gap-1">
+              <span className="font-bold" style={{ color: STYLE[kind].color }}>{STYLE[kind].icon} {STYLE[kind].name}</span>
+              {at.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setShown(id)}
+                  className={`rounded px-1.5 py-0.5 ${id === shown ? "bg-slate-700 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`}
+                >
+                  {FLOOR_LABEL[id]}
+                </button>
+              ))}
+            </span>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[11px] text-slate-500">층 버튼을 눌러 다른 층과 야외를 볼 수 있습니다. 📍는 지금 내가 있는 층입니다. 다른 사람의 위치는 나오지 않습니다.</p>
       </div>
     </div>
   );
 }
 
-function dot(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, label: string) {
+function smallDot(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, label: string) {
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(x * SCALE, y * SCALE, 5, 0, Math.PI * 2);
+  ctx.arc(x * SCALE, y * SCALE, 7 * K, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = "11px sans-serif";
-  ctx.fillText(label, x * SCALE + 7, y * SCALE + 4);
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = `${Math.round(18 * K)}px sans-serif`;
+  ctx.fillText(label, x * SCALE + 11 * K, y * SCALE + 6 * K);
+}
+
+/** 시설 강조: 빛나는 큰 원 + 아이콘 + 이름표 */
+function highlight(ctx: CanvasRenderingContext2D, mark: Mark) {
+  const { color, icon } = STYLE[mark.kind];
+  const cx = mark.x * SCALE;
+  const cy = mark.y * SCALE;
+  const k = K;
+  ctx.save();
+  const glow = ctx.createRadialGradient(cx, cy, 4 * k, cx, cy, 44 * k);
+  glow.addColorStop(0, `${color}cc`);
+  glow.addColorStop(1, `${color}00`);
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 44 * k, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 4 * k;
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 20 * k, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.arc(cx, cy, 17 * k, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = `${Math.round(20 * k)}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = color;
+  ctx.fillText(icon, cx, cy + 1);
+  // 이름표 (원 아래, 화면 밖으로 나가지 않게)
+  ctx.font = `bold ${Math.round(20 * k)}px sans-serif`;
+  const h = 28 * k;
+  const w = ctx.measureText(mark.label).width + 14 * k;
+  const lx = Math.min(Math.max(cx - w / 2, 4), CANVAS_W - w - 4);
+  const ly = cy + 26 * k + h > CANVAS_H ? cy - 26 * k - h : cy + 26 * k;
+  ctx.fillStyle = "rgba(2,6,23,0.85)";
+  ctx.fillRect(lx, ly, w, h);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2 * k;
+  ctx.strokeRect(lx, ly, w, h);
+  ctx.fillStyle = color;
+  ctx.textAlign = "left";
+  ctx.fillText(mark.label, lx + 7 * k, ly + h / 2 + 1);
+  ctx.restore();
+}
+
+function meDot(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  const cx = x * SCALE;
+  const cy = y * SCALE;
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#0ea5e9";
+  ctx.lineWidth = 4 * K;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 10 * K, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = `bold ${Math.round(20 * K)}px sans-serif`;
+  ctx.fillStyle = "#7dd3fc";
+  ctx.fillText("나", cx + 14 * K, cy + 7 * K);
+  ctx.restore();
 }

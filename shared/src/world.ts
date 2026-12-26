@@ -177,7 +177,7 @@ const MANSION_ZONES: Partial<Record<FloorId, Zone>> = {
     "옥상 중앙",
     [
       room("501호 옥상 창고", 240, TOP_ROW_Y, 700, 456, 0x2b2720, { dusty: true }),
-      room("504호 배전반", 1460, TOP_ROW_Y, 700, 456, 0x2a1f2d, { killerOnly: true }),
+      room("504호 배전반", 1460, TOP_ROW_Y, 700, 456, 0x2a1f2d),
     ],
     [],
   ),

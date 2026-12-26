@@ -113,8 +113,9 @@ export class SoundFx {
   /** 서버가 보낸 총성·폭발·비명·엘리베이터 */
   onNetSound(message: SoundMessage): void {
     const far = message.sameFloor ? 1 : 0.35;
-    if (message.kind === "GUNSHOT") this.play("gunshot", VOL.gunshot * far);
-    else if (message.kind === "EXPLOSION") this.play("explosion", VOL.explosion * far);
+    // 총성·폭발도 비명처럼 어느 층·어디에 있든 모두에게 같은 크기로 들린다.
+    if (message.kind === "GUNSHOT") this.play("gunshot", VOL.gunshot);
+    else if (message.kind === "EXPLOSION") this.play("explosion", VOL.explosion);
     else if (message.kind === "SCREAM") {
       // 칼·둔기 살인: 피 튀는 소리 직후 비명. 비명은 어느 층·어디에 있든 모두에게 크게 들린다.
       this.play("blood", 0.8 * far, 0.95 + Math.random() * 0.1);

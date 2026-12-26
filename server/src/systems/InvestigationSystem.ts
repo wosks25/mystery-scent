@@ -49,12 +49,16 @@ function reachCorpse(ctx: RoomContext, player: PlayerState, corpseId: unknown): 
   return corpse;
 }
 
+/** 플레이어 대상 도구(몸상태·루미놀·몸수색·팔찌)의 거리 여유 */
+const PLAYER_REACH_SLACK = 24;
+
 export function reachPlayer(ctx: RoomContext, player: PlayerState, targetId: unknown): PlayerState | string {
   const target = typeof targetId === "string" ? ctx.state.players.get(targetId) : undefined;
   if (!target || !target.isAlive || target.sessionId === player.sessionId || target.floor !== player.floor) {
     return "맵에서 가까운 생존 플레이어를 먼저 선택하세요.";
   }
-  if (Math.hypot(target.x - player.x, target.y - player.y) > INVESTIGATE_RADIUS) return "대상에게 더 가까이(72px) 가야 합니다.";
+  // 둘 다 움직이는 사람이라 서버 위치가 화면보다 살짝 늦을 수 있다: 24px 여유를 둔다.
+  if (Math.hypot(target.x - player.x, target.y - player.y) > INVESTIGATE_RADIUS + PLAYER_REACH_SLACK) return "대상에게 더 가까이(72px) 가야 합니다.";
   if (!hasLineOfSight(player.floor as FloorId, player.x, player.y, target.x, target.y, sightBlockers(ctx.state, player.floor))) {
     return "가로막혀 대상에게 닿지 않습니다.";
   }
