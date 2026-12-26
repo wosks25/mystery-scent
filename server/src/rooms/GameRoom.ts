@@ -294,6 +294,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.patrolIndex.clear();
     state.playerKillUsed = false;
     state.deductionUsed = false;
+    state.deathCount = 0;
     for (const map of [ctx.stealthOffers, ctx.stealthUntil, ctx.stealReadyAt, ctx.wetLeft, ctx.surveillanceReadyAt]) map.clear();
     ctx.bracelets.length = 0;
     ctx.bombs.dryIce.length = 0;

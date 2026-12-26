@@ -48,6 +48,9 @@ export function finish(ctx: RoomContext, winner: "CITIZEN" | "KILLER", reason: s
 /** 매 틱 승패 판정. RESULT 로 넘어가면 true. */
 export function checkWin(ctx: RoomContext, now: number): boolean {
   const state = ctx.state;
+  // 사망 수는 매 틱 공개 필드로 올린다: 안 보이는 곳의 살인도 전원 화면에 바로 반영
+  const dead = state.phase === "LOBBY" ? 0 : totalDeaths(ctx);
+  if (state.deathCount !== dead) state.deathCount = dead;
   if (state.phase !== "PLAYING" && state.phase !== "DEDUCTION") return false;
   const kId = killerId(ctx);
   if (!kId) return false; // 살인마 통보 전(시작 직후 3초)

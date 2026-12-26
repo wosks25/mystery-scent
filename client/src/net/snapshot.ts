@@ -115,6 +115,7 @@ interface RawState {
   deductionUsed?: boolean;
   deductionMinNpc?: number;
   killWinDeaths?: number;
+  deathCount?: number;
   deductionReadyAt?: number;
   votesCast?: number;
   winner?: string;
@@ -142,6 +143,7 @@ export const EMPTY_ROOM: RoomView = {
   deductionUsed: false,
   deductionMinNpc: 1,
   killWinDeaths: 5,
+  deathCount: 0,
   deductionReadyAt: 0,
   votesCast: 0,
   winner: "",
@@ -310,6 +312,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
     deductionUsed: Boolean(state.deductionUsed),
     deductionMinNpc: state.deductionMinNpc ?? 1,
     killWinDeaths: state.killWinDeaths ?? 5,
+    deathCount: Number(state.deathCount ?? 0),
     deductionReadyAt: state.deductionReadyAt ?? 0,
     votesCast: state.votesCast ?? 0,
     winner: state.winner === "CITIZEN" || state.winner === "KILLER" ? state.winner : "",

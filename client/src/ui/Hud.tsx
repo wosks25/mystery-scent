@@ -29,7 +29,6 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
         : room?.phase === "RESULT"
           ? "결과"
           : "로비";
-  const npcDead = room ? room.npcs.filter((n) => !n.isAlive).length : 0;
   const left = (until: number) => Math.max(0, Math.ceil((until - now) / 1000));
   const noKill = room?.phase === "PLAYING" && room.phaseEndsAt > now ? left(room.phaseEndsAt) : 0;
   const blackout = Boolean(room?.blackout && room.phase !== "LOBBY");
@@ -48,7 +47,7 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
         {place && <span className="truncate text-xs font-bold text-sky-200">{place}</span>}
         {room && room.phase !== "LOBBY" && (
           <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
-            사망 {npcDead + room.players.filter((p) => !p.isAlive).length}/{room.killWinDeaths} · 추리 {room.deductionUsed ? "사용함" : "1회 남음"}
+            사망 {room.deathCount}/{room.killWinDeaths} · 추리 {room.deductionUsed ? "사용함" : "1회 남음"}
           </span>
         )}
         {noKill > 0 && (

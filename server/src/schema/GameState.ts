@@ -134,6 +134,8 @@ export const GameState = schema({
   deductionUsed: t.boolean().default(false),
   deductionMinNpc: t.number().default(1),
   killWinDeaths: t.number().default(5),
+  /** 지금까지 죽은 NPC+플레이어 수 (공개). 시야와 상관없이 모두에게 바로 보인다. */
+  deathCount: t.number().default(0),
   deductionReadyAt: t.number().default(0),
   votesCast: t.number().default(0),
   winner: t.string().default(""),
