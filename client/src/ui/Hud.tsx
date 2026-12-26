@@ -1,8 +1,9 @@
 import { LANDMARKS, MAPS, killModeLabel, zoneLabel, type MapId, type PlayerView, type RoomView } from "@mystery/shared";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { eventBus } from "../bridge/EventBus";
 import { isMuted, loadVolume } from "../game/SoundFx";
 import { useNow } from "./GameOverlays";
+import { copyText, inviteLink } from "../net/endpoint";
 
 interface HudProps {
   room: RoomView | null;
@@ -44,6 +45,7 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
             {room.roomCode}
           </span>
         )}
+        {inRoom && room?.roomCode && <InviteButton code={room.roomCode} />}
         {place && <span className="truncate text-xs font-bold text-sky-200">{place}</span>}
         {room && room.phase !== "LOBBY" && (
           <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
@@ -155,5 +157,36 @@ function SoundToggle() {
         </>
       )}
     </div>
+  );
+}
+
+/** 초대 링크 복사 (버튼 또는 F9). 링크로 들어온 친구는 방 코드가 미리 채워진다. */
+function InviteButton({ code }: { code: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = useCallback(async () => {
+    const link = inviteLink(code);
+    const ok = await copyText(link);
+    if (!ok) window.prompt("아래 초대 링크를 복사해 친구에게 보내세요.", link);
+    setState(ok ? "copied" : "failed");
+    window.setTimeout(() => setState("idle"), 2000);
+  }, [code]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "F9") return;
+      event.preventDefault();
+      void copy();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [copy]);
+  return (
+    <button
+      type="button"
+      title="친구에게 보낼 초대 링크를 복사합니다"
+      onClick={() => void copy()}
+      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${state === "copied" ? "bg-emerald-700 text-white" : "bg-indigo-700 text-white hover:bg-indigo-600"}`}
+    >
+      {state === "copied" ? "✓ 링크 복사됨" : "🔗 초대 링크 F9"}
+    </button>
   );
 }

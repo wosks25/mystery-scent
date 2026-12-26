@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MAPS, MAP_IDS, killModeLabel, type ChatMessage, type ClueMessage, type IdentityMessage, type PlayerKillMode, type PlayerView, type RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
-import { customServer, isDiscordActivity, normalizeServer, rememberServer } from "../net/endpoint";
+import { clearInviteFromUrl, customServer, inviteCodeFromUrl, isDiscordActivity, normalizeServer, rememberServer } from "../net/endpoint";
 import { InventoryPanel } from "./InventoryPanel";
 import { Notebook } from "./Notebook";
 
@@ -18,9 +18,33 @@ interface SidePanelProps {
   killReadyAt: number;
 }
 
+const NICK_KEY = "mystery-scent:nickname";
+
+function loadNickname(): string {
+  try {
+    return localStorage.getItem(NICK_KEY) || "민수";
+  } catch {
+    return "민수";
+  }
+}
+
+function saveNickname(value: string): void {
+  try {
+    localStorage.setItem(NICK_KEY, value);
+  } catch {
+    // 저장소를 못 쓰면 이번 접속에만
+  }
+}
+
 export function SidePanel({ status, error, room, me, identity, selected, chats, hasRemoteBomb, clues, killReadyAt }: SidePanelProps) {
-  const [nickname, setNickname] = useState("민수");
-  const [code, setCode] = useState("");
+  const [nickname, setNicknameState] = useState(loadNickname);
+  const setNickname = (value: string) => {
+    setNicknameState(value);
+    saveNickname(value);
+  };
+  // 초대 링크(?join=코드)로 들어오면 코드를 미리 채운다
+  const [invited] = useState(inviteCodeFromUrl);
+  const [code, setCode] = useState(invited);
   const [draft, setDraft] = useState("");
   const inRoom = status === "inroom" && room;
   const playing = Boolean(inRoom && (room.phase === "PLAYING" || room.phase === "DEDUCTION"));
@@ -32,6 +56,11 @@ export function SidePanel({ status, error, room, me, identity, selected, chats, 
         {!inRoom && (
           <form className="space-y-3" onSubmit={(event) => event.preventDefault()}>
             <h2 className="text-sm font-extrabold text-amber-300">방 입장</h2>
+            {invited && (
+              <p className="rounded-lg border border-indigo-500/70 bg-indigo-950/60 px-3 py-2 text-xs font-bold text-indigo-100">
+                초대받은 방 <span className="font-mono tracking-widest text-amber-300">{invited}</span> — 닉네임을 정하고 아래 [참가]를 누르세요.
+              </p>
+            )}
             <label className="block text-[11px] text-slate-400">
               닉네임
               <input
@@ -60,7 +89,10 @@ export function SidePanel({ status, error, room, me, identity, selected, chats, 
               <button
                 type="button"
                 disabled={status === "connecting" || code.trim().length !== 4}
-                onClick={() => eventBus.emit("ui:join", { nickname, code })}
+                onClick={() => {
+                  clearInviteFromUrl();
+                  eventBus.emit("ui:join", { nickname, code });
+                }}
                 className="rounded-lg bg-indigo-600 px-3 text-xs font-bold text-white disabled:opacity-50"
               >
                 참가

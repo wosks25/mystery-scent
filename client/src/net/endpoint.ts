@@ -76,3 +76,50 @@ export function customServer(): string | null {
   if (isDiscordActivity()) return null;
   return applyQuery() ?? readStored();
 }
+
+/** 초대 링크 ?join=코드 에서 방 코드를 읽는다 (없으면 "") */
+export function inviteCodeFromUrl(): string {
+  const raw = new URLSearchParams(window.location.search).get("join") ?? "";
+  const code = raw.trim().toUpperCase();
+  return /^[A-Z0-9]{4}$/.test(code) ? code : "";
+}
+
+/** 주소창에서 ?join= 을 지운다 (참가한 뒤 새로고침해도 다시 초대 화면이 뜨지 않게) */
+export function clearInviteFromUrl(): void {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("join")) return;
+  url.searchParams.delete("join");
+  window.history.replaceState(null, "", url.toString());
+}
+
+/** 친구에게 보낼 초대 링크. 내 PC 서버 등 다른 서버를 쓰는 중이면 그 주소도 함께 넣는다. */
+export function inviteLink(code: string): string {
+  const url = new URL(window.location.origin + window.location.pathname);
+  url.searchParams.set("join", code);
+  const custom = customServer();
+  if (custom) url.searchParams.set("server", custom);
+  return url.toString();
+}
+
+/** 글자를 클립보드에 복사. 성공하면 true */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // http 주소·오래된 브라우저: 숨긴 입력칸으로 복사
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}

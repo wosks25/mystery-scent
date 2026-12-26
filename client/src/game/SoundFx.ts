@@ -116,9 +116,9 @@ export class SoundFx {
     if (message.kind === "GUNSHOT") this.play("gunshot", VOL.gunshot * far);
     else if (message.kind === "EXPLOSION") this.play("explosion", VOL.explosion * far);
     else if (message.kind === "SCREAM") {
-      // 칼·둔기 살인: 피 튀는 소리 직후 비명
+      // 칼·둔기 살인: 피 튀는 소리 직후 비명. 비명은 어느 층·어디에 있든 모두에게 크게 들린다.
       this.play("blood", 0.8 * far, 0.95 + Math.random() * 0.1);
-      this.scene.time.delayedCall(160, () => this.play(message.female ? "screamFemale" : "screamMale", VOL.scream * far, 0.94 + Math.random() * 0.12));
+      this.scene.time.delayedCall(160, () => this.play(message.female ? "screamFemale" : "screamMale", VOL.scream, 0.94 + Math.random() * 0.12));
     }
     else this.play("elevator", 0.5);
   }
