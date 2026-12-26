@@ -153,6 +153,8 @@ export class MainScene extends Phaser.Scene {
     this.doorMarks = this.add.graphics().setDepth(1.25);
     this.unsubscribe.push(eventBus.on("state", (view) => this.apply(view)));
     this.unsubscribe.push(eventBus.on("sound", (message) => this.sfx?.onNetSound(message)));
+    this.unsubscribe.push(eventBus.on("sfx", (message) => this.sfx?.onCue(message.cue)));
+    this.unsubscribe.push(eventBus.on("clue", (message) => { if (!message.silent) this.sfx?.onCue("RESULT"); }));
     this.unsubscribe.push(eventBus.on("ui:muted", (muted) => this.sfx?.setMuted(muted)));
     this.unsubscribe.push(eventBus.on("identity", ({ isKiller }) => {
       this.isKiller = isKiller;

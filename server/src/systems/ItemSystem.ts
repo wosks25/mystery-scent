@@ -111,8 +111,8 @@ export function stepFarming(args: {
   farmSpots: Map<string, FarmSpotState>;
   spotQueues: Map<string, ItemId[]>;
   active: Map<string, FarmJob>;
-}): Array<{ sessionId: string; text: string }> {
-  const notices: Array<{ sessionId: string; text: string }> = [];
+}): Array<{ sessionId: string; text: string; cue?: "PICKUP" }> {
+  const notices: Array<{ sessionId: string; text: string; cue?: "PICKUP" }> = [];
   for (const [sessionId, job] of [...args.active.entries()]) {
     const player = args.players.get(sessionId);
     const spot = args.farmSpots.get(job.spotId);
@@ -143,7 +143,7 @@ export function stepFarming(args: {
     const itemId = queue.shift()!;
     spot.stock = queue.length;
     player.inventory.push(makeSlot(itemId));
-    notices.push({ sessionId, text: `${ITEMS[itemId].name}을(를) 획득했습니다.` });
+    notices.push({ sessionId, text: `${ITEMS[itemId].name}을(를) 획득했습니다.`, cue: "PICKUP" });
   }
   return notices;
 }

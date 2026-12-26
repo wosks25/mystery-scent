@@ -197,6 +197,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     for (const ride of arrived) this.announceElevator(ride.sessionId, ride.floor, ride.x, ride.y);
     for (const note of stepFarming({ now, players: this.state.players, farmSpots: this.state.farmSpots, spotQueues: this.spotQueues, active: this.farmJobs })) {
       this.sockets.get(note.sessionId)?.send("notice", { text: note.text });
+      if (note.cue) this.sockets.get(note.sessionId)?.send("sfx", { cue: note.cue });
     }
     for (const alert of stepHazards({ state: this.state, now, poisons: ctx.poisons, bombs: ctx.bombs })) this.broadcastSound(alert);
     for (const note of stepBloodPuddles(this.state.players.values(), this.state.corpses.values(), ctx.hadBloodEver, ctx.bloodGrace, now)) {
@@ -498,7 +499,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       const text = formatAlert(alert, player.profileReady && player.job === "REPORTER");
       const socket = this.sockets.get(player.sessionId);
       socket?.send("chat", { channel: "SYSTEM", sender: "알림", text, at: Date.now() });
-      socket?.send("sound", { kind: alert.kind, sameFloor: player.floor === alert.floor });
+      socket?.send("sound", { kind: alert.kind, sameFloor: player.floor === alert.floor, female: alert.female });
     }
   }
 

@@ -38,7 +38,7 @@ export function stepBracelets(ctx: RoomContext, now: number): Outbound[] {
     b.nextAt = now + BRACELET_INTERVAL_MS;
     const target = ctx.state.players.get(b.targetId) as PlayerState;
     const where = target.isAlive ? zoneLabel(target.floor as FloorId, target.x, target.y) : "신호 끊김(사망)";
-    out.push(clueOut(b.ownerId, `[전자팔찌] ${displayName(target)}: ${where}`, now));
+    out.push(clueOut(b.ownerId, `[전자팔찌] ${displayName(target)}: ${where}`, now, true));
   }
   return out;
 }

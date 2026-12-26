@@ -7,7 +7,7 @@ import { useOnBody, useOnCorpse } from "./InvestigationSystem";
 import { useBracelet } from "./BodyStateSystem";
 import { useIce } from "./IceFuseSystem";
 import { toggleRaincoat } from "./ItemSystem";
-import { result, type ActionResult, type RoomContext } from "./RoomContext";
+import { result, sfxOut, type ActionResult, type RoomContext } from "./RoomContext";
 import { useMurderWeapon } from "./WeaponSystem";
 
 const CORPSE_TOOLS = new Set(["magnifier", "corpse_state", "poison_test", "evidence_bag"]);
@@ -46,6 +46,7 @@ export function dispatchItemUse(args: {
     const until = ctx.killCooldown.get(player.sessionId) ?? 0;
     const out: ActionResult["out"] = [{ to: player.sessionId, type: "killCooldown", payload: { until } }];
     if (res.stealthOffer) out.push({ to: player.sessionId, type: "stealth", payload: { offerUntil: res.stealthOffer, stealthUntil: 0 } });
+    if (res.emptied) out.push(sfxOut(player.sessionId, "EMPTY"));
     return { notice: res.notice, alerts: res.alerts, out };
   }
   if (def.id === "ice") return useIce(ctx, player, slot, now);

@@ -64,8 +64,13 @@ export function result(notice: string, out: Outbound[] = [], alerts: SoundAlert[
   return { notice, alerts, out };
 }
 
-export function clueOut(to: string, text: string, now: number): Outbound {
-  return { to, type: "clue", payload: { text, at: now } };
+export function clueOut(to: string, text: string, now: number, silent = false): Outbound {
+  return { to, type: "clue", payload: { text, at: now, silent } };
+}
+
+/** 나에게만 들리는 효과음 (파밍 성공·물소리·빈 총) */
+export function sfxOut(to: string, cue: "PICKUP" | "WATER" | "EMPTY"): Outbound {
+  return { to, type: "sfx", payload: { cue } };
 }
 
 export function displayName(p: { characterName: string; nickname: string }): string {

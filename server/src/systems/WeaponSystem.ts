@@ -41,6 +41,8 @@ export interface PendingPoison {
 export interface SoundAlert {
   kind: "GUNSHOT" | "EXPLOSION" | "SCREAM";
   floor: FloorId;
+  /** 비명: 죽은 사람이 여성인지 */
+  female?: boolean;
 }
 
 export interface WeaponActionResult {
@@ -48,6 +50,8 @@ export interface WeaponActionResult {
   alerts: SoundAlert[];
   /** 은신 선택 기회가 생기면 마감 시각 */
   stealthOffer?: number;
+  /** 총을 다 써서 비었을 때 (빈 총 '틱' 소리) */
+  emptied?: boolean;
 }
 
 const fail = (notice: string): WeaponActionResult => ({ notice, alerts: [] });
@@ -182,7 +186,7 @@ export function useMurderWeapon(args: {
     sound = "SILENT";
     extra += " 소음기로 총성을 막았습니다.";
   }
-  if (sound !== "SILENT") alerts.push({ kind: sound, floor: actor.floor as FloorId });
+  if (sound !== "SILENT") alerts.push({ kind: sound, floor: actor.floor as FloorId, female: corpse.gender === "FEMALE" });
 
   // 살인 후 선택 은신: 둔기·교살·총기(석궁 포함)
   let stealthOffer: number | undefined;
@@ -190,7 +194,7 @@ export function useMurderWeapon(args: {
     stealthOffer = now + STEALTH_OFFER_MS;
     ctx.stealthOffers.set(actor.sessionId, stealthOffer);
   }
-  return { notice: `${target.name}을(를) ${def.name}(으)로 살해했습니다.${extra}`, alerts, stealthOffer };
+  return { notice: `${target.name}을(를) ${def.name}(으)로 살해했습니다.${extra}`, alerts, stealthOffer, emptied: def.family === "FIREARM" && depleted };
 }
 
 /** 사용 횟수를 1 줄이고, 다 쓰면 가방에서 빼고 true */

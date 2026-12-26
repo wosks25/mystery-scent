@@ -12,7 +12,12 @@ export const SFX_GROUPS = {
   // gun_shot_02 는 5초짜리(재장전 포함)라 쓰지 않는다.
   gunshot: ["gun_shot_01", "gun_shot_03"],
   explosion: ["explosion_bomb"],
-  scream: ["scream_female", "scream_male"],
+  screamFemale: ["scream_female"],
+  screamMale: ["scream_male"],
+  pickup: ["item_pickup"],
+  result: ["investigate_result"],
+  water: ["water_wash"],
+  empty: ["gun_empty_click"],
   blood: ["blood"],
   elevator: ["elevator"],
 } as const;
@@ -20,7 +25,7 @@ type SfxKey = keyof typeof SFX_GROUPS;
 export const SFX: readonly string[] = Object.values(SFX_GROUPS).flat();
 
 /** 팩 README 권장 채널 음량 배율 */
-const VOL = { step: 0.35, door: 0.65, gunshot: 0.9, explosion: 0.9, scream: 0.85 } as const;
+const VOL = { step: 0.35, door: 0.65, gunshot: 0.9, explosion: 0.9, scream: 0.85, item: 0.7, empty: 0.9 } as const;
 
 const MUTE_KEY = "mystery-scent:muted";
 /** 이 거리 밖의 발소리·문소리는 들리지 않는다 (시야 반경과 비슷) */
@@ -86,9 +91,17 @@ export class SoundFx {
     else if (message.kind === "SCREAM") {
       // 칼·둔기 살인: 피 튀는 소리 직후 비명
       this.play("blood", 0.8 * far, 0.95 + Math.random() * 0.1);
-      this.scene.time.delayedCall(160, () => this.play("scream", VOL.scream * far, 0.94 + Math.random() * 0.12));
+      this.scene.time.delayedCall(160, () => this.play(message.female ? "screamFemale" : "screamMale", VOL.scream * far, 0.94 + Math.random() * 0.12));
     }
     else this.play("elevator", 0.5);
+  }
+
+  /** 나에게만 들리는 소리: 파밍 성공·조사 결과·물소리·빈 총 */
+  onCue(cue: "PICKUP" | "RESULT" | "WATER" | "EMPTY"): void {
+    if (cue === "PICKUP") this.play("pickup", VOL.item);
+    else if (cue === "RESULT") this.play("result", VOL.item);
+    else if (cue === "WATER") this.play("water", VOL.item);
+    else this.play("empty", VOL.empty);
   }
 
   /**

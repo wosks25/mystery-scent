@@ -14,6 +14,7 @@ import type {
   PlayerKillMode,
   RoomView,
   SoundMessage,
+  SfxCueMessage,
   SurveillanceMessage,
 } from "@mystery/shared";
 
@@ -53,6 +54,7 @@ export interface BusEvents {
   killCooldown: KillCooldownMessage;
   stealth: StealthMessage;
   sound: SoundMessage;
+  sfx: SfxCueMessage;
   /** 효과음 켜기/끄기 (설정은 이 브라우저에 저장) */
   "ui:muted": boolean;
   "net:status": { status: "idle" | "connecting" | "inroom" | "error"; error?: string };

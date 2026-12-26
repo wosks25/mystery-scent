@@ -209,6 +209,8 @@ export interface MyBombMessage {
 export interface ClueMessage {
   text: string;
   at: number;
+  /** true 면 알림 소리를 내지 않는다 (전자팔찌 정기 기록 등) */
+  silent?: boolean;
 }
 
 export interface FriskResultMessage {
@@ -251,6 +253,13 @@ export interface SoundMessage {
   kind: "GUNSHOT" | "EXPLOSION" | "SCREAM" | "ELEVATOR";
   /** 같은 층에서 난 소리인지 (다른 층이면 작게 들린다) */
   sameFloor: boolean;
+  /** 비명: 죽은 사람이 여성이면 true (여자·남자 비명 구분) */
+  female?: boolean;
+}
+
+/** 나에게만 들리는 효과음 신호 (파밍 성공, 물소리, 빈 총) */
+export interface SfxCueMessage {
+  cue: "PICKUP" | "WATER" | "EMPTY";
 }
 
 export interface ChatMessage {

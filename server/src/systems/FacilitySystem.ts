@@ -11,7 +11,7 @@ import {
 import type { ItemSlotState, PlayerState } from "../schema/GameState";
 import { breakerLabel, clearIce } from "./IceFuseSystem";
 import { consume } from "./InvestigationSystem";
-import { result, type ActionResult, type RoomContext } from "./RoomContext";
+import { result, sfxOut, type ActionResult, type RoomContext } from "./RoomContext";
 
 export const FUSE_COOLDOWN_MS = 90000;
 export const SURVEILLANCE_MS = 5000;
@@ -47,7 +47,7 @@ export function useWasher(ctx: RoomContext, player: PlayerState, now: number): A
   ctx.wetLeft.set(player.sessionId, WET_DRY_MS);
   ctx.laundryLog.push(now);
   const text = dirty ? "옷을 세탁해 혈흔을 지웠습니다." : "세탁기를 돌렸습니다. 지울 혈흔은 없었습니다.";
-  return result(`${text} 옷이 젖었습니다. (야외에서 더 빨리 마릅니다)${history}`);
+  return result(`${text} 옷이 젖었습니다. (야외에서 더 빨리 마릅니다)${history}`, [sfxOut(player.sessionId, "WATER")]);
 }
 
 /** 1층 관리실 세면대: 흙 세척. 옷은 젖지 않는다. */
@@ -57,7 +57,7 @@ export function useSink(ctx: RoomContext, player: PlayerState): ActionResult {
   if (!near(player, "sink")) return result("세면대에 더 가까이 가야 합니다.");
   const had = player.hasMud;
   player.hasMud = false;
-  return result(had ? "신발과 옷의 흙을 씻어냈습니다." : "씻을 흙이 없습니다.");
+  return result(had ? "신발과 옷의 흙을 씻어냈습니다." : "씻을 흙이 없습니다.", had ? [sfxOut(player.sessionId, "WATER")] : []);
 }
 
 /** 옥상 504호 배전반: 살인마 전용 정전 (실내 1~4층만 암전). 누군가 차단기를 올릴 때까지 유지된다. */
