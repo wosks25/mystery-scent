@@ -70,6 +70,9 @@ export interface BusEvents {
   "ui:start": null;
   "ui:chat": { text: string };
   "ui:rename": { nickname: string };
+  /** 살인마 지도: 열면 NPC 실시간 위치 받기 시작 */
+  "ui:radar": { on: boolean };
+  radar: { npcs: { id: string; floor: string; x: number; y: number }[] };
   "ui:setAlive": { alive: boolean };
   "ui:leave": null;
   "ui:travel": { portalId: string; destFloor: FloorId };

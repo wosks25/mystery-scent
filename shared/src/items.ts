@@ -12,12 +12,22 @@ export const CLOSE_SHOT_RANGE = 180;
 export const SNIPE_RANGE = 600;
 export const SNIPE_CHANCE_CORRIDOR = 0.5;
 export const SNIPE_CHANCE_OUTDOOR = 1 / 3;
-/** 총기 빗나감: 권총 사거리(340px)에서 남성 30%. 거리에 비례하고 여성은 2배. 최대 90%. */
-export const GUN_MISS_AT_RANGE = 0.3;
-export const GUN_MISS_MAX = 0.9;
-export function gunMissChance(distance: number, female: boolean): number {
-  const base = Math.max(0, distance) / RANGED_RANGE * GUN_MISS_AT_RANGE;
-  return Math.min(GUN_MISS_MAX, base * (female ? 2 : 1));
+/**
+ * 총기 명중률 = 직업·성별 기본 명중률 × 거리 보정.
+ * 기본: 군인 저격·일반 90% / 경찰 저격 80%·일반 90% / 그 밖의 남성 일반 90%·저격 50% / 그 밖의 여성 10%.
+ * 거리 보정: 사거리 끝(일반 340px, 저격 600px)에 가까울수록 최대 30%까지 깎인다.
+ */
+export const GUN_DISTANCE_PENALTY = 0.3;
+export function gunBaseChance(job: string, female: boolean, sniping: boolean): number {
+  if (job === "SOLDIER") return 0.9;
+  if (job === "POLICE") return sniping ? 0.8 : 0.9;
+  if (female) return 0.1;
+  return sniping ? 0.5 : 0.9;
+}
+export function gunHitChance(distance: number, job: string, female: boolean, sniping: boolean): number {
+  const range = sniping ? SNIPE_RANGE : RANGED_RANGE;
+  const falloff = 1 - GUN_DISTANCE_PENALTY * Math.min(1, Math.max(0, distance) / range);
+  return gunBaseChance(job, female, sniping) * falloff;
 }
 /** 저격 실패 시 강제 알리바이 타이머 (그동안 살해 불가) */
 export const ALIBI_TIMER_MS = 120_000;

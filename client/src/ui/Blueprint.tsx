@@ -11,6 +11,7 @@ import {
   type FloorId,
   type MapId,
 } from "@mystery/shared";
+import { eventBus } from "../bridge/EventBus";
 import { useBackdropClose } from "./useBackdropClose";
 import { useViewport } from "./useViewport";
 
@@ -20,6 +21,8 @@ interface BlueprintProps {
   mapId: MapId;
   /** 내 위치 (지금 층에서만 표시) */
   me?: { x: number; y: number } | null;
+  /** 살인마면 NPC 전원의 실시간 위치를 지도에 표시한다 */
+  killer?: boolean;
   onClose: () => void;
 }
 
@@ -68,7 +71,9 @@ function marksOf(floors: FloorId[]): Mark[] {
   return list;
 }
 
-export function Blueprint({ floor, mapId, me, onClose }: BlueprintProps) {
+type RadarNpc = { id: string; floor: string; x: number; y: number };
+
+export function Blueprint({ floor, mapId, me, killer = false, onClose }: BlueprintProps) {
   const backdrop = useBackdropClose(onClose);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const floors = useMemo(() => {
@@ -79,6 +84,20 @@ export function Blueprint({ floor, mapId, me, onClose }: BlueprintProps) {
   const allMarks = useMemo(() => marksOf(floors), [floors]);
   const marks = allMarks.filter((m) => m.floor === shown);
   const { w: viewW } = useViewport();
+  const [radar, setRadar] = useState<RadarNpc[]>([]);
+
+  // 살인마: 지도를 열어 둔 동안만 서버에서 NPC 위치를 0.5초마다 받는다
+  useEffect(() => {
+    if (!killer) return;
+    const off = eventBus.on("radar", (m) => setRadar(m.npcs));
+    eventBus.emit("ui:radar", { on: true });
+    return () => {
+      off();
+      eventBus.emit("ui:radar", { on: false });
+    };
+  }, [killer]);
+  const radarHere = radar.filter((n) => n.floor === shown);
+  const radarCount = (id: FloorId) => radar.filter((n) => n.floor === id).length;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -114,8 +133,9 @@ export function Blueprint({ floor, mapId, me, onClose }: BlueprintProps) {
     }
     // 중요 시설은 크게 강조
     for (const mark of marks) highlight(ctx, mark);
+    for (const npc of radarHere) npcDot(ctx, npc.x, npc.y);
     if (me && shown === floor) meDot(ctx, me.x, me.y);
-  }, [shown, marks, me, floor, viewW]);
+  }, [shown, marks, me, floor, viewW, radarHere]);
 
   // 시설이 어느 층에 있는지 한눈에: 누르면 그 층으로 간다
   const summary = ORDER.map((kind) => ({
@@ -143,6 +163,7 @@ export function Blueprint({ floor, mapId, me, onClose }: BlueprintProps) {
                 className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${active ? "border-sky-400 bg-sky-500/20 text-sky-100" : "border-slate-700 bg-slate-950 text-slate-300 hover:border-sky-600"}`}
               >
                 {here && "📍 "}{FLOOR_LABEL[id]}
+                {killer && radar.length > 0 && <span className="ml-1 text-rose-300">·{radarCount(id)}</span>}
               </button>
             );
           })}
@@ -167,6 +188,9 @@ export function Blueprint({ floor, mapId, me, onClose }: BlueprintProps) {
             </span>
           ))}
         </div>
+        {killer && (
+          <p className="mt-1.5 text-[11px] font-bold text-rose-300">🔴 살인마 전용: 빨간 점이 NPC의 실시간 위치입니다. 층 버튼 옆 숫자는 그 층의 NPC 수입니다. ({radar.length}명)</p>
+        )}
         <p className="mt-1.5 text-[11px] text-slate-500">층 버튼을 눌러 다른 층과 야외를 볼 수 있습니다. 📍는 지금 내가 있는 층입니다. 다른 사람의 위치는 나오지 않습니다.</p>
       </div>
     </div>
@@ -225,6 +249,18 @@ function highlight(ctx: CanvasRenderingContext2D, mark: Mark) {
   ctx.fillStyle = color;
   ctx.textAlign = "left";
   ctx.fillText(mark.label, lx + 7 * k, ly + h / 2 + 1);
+  ctx.restore();
+}
+
+function npcDot(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.fillStyle = "#ef4444";
+  ctx.strokeStyle = "#fff1f2";
+  ctx.lineWidth = 2 * K;
+  ctx.beginPath();
+  ctx.arc(x * SCALE, y * SCALE, 8 * K, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
 

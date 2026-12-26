@@ -144,6 +144,8 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:start", () => next.send("start")));
   offs.push(eventBus.on("ui:chat", ({ text }) => next.send("chat", { text })));
   offs.push(eventBus.on("ui:rename", ({ nickname }) => next.send("rename", { nickname })));
+  offs.push(eventBus.on("ui:radar", ({ on }) => next.send("radar", { on })));
+  offs.push(next.onMessage("radar", (m: { npcs: { id: string; floor: string; x: number; y: number }[] }) => eventBus.emit("radar", m)));
   offs.push(eventBus.on("ui:setAlive", ({ alive }) => next.send("debugSetAlive", { alive })));
   offs.push(eventBus.on("ui:travel", ({ portalId, destFloor }) => next.send("travel", { portalId, destFloor })));
   offs.push(eventBus.on("ui:farm", ({ spotId }) => next.send("farm", { spotId })));

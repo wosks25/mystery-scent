@@ -4,7 +4,7 @@ import {
   FLOOR_LABEL,
   ITEMS,
   KILL_COOLDOWN_MS,
-  gunMissChance,
+  gunHitChance,
   STEALTH_OFFER_MS,
   hasLineOfSight,
   isItemId,
@@ -139,15 +139,15 @@ export function useMurderWeapon(args: {
   const silenced = def.family === "FIREARM" && hasItem(actor, "silencer");
   const depleted = consumeSlot(actor, slotIndex);
 
-  // 총기(석궁 포함): 멀수록 빗나갈 확률이 오르고 여성은 2배. 빗나가도 총성은 모두에게 들린다.
+  // 총기(석궁 포함): 직업·성별 기본 명중률에 거리 보정. 빗나가도 총성은 모두에게 들린다.
   if (def.family === "FIREARM") {
-    const miss = gunMissChance(distance, actor.gender === "FEMALE");
-    if (rng() < miss) {
+    const hit = gunHitChance(distance, actor.job, actor.gender === "FEMALE", sniping);
+    if (rng() >= hit) {
       startCooldown(sniping ? ALIBI_TIMER_MS : undefined);
       const alerts: SoundAlert[] = def.sound === "SILENT" || silenced || !def.sound ? [] : [{ kind: def.sound as SoundAlert["kind"], floor: actor.floor as FloorId }];
-      const pct = Math.round(miss * 100);
+      const pct = Math.round(hit * 100);
       const tail = sniping ? " 살인으로 인정되지 않고 120초 알리바이 타이머가 시작됩니다." : "";
-      return { notice: `빗나갔습니다! (빗나갈 확률 ${pct}%)${tail}`, alerts, emptied: depleted };
+      return { notice: `빗나갔습니다! (명중률 ${pct}%)${tail}`, alerts, emptied: depleted };
     }
   }
   startCooldown();

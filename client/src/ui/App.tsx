@@ -271,6 +271,7 @@ export function App() {
           floor={me?.floor ?? "FLOOR_1"}
           mapId={room?.mapId ?? "MANSION"}
           me={me ? { x: me.x, y: me.y } : null}
+          killer={identity?.isKiller === true && room?.phase !== "LOBBY"}
           onClose={() => setBlueprintOpen(false)}
         />
       )}

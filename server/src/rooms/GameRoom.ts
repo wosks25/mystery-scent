@@ -25,6 +25,7 @@ import { forgetClues } from "../systems/CorpseSystem";
 import { initDoors, moveBlockers, openDoorsNear, sightBlockers, stepAutoDoors } from "../systems/DoorSystem";
 import { useBreaker, useFuse, useSink, useWasher } from "../systems/FacilitySystem";
 import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
+import { stepRadar } from "../systems/RadarSystem";
 import { giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
 import { replyCoop } from "../systems/FriskSystem";
 import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
@@ -72,6 +73,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   private killerTimer?: { clear: () => void };
   /** 이번 판 살인마 (살인마 통보 3초 전에도 알고 있도록 배정 때 기록) */
   private assignedKiller = "";
+  private radarWatchers = new Set<string>();
+  private radarAt = { value: 0 };
 
   onCreate(options: JoinOptions) {
     const code = String(options.code ?? "").trim().toUpperCase();
@@ -110,6 +113,11 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage("setKillMode", (c, m: Msg) => this.handleSetKillMode(c, m?.mode));
     this.onMessage("start", (c) => this.handleStart(c));
     this.onMessage("chat", (c, m: Msg) => this.handleChat(c, m?.text));
+    // 살인마 지도: 열면 NPC 실시간 위치를 받는다 (살인마인지는 stepRadar가 확인)
+    this.onMessage("radar", (c, m: Msg) => {
+      if ((m as { on?: unknown } | null)?.on === true) this.radarWatchers.add(c.sessionId);
+      else this.radarWatchers.delete(c.sessionId);
+    });
     this.onMessage("rename", (c, m: Msg) => this.handleRename(c, m?.nickname));
     this.onMessage("debugSetAlive", (c, m: Msg) => this.handleDebugAlive(c, m?.alive));
     this.onMessage("travel", (c, m: Msg) => this.handleTravel(c, m?.portalId, m?.destFloor));
@@ -162,6 +170,7 @@ export class GameRoom extends Room<{ state: GameState }> {
   }
 
   onLeave(client: Client) {
+    this.radarWatchers.delete(client.sessionId);
     const id = client.sessionId;
     // 살인마가 나가거나 연결이 끊기면 그 자리에서 시민 승리
     const inGame = this.state.phase === "PLAYING" || this.state.phase === "DEDUCTION";
@@ -220,6 +229,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepIce(ctx, now);
     stepDrying(ctx, dt * 1000);
     for (const msg of stepBracelets(ctx, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
+    for (const msg of stepRadar(ctx, this.radarWatchers, now, this.radarAt)) this.sockets.get(msg.to)?.send("radar", { npcs: msg.npcs });
     checkWin(ctx, now);
     // 시야 계산(레이캐스트)은 비싸서 2틱(100ms)마다 한다. VISION_MARGIN 여유로 시야 가장자리 지연을 덮는다.
     this.viewTick = (this.viewTick + 1) % VIEW_EVERY_TICKS;
