@@ -259,17 +259,17 @@ const mid = (floor: FloorId, name: string, dx = 0, dy = 0): SpawnPoint => {
 };
 
 export const SAJOE_NPCS: NpcDef[] = [
-  { id: "s-n1", gender: "FEMALE", name: "양호 선생님", patrol: false, ...mid("S_F1", "양호실", -40, 60) },
+  { id: "s-n1", gender: "FEMALE", name: "양호 선생님", patrol: false, ...mid("S_F1", "양호실", -3, -38) },
   { id: "s-n2", gender: "MALE", name: "현관 당직 교사", patrol: false, ...mid("S_F1", "1층 홀", 0, -60) },
   { id: "s-n3", gender: "MALE", name: "학생부장", patrol: false, ...mid("S_F1", "생활지도부실", 0, 0) },
   { id: "s-n4", gender: "FEMALE", name: "매점 아주머니", patrol: false, ...mid("S_F2", "매점", 0, -110) },
-  { id: "s-n5", gender: "FEMALE", name: "화장실 청소부", patrol: false, ...mid("S_F2", "2층 화장실", -60, 40) },
+  { id: "s-n5", gender: "FEMALE", name: "화장실 청소부", patrol: false, ...mid("S_F2", "2층 화장실", 1, -38) },
   { id: "s-n6", gender: "FEMALE", name: "가사 선생님", patrol: false, ...mid("S_F2", "가사실", 0, 30) },
-  { id: "s-n7", gender: "MALE", name: "성적 담당 교사", patrol: false, ...mid("S_F3", "성적처리실", 0, 40) },
+  { id: "s-n7", gender: "MALE", name: "성적 담당 교사", patrol: false, ...mid("S_F3", "성적처리실", -1, -38) },
   { id: "s-n8", gender: "FEMALE", name: "2-2 반장", patrol: false, ...mid("S_F3", "2-2", 0, -150) },
-  { id: "s-n9", gender: "MALE", name: "2-5 지각생", patrol: false, ...mid("S_F3", "2-5", 0, -150) },
+  { id: "s-n9", gender: "MALE", name: "2-5 지각생", patrol: false, ...mid("S_F3", "2-5", 3, 34) },
   { id: "s-n10", gender: "FEMALE", name: "음악 선생님", patrol: false, ...mid("S_F4", "음악실", -120, 60) },
-  { id: "s-n11", gender: "FEMALE", name: "3-5 자습생", patrol: false, ...mid("S_F4", "3-5", 0, 150) },
+  { id: "s-n11", gender: "FEMALE", name: "3-5 자습생", patrol: false, ...mid("S_F4", "3-5", 4, -38) },
   { id: "s-n12", gender: "MALE", name: "체육 선생님", patrol: false, floor: "S_OUT", x: 700, y: 700 },
   { id: "s-n13", gender: "FEMALE", name: "도서부 학생", patrol: false, ...mid("S_OUT", "도서실", 0, 120) },
   {
