@@ -143,6 +143,7 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:setKillMode", (mode) => next.send("setKillMode", { mode })));
   offs.push(eventBus.on("ui:start", () => next.send("start")));
   offs.push(eventBus.on("ui:chat", ({ text }) => next.send("chat", { text })));
+  offs.push(eventBus.on("ui:rename", ({ nickname }) => next.send("rename", { nickname })));
   offs.push(eventBus.on("ui:setAlive", ({ alive }) => next.send("debugSetAlive", { alive })));
   offs.push(eventBus.on("ui:travel", ({ portalId, destFloor }) => next.send("travel", { portalId, destFloor })));
   offs.push(eventBus.on("ui:farm", ({ spotId }) => next.send("farm", { spotId })));

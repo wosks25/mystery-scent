@@ -108,6 +108,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage("setKillMode", (c, m: Msg) => this.handleSetKillMode(c, m?.mode));
     this.onMessage("start", (c) => this.handleStart(c));
     this.onMessage("chat", (c, m: Msg) => this.handleChat(c, m?.text));
+    this.onMessage("rename", (c, m: Msg) => this.handleRename(c, m?.nickname));
     this.onMessage("debugSetAlive", (c, m: Msg) => this.handleDebugAlive(c, m?.alive));
     this.onMessage("travel", (c, m: Msg) => this.handleTravel(c, m?.portalId, m?.destFloor));
     this.onMessage("farm", (c, m: Msg) => this.handleFarm(c, m?.spotId));
@@ -417,6 +418,21 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.state.killWinDeaths = killWinDeathsFor(ids.length);
     void this.lock();
     this.sendSystem(`게임이 시작되었습니다. 규칙: ${killModeLabel(this.state.playerKillMode as PlayerKillMode)}`);
+  }
+
+  /** 방 안에서 닉네임 바꾸기. 게임 중에는 누가 누구인지 헷갈리지 않게 막는다. */
+  private handleRename(client: Client, raw: unknown) {
+    const player = this.state.players.get(client.sessionId);
+    if (!player) return;
+    if (this.state.phase === "PLAYING" || this.state.phase === "DEDUCTION") {
+      client.send("notice", { text: "게임 중에는 닉네임을 바꿀 수 없습니다. 로비에서 바꿔 주세요." });
+      return;
+    }
+    const next = sanitizeNickname(raw);
+    if (next === player.nickname) return;
+    const before = player.nickname;
+    player.nickname = next;
+    this.sendSystem(`${before}님이 닉네임을 ${next}(으)로 바꿨습니다.`);
   }
 
   private handleChat(client: Client, raw: unknown) {

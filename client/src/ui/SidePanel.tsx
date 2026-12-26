@@ -21,6 +21,57 @@ interface SidePanelProps {
 
 const NICK_KEY = "mystery-scent:nickname";
 
+/** 방 안에서 닉네임 바꾸기 (로비·결과 화면에서만) */
+function RenameBox({ current }: { current: string }) {
+  const [draft, setDraft] = useState(current);
+  const [editing, setEditing] = useState(false);
+  const submit = () => {
+    const name = draft.trim();
+    if (name && name !== current) {
+      saveNickname(name);
+      eventBus.emit("ui:rename", { nickname: name });
+    }
+    setEditing(false);
+  };
+  if (!editing) {
+    return (
+      <div className="flex items-center justify-between rounded-xl border border-slate-700 bg-slate-950 px-3 py-2">
+        <span className="text-xs text-slate-400">
+          내 닉네임 <strong className="ml-1 text-sm text-white">{current}</strong>
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(current);
+            setEditing(true);
+          }}
+          className="rounded-lg bg-slate-700 px-2.5 py-1 text-[11px] font-bold text-white"
+        >
+          이름 바꾸기
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex gap-2 rounded-xl border border-amber-500/60 bg-slate-950 p-2">
+      <input
+        autoFocus
+        value={draft}
+        maxLength={10}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") submit();
+          if (event.key === "Escape") setEditing(false);
+        }}
+        className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-white outline-none"
+      />
+      <button type="button" onClick={submit} className="rounded-lg bg-amber-500 px-3 text-xs font-extrabold text-slate-950">
+        저장
+      </button>
+    </div>
+  );
+}
+
 function savedNickname(): string {
   try {
     return localStorage.getItem(NICK_KEY)?.trim() ?? "";
@@ -51,7 +102,11 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
     saveNickname(value);
   };
   // 초대 링크(?join=코드)로 들어오면 코드를 미리 채운다
-  const [invited] = useState(inviteCodeFromUrl);
+  const [invited, setInvited] = useState(inviteCodeFromUrl);
+  // 초대받은 방에 들어가면 안내를 지운다 (나중에 나가서 메인으로 와도 다시 뜨지 않게)
+  useEffect(() => {
+    if (status === "inroom") setInvited("");
+  }, [status]);
   const [code, setCode] = useState(invited);
   const joinInvite = (name: string) => {
     if (!name.trim()) return;
@@ -60,11 +115,10 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
     saveNickname(name.trim());
     eventBus.emit("ui:join", { nickname: name.trim(), code: invited });
   };
-  // 초대 링크: 전에 쓴 닉네임이 있으면 링크를 열자마자 바로 참가한다
+  // 초대 링크: 링크를 열자마자 바로 참가한다. 닉네임은 전에 쓴 것, 없으면 임시 이름(방에서 바꿀 수 있음).
   useEffect(() => {
     if (!invited || autoJoined || status !== "idle") return;
-    const name = savedNickname();
-    if (!name) return;
+    const name = savedNickname() || `손님${Math.floor(10 + Math.random() * 90)}`;
     // 네트워크 연결 준비(App 쪽 효과)가 끝난 뒤에 참가 요청을 보낸다
     const timer = window.setTimeout(() => joinInvite(name), 100);
     return () => window.clearTimeout(timer);
@@ -84,26 +138,17 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
               <div className="space-y-2 rounded-xl border border-indigo-500/70 bg-indigo-950/60 p-3">
                 <p className="text-xs font-bold text-indigo-100">
                   초대받은 방 <span className="font-mono tracking-widest text-amber-300">{invited}</span>
+                  {status === "error" ? "에 들어가지 못했습니다." : "에 들어가는 중…"}
                 </p>
-                <input
-                  autoFocus
-                  value={nickname}
-                  maxLength={10}
-                  placeholder="내 닉네임"
-                  onChange={(event) => setNickname(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") joinInvite(nickname);
-                  }}
-                  className="w-full rounded-lg border border-indigo-400/60 bg-slate-950 px-3 py-2 text-sm text-white outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={status === "connecting" || !nickname.trim()}
-                  onClick={() => joinInvite(nickname)}
-                  className="w-full rounded-xl bg-indigo-500 py-2.5 text-sm font-extrabold text-white disabled:opacity-50"
-                >
-                  이 닉네임으로 바로 참가
-                </button>
+                {status === "error" && (
+                  <button
+                    type="button"
+                    onClick={() => joinInvite(nickname)}
+                    className="w-full rounded-xl bg-indigo-500 py-2.5 text-sm font-extrabold text-white"
+                  >
+                    다시 시도
+                  </button>
+                )}
               </div>
             )}
             <label className="block text-[11px] text-slate-400">
@@ -154,6 +199,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
 
         {inRoom && (
           <>
+            {me && !playing && <RenameBox current={me.nickname} />}
             <section>
               <h2 className="mb-2 text-xs font-bold text-slate-400">입장 {room.players.length}/6</h2>
               <ul className="flex flex-wrap gap-1.5">

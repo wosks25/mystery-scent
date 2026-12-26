@@ -69,6 +69,7 @@ export interface BusEvents {
   "ui:setKillMode": PlayerKillMode;
   "ui:start": null;
   "ui:chat": { text: string };
+  "ui:rename": { nickname: string };
   "ui:setAlive": { alive: boolean };
   "ui:leave": null;
   "ui:travel": { portalId: string; destFloor: FloorId };

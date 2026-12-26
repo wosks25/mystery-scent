@@ -96,8 +96,10 @@ export function clearInviteFromUrl(): void {
 export function inviteLink(code: string): string {
   const url = new URL(window.location.origin + window.location.pathname);
   url.searchParams.set("join", code);
+  // 서버를 항상 적어 보낸다. 기본 서버면 "default" — 받는 사람 브라우저에 예전 서버 주소(꺼진 내 PC 터널 등)가
+  // 기억돼 있어도 그것을 지우고 방장과 같은 서버로 접속한다. (예전에 "Load failed" 가 났던 원인)
   const custom = customServer();
-  if (custom && custom !== defaultServer()) url.searchParams.set("server", custom);
+  url.searchParams.set("server", custom && custom !== defaultServer() ? custom : "default");
   return url.toString();
 }
 
