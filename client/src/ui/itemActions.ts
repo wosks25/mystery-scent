@@ -12,12 +12,12 @@ import {
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
 
 /** 가방·퀵슬롯이 함께 쓰는 아이템 사용 규칙 */
-export const CORPSE_TOOLS = new Set(["magnifier", "corpse_state", "poison_test", "evidence_bag"]);
+export const CORPSE_TOOLS = new Set(["magnifier", "corpse_state", "poison_test", "evidence_bag", "coagulant"]);
 export const PLAYER_TOOLS = new Set(["body_check", "luminol", "frisk", "e_bracelet"]);
 /** 가방에 있기만 하면 효과가 나는 아이템 — 사용 버튼 대신 상태만 표시 */
 export const PASSIVES = new Set(["silencer", "laser_sight"]);
 /** 방 안에 설치하는 무기 (대상 없음) */
-const PLACED = new Set(["time_bomb", "remote_bomb", "dry_ice"]);
+const PLACED = new Set(["time_bomb", "remote_bomb", "dry_ice", "gas_blast", "grenade"]);
 
 export interface UseContext {
   room: RoomView;
@@ -99,7 +99,7 @@ export function blockedReason(slot: InventorySlotView, ctx: UseContext): string 
 /**
  * 아이템 사용. 대상이 필요한 도구는 선택한 대상을 쓰고,
  * 선택이 없으면 사거리 안에서 가장 가까운 대상을 자동으로 고른다 (빠른 살해).
- * 쓰레기봉투처럼 따로 골라야 하는 것은 false 를 돌려준다.
+ * 항상 true (처리됨).
  */
 export function useSlot(slot: InventorySlotView, ctx: UseContext): boolean {
   const def = itemDef(slot);
@@ -109,7 +109,6 @@ export function useSlot(slot: InventorySlotView, ctx: UseContext): boolean {
     eventBus.emit("notice", { text: reason });
     return true;
   }
-  if (def.id === "trash_bag") return false;
   if (CORPSE_TOOLS.has(def.id)) {
     const corpseId = nearestCorpse(ctx.room, ctx.me);
     if (!corpseId) eventBus.emit("notice", { text: "가까이에 조사할 시체가 없습니다." });
@@ -175,10 +174,11 @@ export function buttonLabel(itemId: string, equipped: boolean, hasRemoteBomb: bo
   if (PASSIVES.has(itemId)) return "소지 중";
   if (itemId === "button" || itemId === "empty_vial") return "증거품";
   if (itemId === "e_bracelet") return "팔찌 채우기";
-  if (itemId === "time_bomb" || itemId === "dry_ice") return "설치";
+  if (itemId === "time_bomb" || itemId === "dry_ice" || itemId === "gas_blast" || itemId === "grenade" || itemId === "camera") return "설치";
+  if (itemId === "tape") return "재생";
+  if (itemId === "coagulant") return "피 멈추기";
   if (itemId === "remote_bomb") return hasRemoteBomb ? "기폭" : "설치";
   if (CORPSE_TOOLS.has(itemId)) return itemId === "evidence_bag" ? "현장 인멸" : "시체 조사";
   if (PLAYER_TOOLS.has(itemId)) return itemId === "frisk" ? "몸수색" : "대상 검사";
-  if (itemId === "trash_bag") return "고르기";
   return "사용";
 }

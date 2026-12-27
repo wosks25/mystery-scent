@@ -79,7 +79,6 @@ export type ItemId =
   | "silencer"
   | "laser_sight"
   | "evidence_bag"
-  | "trash_bag"
   | "magnifier"
   | "corpse_state"
   | "body_check"
@@ -91,7 +90,23 @@ export type ItemId =
   | "flashlight"
   | "button"
   | "empty_vial"
-  | "ice";
+  | "ice"
+  | "fist"
+  | "hammer"
+  | "wrench"
+  | "choke"
+  | "katana"
+  | "chainsaw"
+  | "jackknife"
+  | "fishing_line"
+  | "wire"
+  | "gas_blast"
+  | "grenade"
+  | "acetylcholine"
+  | "revolver"
+  | "camera"
+  | "coagulant"
+  | "tape";
 
 export interface ItemDef {
   id: ItemId;
@@ -136,7 +151,6 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   silencer: { id: "silencer", name: "소음기", category: "MURDER_SUPPORT", uses: null, desc: "소지형 패시브: 가방에 있으면 총기 살해 시 총성이 나지 않습니다." },
   laser_sight: { id: "laser_sight", name: "레이저사이트", category: "MURDER_SUPPORT", uses: null, desc: "소지형 패시브: 직업과 무관하게 기관총·소총 장거리 저격 가능." },
   evidence_bag: { id: "evidence_bag", name: "증거인멸봉투", category: "MURDER_SUPPORT", uses: 1, desc: "시체 주변 피웅덩이와 돋보기·시체상태 단서를 지웁니다." },
-  trash_bag: { id: "trash_bag", name: "쓰레기봉투", category: "MURDER_SUPPORT", uses: 1, desc: "가방 아이템 1개(피묻은 비옷·약병·단추 포함)를 영구 삭제합니다." },
   magnifier: { id: "magnifier", name: "돋보기", category: "DEDUCTION_TOOL", uses: null, who: "경찰·탐정·의대생", desc: "시체가 놓인 현장을 살펴 흉기가 남긴 흔적을 찾습니다." },
   corpse_state: { id: "corpse_state", name: "시체상태", category: "DEDUCTION_TOOL", uses: null, who: "의사·의대생·경찰", desc: "시체의 직접 사인을 판독합니다." },
   body_check: { id: "body_check", name: "몸상태 확인", category: "DEDUCTION_TOOL", uses: 3, desc: "대상의 혈흔·흙·먼지·옷 젖음을 확인합니다(3회). 세탁한 혈흔은 안 보입니다." },
@@ -149,15 +163,32 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   button: { id: "button", name: "단추", category: "EVIDENCE", uses: null, desc: "둔기·교살 살해 때 떨어진 단추. 몸수색에 노출되는 증거품." },
   empty_vial: { id: "empty_vial", name: "약병", category: "EVIDENCE", uses: null, desc: "다 쓴 독극물 병. 몸수색에 노출되는 증거품." },
   ice: { id: "ice", name: "얼음", category: "MURDER_SUPPORT", uses: 1, desc: "살인마만 사용. 배전반(퓨즈)에 올려두면 40초 뒤 녹아 정전됩니다. 그 전에 누구든 배전반에서 치울 수 있습니다." },
+  fist: { id: "fist", name: "주먹", category: "MURDER_WEAPON", family: "BLADE", blunt: true, uses: null, causesBleeding: true, range: MELEE_RANGE, sound: "SCREAM", desc: "맨손 둔기 근접 살해(무제한). 비명·피웅덩이·혈흔, 단추 부산물. ※ 아직 게임 안에서 얻을 수 없음." },
+  hammer: { id: "hammer", name: "망치", category: "MURDER_WEAPON", family: "BLADE", blunt: true, uses: null, causesBleeding: true, range: MELEE_RANGE, sound: "SCREAM", desc: "둔기 근접 살해(무제한). 비명·피웅덩이·혈흔, 단추 부산물. ※ 아직 게임 안에서 얻을 수 없음." },
+  wrench: { id: "wrench", name: "스패너", category: "MURDER_WEAPON", family: "BLADE", blunt: true, uses: null, causesBleeding: true, range: MELEE_RANGE, sound: "SCREAM", desc: "둔기 근접 살해(무제한). 비명·피웅덩이·혈흔, 단추 부산물. ※ 아직 게임 안에서 얻을 수 없음." },
+  choke: { id: "choke", name: "손으로 목조르기", category: "MURDER_WEAPON", family: "STRANGLE", uses: null, causesBleeding: false, range: MELEE_RANGE, sound: "SILENT", desc: "무음·무혈 맨손 교살(무제한). 가방에 단추가 생깁니다. ※ 아직 게임 안에서 얻을 수 없음." },
+  katana: { id: "katana", name: "일본도", category: "MURDER_WEAPON", family: "BLADE", uses: null, causesBleeding: true, range: MELEE_RANGE, sound: "SCREAM", desc: "긴 날 근접 살해(무제한). 비명·피웅덩이·살인마 혈흔, 베인 상처. ※ 아직 게임 안에서 얻을 수 없음." },
+  chainsaw: { id: "chainsaw", name: "전기톱", category: "MURDER_WEAPON", family: "BLADE", uses: null, causesBleeding: true, range: MELEE_RANGE, sound: "SCREAM", desc: "근접 살해(무제한). 비명·피웅덩이·살인마 혈흔, 부서진 톱니가 남습니다. ※ 아직 게임 안에서 얻을 수 없음." },
+  jackknife: { id: "jackknife", name: "잭나이프", category: "MURDER_WEAPON", family: "BLADE", uses: null, causesBleeding: true, range: MELEE_RANGE, sound: "SCREAM", desc: "근접 살해(무제한). 비명·피웅덩이·살인마 혈흔, 찔린 상처. ※ 아직 게임 안에서 얻을 수 없음." },
+  fishing_line: { id: "fishing_line", name: "낚싯줄", category: "MURDER_WEAPON", family: "STRANGLE", uses: 2, causesBleeding: true, range: MELEE_RANGE, sound: "SILENT", desc: "무음 근접 교살(2회). 목이 절단되어 피웅덩이가 생깁니다. ※ 아직 게임 안에서 얻을 수 없음." },
+  wire: { id: "wire", name: "속옷와이어", category: "MURDER_WEAPON", family: "STRANGLE", uses: 1, causesBleeding: true, range: MELEE_RANGE, sound: "SILENT", desc: "무음 근접 교살(1회). 목이 절단되어 피웅덩이가 생깁니다. ※ 아직 게임 안에서 얻을 수 없음." },
+  gas_blast: { id: "gas_blast", name: "가스폭파", category: "MURDER_WEAPON", family: "EXPLOSIVE", uses: 1, causesBleeding: true, delaySec: 20, sound: "EXPLOSION", desc: "방 안에만 설치 가능. 20초 뒤 방 전체가 폭발해 안의 사람이 죽습니다. ※ 아직 게임 안에서 얻을 수 없음." },
+  grenade: { id: "grenade", name: "수류탄", category: "MURDER_WEAPON", family: "EXPLOSIVE", uses: 2, causesBleeding: true, delaySec: 5, sound: "EXPLOSION", desc: "방 안에만 설치 가능. 5초 뒤 방 전체가 폭발합니다(2회). ※ 아직 게임 안에서 얻을 수 없음." },
+  acetylcholine: { id: "acetylcholine", name: "아세틸콜린", category: "MURDER_WEAPON", family: "POISON", uses: 1, causesBleeding: false, delaySec: 10, range: MELEE_RANGE, sound: "SILENT", desc: "근접 주입 10초 뒤 사망(1회). 다 쓰면 가방에 약병이 남습니다. ※ 아직 게임 안에서 얻을 수 없음." },
+  revolver: { id: "revolver", name: "리볼버", category: "MURDER_WEAPON", family: "FIREARM", uses: 6, causesBleeding: true, range: RANGED_RANGE, sound: "GUNSHOT", desc: "원거리 즉시 살해(6회). 총성·피웅덩이. 다 쓰면 시체 옆에 버려집니다. ※ 아직 게임 안에서 얻을 수 없음." },
+  camera: { id: "camera", name: "감시카메라", category: "DEDUCTION_TOOL", uses: 1, desc: "지금 있는 자리에 몰래 설치합니다(최대 3개). 그 자리 시야 안에서 살인·독 주입·폭탄 설치가 일어나면 범인 이름이 찍혀 알려집니다." },
+  coagulant: { id: "coagulant", name: "응고제", category: "DEDUCTION_TOOL", uses: 1, desc: "피가 나는 시체에 쓰면 피웅덩이가 멎어 다가가도 피가 묻지 않습니다. (돋보기·시체상태 단서는 그대로)" },
+  tape: { id: "tape", name: "녹음테이프", category: "DEDUCTION_TOOL", uses: 1, desc: "쓰는 즉시 가짜 비명이 같은 층에 울립니다. 알리바이 만들기·시선 돌리기용." },
 };
 
 /** 시작 랜덤 도구 풀 (루미놀은 맵에 1개라 제외, 증거품 제외) */
 export const START_ITEM_POOL: ItemId[] = [
-  "pistol", "shotgun", "crossbow", "knife", "dagger", "baseball_bat", "pipe", "rope", "necktie",
+  "pistol", "machine_gun", "rifle", "shotgun", "crossbow", "knife", "dagger", "baseball_bat", "pipe", "rope", "necktie",
   "strychnine", "cyanide", "time_bomb", "dry_ice",
-  "raincoat", "raincoat", "silencer", "laser_sight", "evidence_bag", "trash_bag", "trash_bag",
+  "raincoat", "raincoat", "silencer", "laser_sight", "evidence_bag",
   "magnifier", "magnifier", "corpse_state", "body_check", "body_check", "poison_test", "frisk", "frisk",
   "e_bracelet", "surveillance", "flashlight", "flashlight",
+  "camera", "coagulant", "tape",
 ];
 
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
@@ -200,20 +231,20 @@ export interface TrashBinDef {
 
 /** 파밍 지점: 가구(furniture.ts)에 붙어 있고, 위치는 그 가구 바로 앞이다. */
 const FARM_SPOT_LIST: Array<Omit<FarmSpotDef, "x" | "y" | "floor">> = [
-  { id: "f-out-cafe", furniture: "furn-cafeteria-shelf", label: "식당 주방 선반", pool: ["knife", "raincoat", "magnifier", "trash_bag"] },
+  { id: "f-out-cafe", furniture: "furn-cafeteria-shelf", label: "식당 주방 선반", pool: ["knife", "raincoat", "magnifier"] },
   { id: "f-out-guard", furniture: "furn-guard-locker", label: "경비실 캐비닛", pool: ["pistol", "flashlight", "frisk", "silencer"] },
   { id: "f-out-coffee", furniture: "furn-coffee-shelf", label: "커피숍 창고 선반", pool: ["cyanide", "raincoat", "body_check", "necktie"] },
   { id: "f-1-101", furniture: "furn-101-dresser", label: "101호 서랍장", pool: ["dagger", "magnifier", "body_check", "raincoat"] },
   { id: "f-1-103", furniture: "furn-103-wardrobe", label: "103호 옷장", pool: ["rope", "necktie", "frisk", "flashlight"] },
-  { id: "f-1-admin", furniture: "furn-admin-cabinet", label: "관리실 보관함", pool: ["shotgun", "silencer", "surveillance", "corpse_state"] },
+  { id: "f-1-admin", furniture: "furn-admin-cabinet", label: "관리실 보관함", pool: ["shotgun", "silencer", "surveillance", "corpse_state", "camera"] },
   { id: "f-2-201", furniture: "furn-201-table", label: "201호 탁자", pool: ["crossbow", "raincoat", "magnifier", "evidence_bag"] },
-  { id: "f-2-204", furniture: "furn-204-nightstand", label: "204호 침대 옆 협탁", pool: ["strychnine", "body_check", "trash_bag", "frisk"] },
+  { id: "f-2-204", furniture: "furn-204-nightstand", label: "204호 침대 옆 협탁", pool: ["strychnine", "body_check", "frisk"] },
   { id: "f-2-store", furniture: "furn-store-crate", label: "2층 창고 상자", pool: ["pipe", "time_bomb", "remote_bomb", "raincoat"] },
   { id: "f-3-302", furniture: "furn-302-desk", label: "302호 책상", pool: ["pistol", "silencer", "surveillance", "body_check"] },
   { id: "f-3-305", furniture: "furn-305-shelf", label: "305호 선반", pool: ["rope", "raincoat", "magnifier", "flashlight"] },
-  { id: "f-3-clinic", furniture: "furn-clinic-med", label: "의무실 약장", pool: ["ttx", "strychnine", "luminol", "poison_test", "corpse_state"] },
+  { id: "f-3-clinic", furniture: "furn-clinic-med", label: "의무실 약장", pool: ["ttx", "strychnine", "luminol", "poison_test", "corpse_state", "coagulant"] },
   { id: "f-4-402", furniture: "furn-402-safe", label: "402호 금고", pool: ["shotgun", "remote_bomb", "evidence_bag", "frisk"] },
-  { id: "f-4-406", furniture: "furn-406-suitcase", label: "406호 짐가방", pool: ["knife", "cyanide", "raincoat", "trash_bag"] },
+  { id: "f-4-406", furniture: "furn-406-suitcase", label: "406호 짐가방", pool: ["knife", "cyanide", "raincoat"] },
   { id: "f-roof-501", furniture: "furn-501-toolbox", label: "501호 공구함", pool: ["pipe", "time_bomb", "crossbow", "raincoat", "luminol"] },
   ...HYANGSU_FARM,
   ...SAJOE_FARM,

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { ITEMS, bagLimit, isItemId, type IdentityMessage, type PlayerView, type RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
 import { useNow } from "./GameOverlays";
@@ -20,19 +19,9 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
   const inGame = room.phase === "PLAYING" || room.phase === "DEDUCTION";
   const now = useNow(isKiller && killReadyAt > Date.now());
   const killWait = isKiller ? Math.max(0, Math.ceil((killReadyAt - now) / 1000)) : 0;
-  const [bagUid, setBagUid] = useState<string | null>(null);
-  const pickingTrash = Boolean(bagUid && me.inventory.some((slot) => slot.uid === bagUid));
-
-  const use = (slotUid: string, itemId: string) => {
-    if (pickingTrash) {
-      if (slotUid !== bagUid) eventBus.emit("ui:useItem", { slotUid: bagUid!, targetType: "slot", targetId: slotUid });
-      setBagUid(null);
-      return;
-    }
+  const use = (slotUid: string) => {
     const slot = me.inventory.find((s) => s.uid === slotUid);
-    if (!slot) return;
-    // 쓰레기봉투는 없앨 아이템을 따로 고른다
-    if (itemId === "trash_bag" || !useSlot(slot, { room, me, isKiller, selected, hasRemoteBomb, killWait })) setBagUid(slotUid);
+    if (slot) useSlot(slot, { room, me, isKiller, selected, hasRemoteBomb, killWait });
   };
 
   return (
@@ -46,11 +35,6 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
         )}
 
       </div>
-      {pickingTrash && (
-        <p className="mb-1.5 rounded bg-amber-900/60 px-2 py-1 text-[11px] font-bold text-amber-200">
-          쓰레기봉투: 영구히 없앨 아이템을 고르세요. (봉투를 다시 누르면 취소)
-        </p>
-      )}
       {selected && (
         <p className="mb-1.5 text-[11px] text-rose-300">
           선택 대상: <strong>{selected.name}</strong> ({selected.type === "npc" ? "NPC" : "플레이어"})
@@ -82,14 +66,10 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
           const weaponBlocked = isWeapon && !isKiller;
           const isBloodyCoat = def.id === "bloody_raincoat";
           const passive = PASSIVES.has(def.id) || def.category === "EVIDENCE";
-          const canGive = isKiller && playing && selected?.type === "player" && !pickingTrash;
+          const canGive = isKiller && playing && selected?.type === "player";
           const label = slot.usesLeft >= 0 ? `${def.name} (${slot.usesLeft})` : def.name;
-          const actionText = pickingTrash
-            ? (slot.uid === bagUid ? "취소" : "버리기")
-            : buttonLabel(def.id, slot.equipped, hasRemoteBomb, weaponBlocked);
-          const disabled = pickingTrash
-            ? false
-            : passive || !me.isAlive || !inGame || weaponBlocked || isBloodyCoat || (isWeapon && (!playing || (killWait > 0 && !(def.id === "remote_bomb" && !hasRemoteBomb))));
+          const actionText = buttonLabel(def.id, slot.equipped, hasRemoteBomb, weaponBlocked);
+          const disabled = passive || !me.isAlive || !inGame || weaponBlocked || isBloodyCoat || (isWeapon && (!playing || (killWait > 0 && !(def.id === "remote_bomb" && !hasRemoteBomb))));
 
           return (
             <li key={slot.uid} className="flex items-center justify-between gap-2 rounded-lg bg-slate-900 px-2 py-1.5">
@@ -120,7 +100,7 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
               <button
                 type="button"
                 disabled={disabled}
-                onClick={() => use(slot.uid, def.id)}
+                onClick={() => use(slot.uid)}
                 className={`shrink-0 rounded px-2 py-1 text-[11px] font-bold disabled:opacity-40 ${
                   isWeapon
                     ? "bg-rose-700 text-white hover:bg-rose-600"

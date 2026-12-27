@@ -1,19 +1,28 @@
 import { INVESTIGATE_RADIUS, ITEMS, hasLineOfSight, isItemId, type FloorId } from "@mystery/shared";
 import type { PlayerState } from "../schema/GameState";
 import { sightBlockers } from "./DoorSystem";
-import { useFlashlight, useSurveillance, useTrashBag } from "./FacilitySystem";
+import { useFlashlight, useSurveillance } from "./FacilitySystem";
 import { useFrisk } from "./FriskSystem";
-import { useOnBody, useOnCorpse } from "./InvestigationSystem";
+import { consume, useOnBody, useOnCorpse } from "./InvestigationSystem";
 import { useBracelet } from "./BodyStateSystem";
+import { useCamera } from "./CameraSystem";
 import { useIce } from "./IceFuseSystem";
 import { toggleRaincoat } from "./ItemSystem";
 import { result, sfxOut, type ActionResult, type RoomContext } from "./RoomContext";
 import { useMurderWeapon } from "./WeaponSystem";
 
-const CORPSE_TOOLS = new Set(["magnifier", "corpse_state", "poison_test", "evidence_bag"]);
+const CORPSE_TOOLS = new Set(["magnifier", "corpse_state", "poison_test", "evidence_bag", "coagulant"]);
 const BODY_TOOLS = new Set(["body_check", "luminol"]);
 
 /** 아이템 사용 단일 서버 입구. 아이템 종류별 시스템으로 나눠 보낸다. */
+/** 녹음테이프: 쓰는 즉시 같은 층에 가짜 비명이 울린다 (성별은 무작위) */
+function useTape(player: PlayerState, slot: PlayerState["inventory"][number]): ActionResult {
+  consume(player, slot);
+  return result("녹음테이프를 재생했습니다. 가짜 비명이 울려 퍼집니다.", [], [
+    { kind: "SCREAM", floor: player.floor as FloorId, female: Math.random() < 0.5 },
+  ]);
+}
+
 export function dispatchItemUse(args: {
   ctx: RoomContext;
   player: PlayerState;
@@ -47,6 +56,7 @@ export function dispatchItemUse(args: {
     const out: ActionResult["out"] = [{ to: player.sessionId, type: "killCooldown", payload: { until } }];
     if (res.stealthOffer) out.push({ to: player.sessionId, type: "stealth", payload: { offerUntil: res.stealthOffer, stealthUntil: 0 } });
     if (res.emptied) out.push(sfxOut(player.sessionId, "EMPTY"));
+    if (res.out) out.push(...res.out);
     return { notice: res.notice, alerts: res.alerts, out };
   }
   if (def.id === "ice") return useIce(ctx, player, slot, now);
@@ -54,9 +64,10 @@ export function dispatchItemUse(args: {
   if (CORPSE_TOOLS.has(def.id)) return useOnCorpse(ctx, player, slot, targetType === "corpse" ? targetId : null, now);
   if (BODY_TOOLS.has(def.id)) return useOnBody(ctx, player, slot, targetType === "player" ? targetId : null, now);
   if (def.id === "frisk") return useFrisk(ctx, player, slot, targetType === "player" ? targetId : null, now);
+  if (def.id === "camera") return useCamera(ctx, player, slot);
+  if (def.id === "tape") return useTape(player, slot);
   if (def.id === "surveillance") return useSurveillance(ctx, player, slot, now);
   if (def.id === "flashlight") return useFlashlight(ctx, player, slot, now);
-  if (def.id === "trash_bag") return useTrashBag(player, slot, targetType === "slot" ? targetId : null);
   return result(`${def.name}: ${def.desc}`);
 }
 

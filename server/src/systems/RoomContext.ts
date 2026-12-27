@@ -1,5 +1,6 @@
 import type { GameState } from "../schema/GameState";
 import type { BombLedger } from "./BombSystem";
+import type { Camera } from "./CameraSystem";
 import type { PendingPoison, SoundAlert } from "./WeaponSystem";
 
 /** 특정 클라이언트에게만 보내는 메시지 */
@@ -45,6 +46,8 @@ export interface RoomContext {
   wetLeft: Map<string, number>;
   surveillanceReadyAt: Map<string, number>;
   bracelets: Bracelet[];
+  /** 설치된 감시카메라 (서버 전용) */
+  cameras: Camera[];
 }
 
 export interface Bracelet {

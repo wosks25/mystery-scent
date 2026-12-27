@@ -105,6 +105,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       wetLeft: new Map(),
       surveillanceReadyAt: new Map(),
       bracelets: [],
+      cameras: [],
     };
     this.resetWorld();
 
@@ -320,6 +321,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     state.deathCount = 0;
     for (const map of [ctx.stealthOffers, ctx.stealthUntil, ctx.stealReadyAt, ctx.wetLeft, ctx.surveillanceReadyAt]) map.clear();
     ctx.bracelets.length = 0;
+    ctx.cameras.length = 0;
     ctx.bombs.dryIce.length = 0;
     this.killerTimer?.clear();
     state.phaseEndsAt = 0;

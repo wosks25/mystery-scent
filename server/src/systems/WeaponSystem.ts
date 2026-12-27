@@ -26,7 +26,8 @@ import { killEntity, type KillTarget } from "./CorpseSystem";
 import { sightBlockers } from "./DoorSystem";
 import { makeSlot } from "./ItemSystem";
 import { canSnipe, evaluatePlayerKill, hasItem, meleeImmunity } from "./KillRuleSystem";
-import type { RoomContext } from "./RoomContext";
+import { cameraCapture } from "./CameraSystem";
+import type { Outbound, RoomContext } from "./RoomContext";
 
 export interface PendingPoison {
   targetType: "npc" | "player";
@@ -50,6 +51,8 @@ export interface WeaponActionResult {
   stealthOffer?: number;
   /** 총을 다 써서 비었을 때 (빈 총 '틱' 소리) */
   emptied?: boolean;
+  /** 감시카메라 등 특정 플레이어에게만 가는 메시지 */
+  out?: Outbound[];
 }
 
 const fail = (notice: string): WeaponActionResult => ({ notice, alerts: [] });
@@ -84,14 +87,16 @@ export function useMurderWeapon(args: {
   const def = ITEMS[slot.itemId];
   if (def.category !== "MURDER_WEAPON") return fail("살해도구가 아닙니다.");
 
-  const placing = def.id === "time_bomb" || def.id === "dry_ice" || (def.id === "remote_bomb" && !hasRemoteBomb(ctx.bombs, actor.sessionId));
+  const timed = def.id === "time_bomb" || def.id === "gas_blast" || def.id === "grenade";
+  const placing = timed || def.id === "dry_ice" || (def.id === "remote_bomb" && !hasRemoteBomb(ctx.bombs, actor.sessionId));
   const placeError = placing ? bombPlacementError(actor) : null;
   if (placeError) return fail(placeError);
-  if (def.id === "time_bomb") {
+  if (timed) {
     consumeSlot(actor, slotIndex);
-    const bomb = plantTimeBomb(state, ctx.bombs, actor, now + (def.delaySec ?? 20) * 1000);
+    const delay = def.delaySec ?? 20;
+    const bomb = plantTimeBomb(state, ctx.bombs, actor, now + delay * 1000);
     startCooldown();
-    return fail(`시한폭탄을 설치했습니다. 20초 후 방 안이 폭발합니다. (${FLOOR_LABEL[bomb.floor as FloorId]})`);
+    return { notice: `${def.name}을(를) 설치했습니다. ${delay}초 후 방 안이 폭발합니다. (${FLOOR_LABEL[bomb.floor as FloorId]})`, alerts: [], out: cameraCapture(ctx, actor, `${def.name}을(를) 설치`, now) };
   }
   if (def.id === "dry_ice") {
     consumeSlot(actor, slotIndex);
@@ -163,7 +168,11 @@ export function useMurderWeapon(args: {
     });
     if (depleted) actor.inventory.push(makeSlot("empty_vial"));
     const vial = depleted ? " 독을 다 써서 가방에 약병이 남았습니다." : "";
-    return fail(`${target.name}에게 ${def.name}을(를) 주입했습니다. ${delaySec}초 뒤 발현됩니다.${vial}`);
+    return {
+      notice: `${target.name}에게 ${def.name}을(를) 주입했습니다. ${delaySec}초 뒤 발현됩니다.${vial}`,
+      alerts: [],
+      out: cameraCapture(ctx, actor, `${target.name}에게 독을 주입`, now),
+    };
   }
 
   const corpse = killEntity(state, target, def.id, Boolean(def.causesBleeding), now, actor);
@@ -173,7 +182,8 @@ export function useMurderWeapon(args: {
     corpse.droppedWeapon = def.id;
     extra += ` ${def.name}을(를) 다 써서 시체 옆에 버렸습니다.`;
   }
-  if (def.blunt || def.family === "STRANGLE") {
+  // 단추는 둔기·맨손·밧줄류 교살에서만 떨어진다 (피가 나는 낚싯줄·와이어는 제외)
+  if (def.blunt || (def.family === "STRANGLE" && !def.causesBleeding)) {
     actor.inventory.push(makeSlot("button"));
     extra += " 몸싸움 중 단추가 떨어져 가방에 들어갔습니다.";
   }
@@ -196,7 +206,13 @@ export function useMurderWeapon(args: {
     stealthOffer = now + STEALTH_OFFER_MS;
     ctx.stealthOffers.set(actor.sessionId, stealthOffer);
   }
-  return { notice: `${target.name}을(를) ${def.name}(으)로 살해했습니다.${extra}`, alerts, stealthOffer, emptied: def.family === "FIREARM" && depleted };
+  return {
+    notice: `${target.name}을(를) ${def.name}(으)로 살해했습니다.${extra}`,
+    alerts,
+    stealthOffer,
+    emptied: def.family === "FIREARM" && depleted,
+    out: cameraCapture(ctx, actor, `${target.name}을(를) ${def.name}(으)로 살해`, now),
+  };
 }
 
 /** 사용 횟수를 1 줄이고, 다 쓰면 가방에서 빼고 true */

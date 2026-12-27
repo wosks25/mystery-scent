@@ -115,14 +115,3 @@ export function useFlashlight(ctx: RoomContext, player: PlayerState, slot: ItemS
     { to: player.sessionId, type: "flashlight", payload: { until: now + FLASHLIGHT_MS } },
   ]);
 }
-
-/** 쓰레기봉투: 다른 아이템 1개(피묻은 비옷 포함)를 영구 삭제 */
-export function useTrashBag(player: PlayerState, slot: ItemSlotState, targetSlotUid: unknown): ActionResult {
-  if (typeof targetSlotUid !== "string" || targetSlotUid === slot.uid) return result("버릴 아이템을 선택하세요.");
-  const index = player.inventory.findIndex((item) => item.uid === targetSlotUid);
-  if (index < 0) return result("가방에 그 아이템이 없습니다.");
-  const [removed] = player.inventory.splice(index, 1);
-  consume(player, slot);
-  const name = removed && isItemId(removed.itemId) ? ITEMS[removed.itemId as ItemId].name : "아이템";
-  return result(`${name}을(를) 쓰레기봉투에 담아 영구히 없앴습니다.`);
-}

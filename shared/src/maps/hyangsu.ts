@@ -195,7 +195,7 @@ export const HYANGSU_LANDMARKS: Array<Omit<Landmark, "x" | "y" | "floor"> & Part
 
 export const HYANGSU_FARM: Array<{ id: string; furniture: string; label: string; pool: ItemId[]; killerOnly?: boolean }> = [
   { id: "h-tool", furniture: "furn-h-toolbox", label: "창고 공구상자", pool: ["pipe", "rope", "dagger", "baseball_bat"], killerOnly: true },
-  { id: "h-desk", furniture: "furn-h-205-desk", label: "205호 책상", pool: ["surveillance", "magnifier", "evidence_bag", "pistol"] },
+  { id: "h-desk", furniture: "furn-h-205-desk", label: "205호 책상", pool: ["camera", "magnifier", "evidence_bag", "pistol"] },
   { id: "h-wardrobe", furniture: "furn-h-lobby-wardrobe", label: "2층 로비 옷장", pool: ["necktie", "raincoat"] },
   { id: "h-powder", furniture: "furn-h-powder", label: "화물칸 화약 상자", pool: ["time_bomb", "remote_bomb"] },
   { id: "h-dining", furniture: "furn-h-dining", label: "식당 식탁", pool: ["knife", "ice"] },

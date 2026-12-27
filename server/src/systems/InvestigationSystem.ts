@@ -99,7 +99,7 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
     if (!player.profileReady || player.job !== "DOCTOR") return result("독판별은 의사 전용입니다.");
     consume(player, slot);
     const weapon = clue?.weaponId;
-    const key = weapon === "cyanide" || weapon === "strychnine" || weapon === "ttx" || weapon === "dry_ice" ? weapon : "none";
+    const key = weapon === "cyanide" || weapon === "strychnine" || weapon === "ttx" || weapon === "acetylcholine" || weapon === "dry_ice" ? weapon : "none";
     const text = `[독판별] ${head}: ${POISON_TEST_TEXTS[key]}`;
     return result(text, [clueOut(player.sessionId, text, now)]);
   }
@@ -109,6 +109,13 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
     corpse.hasBloodPuddle = false;
     if (clue) clue.wiped = true;
     return result(`${head} 주변의 피웅덩이와 흔적을 지웠습니다.`);
+  }
+
+  if (slot.itemId === "coagulant") {
+    if (!corpse.hasBloodPuddle) return result(`${head}의 피는 이미 멎어 있습니다.`);
+    consume(player, slot);
+    corpse.hasBloodPuddle = false;
+    return result(`${head}에게 응고제를 사용하여 피를 멈추게 했습니다.`);
   }
 
   return result("시체에 쓸 수 없는 도구입니다.");

@@ -6,9 +6,9 @@ import { BASE_E } from "./TouchControls";
 import { touchScale, useViewport } from "./useViewport";
 import { blockedReason, giveNearby, itemDef, stealNearby, useSlot, type UseContext } from "./itemActions";
 
-/** 퀵슬롯에서 쓰기. 쓰레기봉투처럼 따로 골라야 하는 것은 가방 창으로 안내한다. */
+/** 퀵슬롯에서 쓰기 */
 function quickUse(slot: Parameters<typeof useSlot>[0], ctx: UseContext): void {
-  if (!useSlot(slot, ctx)) eventBus.emit("notice", { text: "쓰레기봉투는 가방 창에서 없앨 물건을 골라 쓰세요." });
+  useSlot(slot, ctx);
 }
 
 interface QuickBarProps {

@@ -6,7 +6,7 @@ import type { ItemId } from "./items";
  * 여러 흉기가 같은 흔적을 공유해 도구 하나로는 흉기가 확정되지 않는다.
  * 실제 문구는 investigationTexts.ts.
  */
-export type TraceKind = "gun" | "crossbow" | "blunt" | "strangle" | "blade" | "slash" | "bomb" | "none";
+export type TraceKind = "gun" | "crossbow" | "blunt" | "strangle" | "wire" | "blade" | "slash" | "saw" | "bomb" | "none";
 
 export const TRACE_KIND: Partial<Record<ItemId, TraceKind>> = {
   pistol: "gun",
@@ -16,13 +16,25 @@ export const TRACE_KIND: Partial<Record<ItemId, TraceKind>> = {
   crossbow: "crossbow",
   baseball_bat: "blunt",
   pipe: "blunt",
+  revolver: "gun",
+  fist: "blunt",
+  hammer: "blunt",
+  wrench: "blunt",
   rope: "strangle",
   necktie: "strangle",
+  choke: "strangle",
+  fishing_line: "wire",
+  wire: "wire",
   knife: "blade",
   dagger: "blade",
+  jackknife: "blade",
+  katana: "slash",
+  chainsaw: "saw",
   time_bomb: "bomb",
   remote_bomb: "bomb",
-  // 독극물·드라이아이스는 외상이 없다 (독판별만 종류를 알려준다)
+  gas_blast: "bomb",
+  grenade: "bomb",
+  // 독극물(아세틸콜린 포함)·드라이아이스는 외상이 없다 (독판별만 종류를 알려준다)
 };
 
 /** 흉기 → 흔적 종류. 독·드라이아이스·모르는 흉기·증거인멸된 시체는 "none". */
