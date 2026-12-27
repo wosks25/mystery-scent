@@ -2,33 +2,29 @@ import {
   INVESTIGATE_RADIUS,
   ITEMS,
   hasLineOfSight,
+  CORPSE_STATE_TEXTS,
+  POISON_TEST_TEXTS,
   isItemId,
-  traceOf,
+  magnifierText,
+  traceKindOf,
   type FloorId,
-  type WeaponFamily,
 } from "@mystery/shared";
 import type { CorpseState, ItemSlotState, PlayerState } from "../schema/GameState";
 import { clueFor } from "./CorpseSystem";
 import { sightBlockers } from "./DoorSystem";
 import { clueOut, displayName, result, type ActionResult, type RoomContext } from "./RoomContext";
 
-const FAMILY_WOUND: Record<WeaponFamily, string> = {
-  FIREARM: "총상",
-  BLADE: "자상·둔상",
-  STRANGLE: "목에 졸린 자국(교살)",
-  POISON: "외상 없음 — 독살 의심",
-  EXPLOSIVE: "폭발에 의한 손상",
-};
-
-const FAMILY_HINT: Record<WeaponFamily, string> = {
-  FIREARM: "총기류",
-  BLADE: "날붙이·둔기",
-  STRANGLE: "교살 도구",
-  POISON: "독극물",
-  EXPLOSIVE: "폭발물",
-};
-
+/** 돋보기는 현장 감식이 몸에 밴 직업만 (원작 향수처럼 좁힘) */
+const MAGNIFIER_JOBS = ["POLICE", "DETECTIVE", "MED_STUDENT"];
 const CORPSE_STATE_JOBS = ["DOCTOR", "MED_STUDENT", "POLICE"];
+
+/** 의대생: 사망 시점을 대략 세 구간으로만 짐작한다 */
+function elapsedHint(diedAt: number, now: number): string {
+  const sec = (now - diedAt) / 1000;
+  if (sec < 60) return "방금 전";
+  if (sec < 180) return "조금 전";
+  return "오래전";
+}
 
 export function consume(player: PlayerState, slot: ItemSlotState): void {
   if (slot.usesLeft < 0) return;
@@ -65,61 +61,46 @@ export function reachPlayer(ctx: RoomContext, player: PlayerState, targetId: unk
   return target;
 }
 
-function familyOf(weaponId: string): WeaponFamily | undefined {
-  return isItemId(weaponId) ? ITEMS[weaponId].family : undefined;
-}
 
 /** 돋보기 · 시체상태 · 독판별 · 증거인멸봉투 (시체 대상) */
 export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlotState, corpseId: unknown, now: number): ActionResult {
   const corpse = reachCorpse(ctx, player, corpseId);
   if (typeof corpse === "string") return result(corpse);
   const clue = clueFor(corpse.id);
-  const family = clue ? familyOf(clue.weaponId) : undefined;
   const head = `${corpse.name}`;
 
   if (slot.itemId === "magnifier") {
-    if (player.profileReady && player.job === "POLICE") return result("경찰은 돋보기를 사용할 수 없습니다.");
+    if (!player.profileReady || !MAGNIFIER_JOBS.includes(player.job)) return result("돋보기는 경찰·탐정·의대생만 쓸 수 있습니다.");
     const lines: string[] = [];
     if (corpse.droppedWeapon && isItemId(corpse.droppedWeapon)) lines.push(`시체 옆에 ${ITEMS[corpse.droppedWeapon].name}이(가) 버려져 있다.`);
     if (corpse.hasBloodPuddle) lines.push("바닥에 피웅덩이가 넓게 퍼져 있다.");
-    if (!clue || clue.wiped) {
-      lines.push("현장 흔적: 이상 없음.");
-    } else {
+    const trace = traceKindOf(clue?.weaponId, !clue || clue.wiped);
+    if (clue && !clue.wiped) {
       if (!corpse.hasBloodPuddle) lines.push("바닥에 핏자국은 없다.");
       if (clue.killerMud) lines.push("주변 바닥에 진흙 발자국이 찍혀 있다.");
       if (clue.killerDust) lines.push("누군가의 옷에서 떨어진 듯한 먼지가 보인다.");
-      lines.push(`현장 흔적: ${traceOf(clue.weaponId).scene}.`);
-      if (player.profileReady && player.job === "DETECTIVE" && family) lines.push(`[탐정] 흉기 계열 추정: ${FAMILY_HINT[family]}`);
     }
+    lines.push(magnifierText(corpse.floor as FloorId, corpse.x, corpse.y, trace));
     const text = `[돋보기] ${head}: ${lines.join(" ")}`;
     return result(text, [clueOut(player.sessionId, text, now)]);
   }
 
   if (slot.itemId === "corpse_state") {
     if (!player.profileReady || !CORPSE_STATE_JOBS.includes(player.job)) return result("시체상태는 의사·의대생·경찰만 판독할 수 있습니다.");
-    let text: string;
-    if (corpse.droppedWeapon && isItemId(corpse.droppedWeapon) && (!clue || clue.wiped)) {
-      text = `[시체상태] ${head}: 사인 총상 (옆에 ${ITEMS[corpse.droppedWeapon].name})`;
-    } else if (!clue || clue.wiped || !family) {
-      text = `[시체상태] ${head}: 시체 상태 이상 없음.`;
-    } else if (player.job === "DOCTOR") {
-      text = `[시체상태] ${head}: ${traceOf(clue.weaponId).body} (${FAMILY_WOUND[family]}) · 흉기 ${ITEMS[clue.weaponId].name}`;
-    } else {
-      text = `[시체상태] ${head}: ${traceOf(clue.weaponId).body} (${FAMILY_WOUND[family]})`;
-    }
-    if (clue && player.job === "MED_STUDENT") {
-      const sec = Math.max(30, Math.round((now - clue.diedAt) / 30000) * 30);
-      text += ` (사망 후 약 ${sec >= 60 ? `${Math.round(sec / 60)}분` : `${sec}초`} 경과 추정)`;
-    }
+    // 직업과 상관없이 같은 문구. 증거인멸됐어도 버려진 총이 있으면 총상은 숨길 수 없다.
+    const wipedGun = corpse.droppedWeapon && isItemId(corpse.droppedWeapon) && (!clue || clue.wiped) && traceKindOf(corpse.droppedWeapon) !== "none";
+    const trace = wipedGun ? traceKindOf(corpse.droppedWeapon) : traceKindOf(clue?.weaponId, !clue || clue.wiped);
+    let text = `[시체상태] ${head}: ${CORPSE_STATE_TEXTS[trace]}`;
+    if (clue && player.job === "MED_STUDENT") text += ` (사망 시점: ${elapsedHint(clue.diedAt, now)})`;
     return result(text, [clueOut(player.sessionId, text, now)]);
   }
 
   if (slot.itemId === "poison_test") {
     if (!player.profileReady || player.job !== "DOCTOR") return result("독판별은 의사 전용입니다.");
     consume(player, slot);
-    const text = clue && family === "POISON"
-      ? `[독판별] ${head}: 독극물 반응 — ${ITEMS[clue.weaponId].name}`
-      : `[독판별] ${head}: 독극물 반응 없음`;
+    const weapon = clue?.weaponId;
+    const key = weapon === "cyanide" || weapon === "strychnine" || weapon === "ttx" || weapon === "dry_ice" ? weapon : "none";
+    const text = `[독판별] ${head}: ${POISON_TEST_TEXTS[key]}`;
     return result(text, [clueOut(player.sessionId, text, now)]);
   }
 

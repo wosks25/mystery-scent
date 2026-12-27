@@ -6,3 +6,4 @@ export * from "./items";
 export * from "./vision";
 export * from "./doors";
 export * from "./traces";
+export * from "./investigationTexts";

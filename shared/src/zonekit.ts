@@ -1,3 +1,4 @@
+import type { PlaceKind } from "./investigationTexts";
 import type { FloorId } from "./types";
 
 /**
@@ -27,6 +28,8 @@ export interface Room {
   door?: "top" | "bottom";
   /** 벽 없이 복도와 이어진 구역(로비 홀 등). 방 줄 안에 있어도 벽을 세우지 않는다. */
   open?: boolean;
+  /** 돋보기 장소 유형을 직접 정할 때 (없으면 방 이름으로 자동 분류) */
+  placeKind?: PlaceKind;
 }
 
 export interface Portal {

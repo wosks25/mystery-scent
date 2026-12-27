@@ -1,41 +1,32 @@
 import type { ItemId } from "./items";
 
 /**
- * 흔적 종류 표 (원작 추리게임 시리즈 공통).
- * body: 시체상태로 본 시체의 상태 · scene: 돋보기로 찾은 현장 흔적.
- * 독살·질식은 둘 다 "이상 없음" — 독판별만 독의 종류를 알려준다.
- * 증거인멸봉투를 쓰면 둘 다 "이상 없음"으로 바뀐다.
+ * 흔적 종류 (원작 추리게임 시리즈의 "흔적 종류 표" 방식).
+ * 흉기마다 흔적 종류 하나가 남고, 시체상태·돋보기는 그 흔적을 서로 다른 면에서 읽는다.
+ * 여러 흉기가 같은 흔적을 공유해 도구 하나로는 흉기가 확정되지 않는다.
+ * 실제 문구는 investigationTexts.ts.
  */
-export interface TraceDef {
-  body: string;
-  scene: string;
-}
+export type TraceKind = "gun" | "crossbow" | "blunt" | "strangle" | "blade" | "slash" | "bomb" | "none";
 
-export const NO_TRACE: TraceDef = { body: "이상 없음", scene: "이상 없음" };
-
-const GUN: TraceDef = { body: "총알이 박혀 있다", scene: "탄피" };
-const BLUNT: TraceDef = { body: "멍이 들어 있다", scene: "흐트러진 자국" };
-const STAB: TraceDef = { body: "찔린 상처", scene: "작은 칼집" };
-const BLAST: TraceDef = { body: "그을려 있다", scene: "그을음" };
-
-export const TRACES: Partial<Record<ItemId, TraceDef>> = {
-  pistol: GUN,
-  machine_gun: GUN,
-  rifle: GUN,
-  shotgun: GUN,
-  crossbow: { body: "화살이 박혀 있다", scene: "화살깃" },
-  baseball_bat: BLUNT,
-  pipe: BLUNT,
-  rope: { body: "목이 부어 있다", scene: "흐트러진 자국" },
-  necktie: { body: "목이 부어 있다", scene: "넥타이 조각" },
-  knife: STAB,
-  dagger: STAB,
-  time_bomb: BLAST,
-  remote_bomb: BLAST,
+export const TRACE_KIND: Partial<Record<ItemId, TraceKind>> = {
+  pistol: "gun",
+  machine_gun: "gun",
+  rifle: "gun",
+  shotgun: "gun",
+  crossbow: "crossbow",
+  baseball_bat: "blunt",
+  pipe: "blunt",
+  rope: "strangle",
+  necktie: "strangle",
+  knife: "blade",
+  dagger: "blade",
+  time_bomb: "bomb",
+  remote_bomb: "bomb",
+  // 독극물·드라이아이스는 외상이 없다 (독판별만 종류를 알려준다)
 };
 
-/** 흉기 → 흔적. 독·드라이아이스·모르는 흉기는 "이상 없음". */
-export function traceOf(weaponId: string | undefined, wiped = false): TraceDef {
-  if (!weaponId || wiped) return NO_TRACE;
-  return TRACES[weaponId as ItemId] ?? NO_TRACE;
+/** 흉기 → 흔적 종류. 독·드라이아이스·모르는 흉기·증거인멸된 시체는 "none". */
+export function traceKindOf(weaponId: string | undefined, wiped = false): TraceKind {
+  if (!weaponId || wiped) return "none";
+  return TRACE_KIND[weaponId as ItemId] ?? "none";
 }

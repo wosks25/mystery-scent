@@ -137,7 +137,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   laser_sight: { id: "laser_sight", name: "레이저사이트", category: "MURDER_SUPPORT", uses: null, desc: "소지형 패시브: 직업과 무관하게 기관총·소총 장거리 저격 가능." },
   evidence_bag: { id: "evidence_bag", name: "증거인멸봉투", category: "MURDER_SUPPORT", uses: 1, desc: "시체 주변 피웅덩이와 돋보기·시체상태 단서를 지웁니다." },
   trash_bag: { id: "trash_bag", name: "쓰레기봉투", category: "MURDER_SUPPORT", uses: 1, desc: "가방 아이템 1개(피묻은 비옷·약병·단추 포함)를 영구 삭제합니다." },
-  magnifier: { id: "magnifier", name: "돋보기", category: "DEDUCTION_TOOL", uses: null, who: "경찰 제외 전원", desc: "시체 주변 현장 상황을 확인합니다." },
+  magnifier: { id: "magnifier", name: "돋보기", category: "DEDUCTION_TOOL", uses: null, who: "경찰·탐정·의대생", desc: "시체가 놓인 현장을 살펴 흉기가 남긴 흔적을 찾습니다." },
   corpse_state: { id: "corpse_state", name: "시체상태", category: "DEDUCTION_TOOL", uses: null, who: "의사·의대생·경찰", desc: "시체의 직접 사인을 판독합니다." },
   body_check: { id: "body_check", name: "몸상태 확인", category: "DEDUCTION_TOOL", uses: 3, desc: "대상의 혈흔·흙·먼지·옷 젖음을 확인합니다(3회). 세탁한 혈흔은 안 보입니다." },
   luminol: { id: "luminol", name: "루미놀 반응검사", category: "DEDUCTION_TOOL", uses: 2, who: "의사", desc: "세탁한 혈흔까지 검출합니다(2회, 맵에 1개)." },

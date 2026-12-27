@@ -6,7 +6,7 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "의사",
     genders: ["MALE", "FEMALE"],
     ageRange: [30, 52],
-    passive: "혈흔·독극물 정밀 판독 (부검 오차 없음)",
+    passive: "시체상태·독판별·루미놀 사용. 독판별은 의사 전용",
     color: "#10b981",
   },
   POLICE: {
@@ -14,7 +14,7 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "경찰",
     genders: ["MALE", "FEMALE"],
     ageRange: [26, 48],
-    passive: "협조요청(수락 시 성별 무관 몸수색), 기관총·소총 기본 저격, 주변에 있으면 살인마의 넘기기·훔치기 차단. 돋보기 사용 불가",
+    passive: "협조요청(수락 시 성별 무관 몸수색), 기관총·소총 기본 저격, 주변에 있으면 살인마의 넘기기·훔치기 차단. 시체상태·돋보기 사용 가능",
     color: "#38bdf8",
   },
   MED_STUDENT: {
@@ -22,7 +22,7 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "의대생",
     genders: ["MALE", "FEMALE"],
     ageRange: [20, 26],
-    passive: "시체 사망 경과 시간을 대략 파악",
+    passive: "시체상태·돋보기 사용. 시체상태로 사망 시점을 방금 전/조금 전/오래전으로 짐작",
     color: "#2dd4bf",
   },
   DETECTIVE: {
@@ -30,7 +30,7 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "탐정",
     genders: ["MALE", "FEMALE"],
     ageRange: [27, 45],
-    passive: "돋보기 조사 시 흉기 계열 힌트 1줄 추가",
+    passive: "돋보기로 현장 흔적 조사",
     color: "#f59e0b",
   },
   REPORTER: {
