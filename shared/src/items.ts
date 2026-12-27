@@ -191,6 +191,19 @@ export const START_ITEM_POOL: ItemId[] = [
   "camera", "coagulant", "tape",
 ];
 
+/** 직업별 확정 시작 아이템 (나머지 칸은 랜덤 풀에서 채움) */
+export const JOB_START_ITEM: Record<string, ItemId> = {
+  SOLDIER: "rifle",
+  DOCTOR: "corpse_state",
+  POLICE: "frisk",
+  DETECTIVE: "magnifier",
+  MED_STUDENT: "body_check",
+  REPORTER: "surveillance",
+  OFFICE_WORKER: "e_bracelet",
+  HOUSEWIFE: "raincoat",
+  STUDENT: "flashlight",
+};
+
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 
 export function isItemId(value: unknown): value is ItemId {

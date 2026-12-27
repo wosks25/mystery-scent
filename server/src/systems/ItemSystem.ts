@@ -5,6 +5,7 @@ import {
   ITEMS,
   OFFICE_WORKER_FARM_FACTOR,
   START_ITEM_COUNT,
+  JOB_START_ITEM,
   START_ITEM_POOL,
   TRASH_BINS,
   bagLimit,
@@ -196,6 +197,12 @@ export function toggleRaincoat(player: PlayerState, slotUid: string): string {
 export function grantStartingItems(player: PlayerState, count = START_ITEM_COUNT): void {
   const pool = shuffle([...START_ITEM_POOL]);
   let weapons = 0;
+  // 직업 확정 아이템을 먼저 지급 (살해도구면 무기 1개 제한에 포함)
+  const fixed = JOB_START_ITEM[player.job];
+  if (fixed) {
+    player.inventory.push(makeSlot(fixed));
+    if (ITEMS[fixed].category === "MURDER_WEAPON") weapons += 1;
+  }
   for (const id of pool) {
     if (player.inventory.length >= count) break;
     if (ITEMS[id].category === "MURDER_WEAPON") {
