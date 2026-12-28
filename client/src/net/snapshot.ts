@@ -304,7 +304,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
     phase: asPhase(state.phase),
     mapId: isMapId(state.mapId) ? state.mapId : "MANSION",
     iceMeltsAt: state.iceMeltsAt ?? 0,
-    playerKillMode: isPlayerKillMode(state.playerKillMode) ? state.playerKillMode : "ALLOWED",
+    playerKillMode: isPlayerKillMode(state.playerKillMode) ? state.playerKillMode : "FORBIDDEN",
     roomCode: state.roomCode ?? "",
     playerKillUsed: Boolean(state.playerKillUsed),
     phaseEndsAt: state.phaseEndsAt ?? 0,

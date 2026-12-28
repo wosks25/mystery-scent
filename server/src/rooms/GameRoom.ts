@@ -3,6 +3,7 @@ import {
   MAPS,
   NPCS,
   isMapId,
+  MAX_PLAYERS,
   PLAYER_COLORS,
   drawSpawns,
   isPlayerKillMode,
@@ -57,7 +58,7 @@ export class GameRoom extends Room<{ state: GameState }> {
   private viewTick = 0;
   /** 자동문: 문마다 마지막으로 사람이 가까이 있었던 시각 */
   private readonly doorNearAt = new Map<string, number>();
-  maxClients = 6;
+  maxClients = MAX_PLAYERS;
 
   private hostId: string | null = null;
   private readonly sockets = new Map<string, Client>();
@@ -405,7 +406,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     }
     const ids = [...this.state.players.keys()];
     if (ids.length < MIN_PLAYERS) {
-      client.send("notice", { text: `${MIN_PLAYERS}명 이상 모여야 시작할 수 있습니다. (정식 인원 4~6명)` });
+      client.send("notice", { text: `${MIN_PLAYERS}명 이상 모여야 시작할 수 있습니다. (정식 인원 4~10명)` });
       return;
     }
     this.resetWorld();

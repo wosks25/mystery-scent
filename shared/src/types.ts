@@ -279,13 +279,13 @@ export const ARENA = { width: 1200, height: 800 } as const;
 export const PLAYER_SIZE = 32;
 export const BASE_SPEED = 180;
 export const STUDENT_SPEED_BONUS = 1.05;
-export const MAX_PLAYERS = 6;
+export const MAX_PLAYERS = 10;
 /** 시작 최소 인원. 기획은 4~6인이지만 2창 테스트를 위해 2명부터 허용 (1명이면 시민이 없어 즉시 종료됨) */
 export const MIN_PLAYERS = 2;
 export const NICKNAME_MAX = 10;
 export const CHAT_MAX = 80;
 
-export const PLAYER_COLORS = ["#38bdf8", "#f472b6", "#facc15", "#34d399", "#fb7185", "#a78bfa"] as const;
+export const PLAYER_COLORS = ["#38bdf8", "#f472b6", "#facc15", "#34d399", "#fb7185", "#a78bfa", "#fb923c", "#2dd4bf", "#e2e8f0", "#a3e635"] as const;
 
 export const ROOM_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 

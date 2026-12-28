@@ -205,7 +205,7 @@ function clearRoomBindings(): void {
 
 function errorText(error: unknown): string {
   const message = error instanceof Error ? error.message : "";
-  if (/not found|no rooms|seat reservation/i.test(message)) return "해당 코드의 방이 없습니다.";
+  if (/not found|no rooms|seat reservation/i.test(message)) return "해당 코드의 방이 없거나 이미 가득 찼습니다(최대 10명). 게임이 진행 중이어도 들어갈 수 없습니다.";
   if (message.includes("이미 시작")) return message;
   if (message.includes("방 코드")) return message;
   if (isNetworkError(error)) return "서버에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요. (서버가 업데이트 중이었다면 방이 사라졌을 수 있습니다)";

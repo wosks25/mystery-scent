@@ -75,8 +75,8 @@ export const JOBS: Record<JobId, JobDef> = {
   },
 };
 
-export const MALE_NAMES = ["김도윤", "박준서", "이민재", "정현우", "최시우", "강태오", "윤지호"] as const;
-export const FEMALE_NAMES = ["이서연", "최하은", "한소희", "김지유", "박수빈", "정채원", "윤서아"] as const;
+export const MALE_NAMES = ["김도윤", "박준서", "이민재", "정현우", "최시우", "강태오", "윤지호", "서준혁", "오건우", "한도현"] as const;
+export const FEMALE_NAMES = ["이서연", "최하은", "한소희", "김지유", "박수빈", "정채원", "윤서아", "임다인", "송예린", "문가은"] as const;
 
 export function jobName(job: JobId | ""): string {
   if (!job) return "-";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MAPS, MAP_IDS, killModeLabel, type ChatMessage, type ClueMessage, type IdentityMessage, type PlayerKillMode, type PlayerView, type RoomView } from "@mystery/shared";
+import { MAPS, MAP_IDS, MAX_PLAYERS, killModeLabel, type ChatMessage, type ClueMessage, type IdentityMessage, type PlayerKillMode, type PlayerView, type RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
 import { clearInviteFromUrl, customServer, inviteCodeFromUrl, isDiscordActivity, normalizeServer, rememberServer } from "../net/endpoint";
 import { InventoryPanel } from "./InventoryPanel";
@@ -191,7 +191,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
             {status === "connecting" && <p className="text-xs text-indigo-300">{detail ?? "연결 중..."}</p>}
             {error && <p className="text-xs text-rose-300">{error}</p>}
             <p className="text-[11px] leading-relaxed text-slate-500">
-              이동 확인은 일반 창과 시크릿 창에서 같은 방 코드로 입장하세요. 정식 인원은 4~6명입니다.
+              이동 확인은 일반 창과 시크릿 창에서 같은 방 코드로 입장하세요. 정식 인원은 4~10명입니다.
             </p>
             {!isDiscordActivity() && <ServerPicker />}
           </form>
@@ -201,7 +201,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
           <>
             {me && !playing && <RenameBox current={me.nickname} />}
             <section>
-              <h2 className="mb-2 text-xs font-bold text-slate-400">입장 {room.players.length}/6</h2>
+              <h2 className="mb-2 text-xs font-bold text-slate-400">입장 {room.players.length}/{MAX_PLAYERS}</h2>
               <ul className="flex flex-wrap gap-1.5">
                 {room.players.map((player) => (
                   <li key={player.sessionId} className="rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-200">

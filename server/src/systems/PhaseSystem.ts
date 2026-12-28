@@ -8,8 +8,9 @@ export const RESULT_MS = 10 * 1000;
 /** 추리대 주변으로 인정하는 거리 */
 export const GATHER_RADIUS = 220;
 
-/** NPC+플레이어 합산 사망 승리 기준: 5인 이하 판 5명, 6인 판 6명 */
+/** NPC+플레이어 합산 사망 승리 기준: 5인 이하 5명, 6~7인 6명, 8~10인 7명 */
 export function killWinDeathsFor(playerCount: number): number {
+  if (playerCount >= 8) return 7;
   return playerCount >= 6 ? 6 : 5;
 }
 

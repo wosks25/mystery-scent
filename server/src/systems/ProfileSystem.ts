@@ -27,9 +27,14 @@ function rollAge(range: readonly [number, number]): number {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
-/** 직업은 중복 없이 배정하고, 살인마 1명은 profile과 별도 플래그로만 정한다. */
+/** 직업이 모자랄 때(10인 판 등) 겹쳐도 되는 평범한 직업. 경찰·의사·군인 같은 특수 직업은 겹치지 않는다. */
+const COMMON_JOBS: JobId[] = ["OFFICE_WORKER", "STUDENT", "REPORTER", "HOUSEWIFE"];
+
+/** 직업은 가능한 한 중복 없이 배정하고, 살인마 1명은 profile과 별도 플래그로만 정한다. */
 export function assignProfiles(sessionIds: string[]): AssignedProfile[] {
-  const jobs = shuffle(JOB_IDS).slice(0, sessionIds.length);
+  const jobs: JobId[] = shuffle(JOB_IDS).slice(0, sessionIds.length) as JobId[];
+  while (jobs.length < sessionIds.length) jobs.push(...shuffle(COMMON_JOBS));
+  jobs.length = sessionIds.length;
   const killerAt = Math.floor(Math.random() * sessionIds.length);
   const usedNames = new Set<string>();
 

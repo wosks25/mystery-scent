@@ -20,7 +20,7 @@ interface HudProps {
 }
 
 export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyStatus, onTogglePanel, onManual, onItemInfo }: HudProps) {
-  const mode = room ? killModeLabel(room.playerKillMode) : killModeLabel("ALLOWED");
+  const mode = room ? killModeLabel(room.playerKillMode) : killModeLabel("FORBIDDEN");
   const now = useNow(Boolean(room && room.phase !== "LOBBY"));
   const phaseLabel = !inRoom
     ? "접속 전"
@@ -39,8 +39,8 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
   const { w } = useViewport();
   const compact = isCompact(w);
   const [menuOpen, setMenuOpen] = useState(false);
-  const shortMode = room?.playerKillMode === "FORBIDDEN" ? "살인 금지" : "살인 가능";
-  const modeTone = room?.playerKillMode === "FORBIDDEN" ? "border-sky-700 text-sky-300" : "border-rose-800 text-rose-300";
+  const shortMode = room?.playerKillMode === "ALLOWED" ? "살인 가능" : "살인 금지";
+  const modeTone = room?.playerKillMode === "ALLOWED" ? "border-rose-800 text-rose-300" : "border-sky-700 text-sky-300";
 
   const status = (
     <>
