@@ -96,8 +96,9 @@ export function callDeduction(ctx: RoomContext, player: PlayerState, now: number
   const mark = LANDMARKS.find((item) => item.id === markId);
   const nearTable = (p: PlayerState) => Boolean(mark && p.floor === mark.floor && Math.hypot(mark.x - p.x, mark.y - p.y) <= GATHER_RADIUS);
   if (!nearTable(player)) return result(`${mark?.label ?? "추리대"}에 더 가까이 가야 합니다.`);
-  const dead = npcDeaths(ctx);
-  if (dead < state.deductionMinNpc) return result(`NPC ${state.deductionMinNpc}명 이상 사망해야 추리대가 열립니다. (현재 ${dead}명)`);
+  // NPC와 플레이어 사망을 합쳐 센다: 플레이어만 노리는 살인마도 추리를 피할 수 없게
+  const dead = totalDeaths(ctx);
+  if (dead < state.deductionMinNpc) return result(`${state.deductionMinNpc}명 이상 사망해야 추리대가 열립니다. (NPC+플레이어 현재 ${dead}명)`);
   const alive = [...state.players.values()].filter((p) => p.isAlive);
   const need = alive.length > 3 ? 3 : 2;
   const gathered = alive.filter(nearTable).length;

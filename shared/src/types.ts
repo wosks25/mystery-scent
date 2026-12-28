@@ -181,7 +181,7 @@ export interface RoomView {
   blackout: boolean;
   /** 한 게임당 1회뿐인 추리를 이미 썼는지 */
   deductionUsed: boolean;
-  /** 추리대가 열리는 NPC 사망 수 (방장 설정 1~3) */
+  /** 추리대가 열리는 사망 수, NPC+플레이어 합산 (방장 설정 1~3). 필드 이름은 호환을 위해 유지 */
   deductionMinNpc: number;
   /** NPC+플레이어 합산 사망이 이 수에 닿으면 살인마 승리 */
   killWinDeaths: number;

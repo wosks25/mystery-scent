@@ -261,7 +261,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
                 />
               </div>
               {!me?.isHost && <p className="mt-2 text-[11px] text-indigo-300">방장이 고른 규칙: {killModeLabel(room.playerKillMode)}</p>}
-              <h3 className="mt-3 text-xs font-extrabold text-slate-200">추리대가 열리는 NPC 사망 수</h3>
+              <h3 className="mt-3 text-xs font-extrabold text-slate-200">추리대가 열리는 사망 수 (NPC+플레이어)</h3>
               <div className="mt-1.5 flex gap-1.5">
                 {[1, 2, 3].map((value) => (
                   <button
