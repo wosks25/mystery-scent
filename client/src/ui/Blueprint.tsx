@@ -33,7 +33,7 @@ const CANVAS_H = Math.round(WORLD_H * SCALE);
 /** 그리기 배율 (캔버스가 화면에 작게 보이면 커진다) */
 let K = 1;
 
-type MarkKind = "deduction" | "wash" | "trash" | "fuse" | "breaker";
+type MarkKind = "deduction" | "wash" | "trash" | "fuse" | "breaker" | "cctv";
 
 interface Mark {
   kind: MarkKind;
@@ -49,9 +49,10 @@ const STYLE: Record<MarkKind, { color: string; icon: string; name: string }> = {
   trash: { color: "#a3e635", icon: "🗑", name: "쓰레기통" },
   fuse: { color: "#f43f5e", icon: "⚡", name: "퓨즈" },
   breaker: { color: "#fb923c", icon: "🔌", name: "차단기" },
+  cctv: { color: "#c084fc", icon: "📹", name: "CCTV" },
 };
 
-const ORDER: MarkKind[] = ["deduction", "fuse", "breaker", "wash", "trash"];
+const ORDER: MarkKind[] = ["deduction", "cctv", "fuse", "breaker", "wash", "trash"];
 
 function marksOf(floors: FloorId[]): Mark[] {
   const list: Mark[] = [];
@@ -62,6 +63,7 @@ function marksOf(floors: FloorId[]): Mark[] {
         : mark.kind === "sink" || mark.kind === "laundry" ? "wash"
           : mark.kind === "fuse" ? "fuse"
             : mark.kind === "breaker" ? "breaker"
+              : mark.kind === "cctv" ? "cctv"
               : null;
     if (kind) list.push({ kind, floor: mark.floor, x: mark.x, y: mark.y, label: mark.label });
   }

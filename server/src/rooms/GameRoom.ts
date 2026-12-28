@@ -27,6 +27,7 @@ import { initDoors, moveBlockers, openDoorsNear, sightBlockers, stepAutoDoors } 
 import { useBreaker, useFuse, useSink, useWasher } from "../systems/FacilitySystem";
 import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
 import { stepRadar } from "../systems/RadarSystem";
+import { startCctv, stepCctv, type CctvWatchers } from "../systems/CctvSystem";
 import { stepWitness, talkToNpc, type WitnessLog } from "../systems/NpcWitnessSystem";
 import { passiveBodyCheck } from "../systems/InvestigationSystem";
 import { giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
@@ -76,10 +77,14 @@ export class GameRoom extends Room<{ state: GameState }> {
   private killerTimer?: { clear: () => void };
   /** 이번 판 살인마 (살인마 통보 3초 전에도 알고 있도록 배정 때 기록) */
   private assignedKiller = "";
+  /** 최근 3판의 살인마 (재선정 확률 1%) */
+  private recentKillers: Array<{ sessionId: string; nickname: string }> = [];
   private radarWatchers = new Set<string>();
   private radarAt = { value: 0 };
   private witnessLog: WitnessLog = new Map();
   private witnessAt = { value: 0 };
+  private cctvWatchers: CctvWatchers = new Map();
+  private cctvAt = { value: 0 };
 
   onCreate(options: JoinOptions) {
     const code = String(options.code ?? "").trim().toUpperCase();
@@ -142,6 +147,19 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage("breaker", (c) => this.withPlayer(c, (p) => useBreaker(this.ctx, p)));
     this.onMessage("sink", (c) => this.withPlayer(c, (p) => useSink(this.ctx, p)));
     this.onMessage("give", (c, m: Msg) => this.withPlayer(c, (p) => giveItem(this.ctx, p, m?.targetId, m?.slotUid, Date.now())));
+    // CCTV: { floor } 으로 보기 시작·층 바꾸기, { off: true } 로 끄기
+    this.onMessage("cctv", (c, m: Msg) => {
+      const msg = m as { floor?: unknown; off?: unknown } | null;
+      if (msg?.off === true) {
+        this.cctvWatchers.delete(c.sessionId);
+        return;
+      }
+      this.withPlayer(c, (p) => {
+        const error = startCctv(this.ctx, this.cctvWatchers, p, msg?.floor);
+        if (error) c.send("cctvStop", { reason: error });
+        return error;
+      });
+    });
     this.onMessage("talkNpc", (c, m: Msg) => this.withPlayer(c, (p) => talkToNpc(this.ctx, this.witnessLog, p, m?.npcId, Date.now())));
     this.onMessage("bodyCheck", (c, m: Msg) => this.withPlayer(c, (p) => passiveBodyCheck(this.ctx, p, m?.targetId, Date.now())));
     this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
@@ -179,6 +197,7 @@ export class GameRoom extends Room<{ state: GameState }> {
 
   onLeave(client: Client) {
     this.radarWatchers.delete(client.sessionId);
+    this.cctvWatchers.delete(client.sessionId);
     const id = client.sessionId;
     // 살인마가 나가거나 연결이 끊기면 그 자리에서 시민 승리
     const inGame = this.state.phase === "PLAYING" || this.state.phase === "DEDUCTION";
@@ -238,6 +257,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepDrying(ctx, dt * 1000);
     for (const msg of stepBracelets(ctx, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     stepWitness(ctx, this.witnessLog, now, this.witnessAt);
+    for (const msg of stepCctv(ctx, this.cctvWatchers, now, this.cctvAt)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     for (const msg of stepRadar(ctx, this.radarWatchers, now, this.radarAt)) this.sockets.get(msg.to)?.send("radar", { npcs: msg.npcs });
     checkWin(ctx, now);
     // 시야 계산(레이캐스트)은 비싸서 2틱(100ms)마다 한다. VISION_MARGIN 여유로 시야 가장자리 지연을 덮는다.
@@ -418,8 +438,12 @@ export class GameRoom extends Room<{ state: GameState }> {
       return;
     }
     this.resetWorld();
-    const assigned = assignProfiles(ids);
+    // 최근 3판 살인마(세션 또는 같은 닉네임)는 1% 확률로만 다시 살인마가 된다
+    const recent = (id: string) => this.recentKillers.some((k) => k.sessionId === id || k.nickname === this.state.players.get(id)?.nickname);
+    const assigned = assignProfiles(ids, recent);
     this.assignedKiller = assigned.find((profile) => profile.isKiller)?.sessionId ?? "";
+    const killerPlayer = this.state.players.get(this.assignedKiller);
+    if (killerPlayer) this.recentKillers = [{ sessionId: killerPlayer.sessionId, nickname: killerPlayer.nickname }, ...this.recentKillers].slice(0, 3);
     for (const profile of assigned) {
       const player = this.state.players.get(profile.sessionId);
       if (!player) continue;

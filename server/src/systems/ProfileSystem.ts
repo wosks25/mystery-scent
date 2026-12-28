@@ -30,12 +30,33 @@ function rollAge(range: readonly [number, number]): number {
 /** 직업이 모자랄 때(10인 판 등) 겹쳐도 되는 평범한 직업. 경찰·의사·군인 같은 특수 직업은 겹치지 않는다. */
 const COMMON_JOBS: JobId[] = ["OFFICE_WORKER", "STUDENT", "REPORTER", "HOUSEWIFE"];
 
-/** 직업은 가능한 한 중복 없이 배정하고, 살인마 1명은 profile과 별도 플래그로만 정한다. */
-export function assignProfiles(sessionIds: string[]): AssignedProfile[] {
-  const jobs: JobId[] = shuffle(JOB_IDS).slice(0, sessionIds.length) as JobId[];
+/** 판마다 반드시 들어가는 중요 직업 (사람 수가 모자라면 앞에서부터) */
+const REQUIRED_JOBS: JobId[] = ["DOCTOR", "POLICE"];
+/** 최근 살인마였던 사람이 다시 살인마가 될 확률 (그런 사람이 아닌 후보가 있을 때) */
+export const REPEAT_KILLER_CHANCE = 0.01;
+
+/**
+ * 살인마 자리 고르기: 최근 3판 안에 살인마였던 사람은 합쳐서 1% 확률로만 다시 뽑힌다.
+ * 모두가 최근 살인마였다면 그냥 고르게 뽑는다.
+ */
+export function pickKillerIndex(sessionIds: string[], wasRecentKiller: (sessionId: string) => boolean, rng: () => number = Math.random): number {
+  const recent = sessionIds.map((id, i) => (wasRecentKiller(id) ? i : -1)).filter((i) => i >= 0);
+  const fresh = sessionIds.map((id, i) => (wasRecentKiller(id) ? -1 : i)).filter((i) => i >= 0);
+  const from = fresh.length === 0 ? recent : recent.length > 0 && rng() < REPEAT_KILLER_CHANCE ? recent : fresh;
+  return from[Math.floor(rng() * from.length)]!;
+}
+
+/** 직업은 가능한 한 중복 없이(의사·경찰은 반드시 포함) 배정하고, 살인마 1명은 profile과 별도 플래그로만 정한다. */
+export function assignProfiles(sessionIds: string[], wasRecentKiller: (sessionId: string) => boolean = () => false): AssignedProfile[] {
+  const required = REQUIRED_JOBS.slice(0, sessionIds.length);
+  const rest = shuffle(JOB_IDS.filter((id) => !required.includes(id as JobId))) as JobId[];
+  const jobs: JobId[] = [...required, ...rest].slice(0, sessionIds.length);
   while (jobs.length < sessionIds.length) jobs.push(...shuffle(COMMON_JOBS));
   jobs.length = sessionIds.length;
-  const killerAt = Math.floor(Math.random() * sessionIds.length);
+  // 의사·경찰이 늘 첫 두 사람에게 가지 않게 섞는다
+  const order = shuffle(jobs);
+  jobs.splice(0, jobs.length, ...order);
+  const killerAt = pickKillerIndex(sessionIds, wasRecentKiller);
   const usedNames = new Set<string>();
 
   return sessionIds.map((sessionId, index) => {

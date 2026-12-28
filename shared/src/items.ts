@@ -234,8 +234,11 @@ export function rollWeaponClass(rng: () => number = Math.random): WeaponClass {
   return "melee";
 }
 
-/** 파밍: 살해도구 45% · 추리도구 55% */
-export const FARM_WEAPON_RATE = 0.45;
+/** 파밍: 살해도구 25% · 살인 보조도구 20% · 추리도구 55% */
+export const FARM_WEAPON_RATE = 0.25;
+export const FARM_SUPPORT_RATE = 0.2;
+/** 파밍에서 나오는 살인 보조도구 */
+export const FARM_SUPPORT_ITEMS: ItemId[] = ["raincoat", "silencer", "laser_sight", "evidence_bag", "ice"];
 /** 파밍에서 나오는 추리도구 (루미놀은 맵에 1개라 따로 처리) */
 export const FARM_DEDUCTION_TOOLS: ItemId[] = [
   "magnifier", "corpse_state", "poison_test", "frisk", "e_bracelet", "surveillance", "flashlight", "camera", "coagulant", "tape",

@@ -133,6 +133,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {!inRoom && (
           <form className="space-y-3" onSubmit={(event) => event.preventDefault()}>
+            <TutorialPicker />
             <h2 className="text-sm font-extrabold text-amber-300">방 입장</h2>
             {invited && (
               <div className="space-y-2 rounded-xl border border-indigo-500/70 bg-indigo-950/60 p-3">
@@ -200,6 +201,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
         {inRoom && (
           <>
             {me && !playing && <RenameBox current={me.nickname} />}
+            {room.phase === "LOBBY" && <TutorialPicker />}
             <section>
               <h2 className="mb-2 text-xs font-bold text-slate-400">입장 {room.players.length}/{MAX_PLAYERS}</h2>
               <ul className="flex flex-wrap gap-1.5">
@@ -424,6 +426,20 @@ function ServerPicker() {
         </button>
       )}
       <p className="mt-1 text-[10px] leading-relaxed text-slate-600">방장이 내 PC 서버를 켰다면 그 주소를 모두 같이 넣으세요. 링크 끝에 ?server=주소 를 붙여 보내도 됩니다.</p>
+    </div>
+  );
+}
+
+/** 메인 화면·로비: 튜토리얼 고르기 (게임 중에는 설명서 F5에서) */
+function TutorialPicker() {
+  return (
+    <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
+      <div className="text-xs font-extrabold text-slate-200">처음이라면 튜토리얼부터</div>
+      <p className="mt-0.5 text-[11px] text-slate-400">역할별로 할 일을 단계별로 알려줍니다. 언제든 다시 볼 수 있어요.</p>
+      <div className="mt-2 flex gap-2">
+        <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "citizen" })} className="flex-1 rounded-lg border border-emerald-600 bg-emerald-950/60 py-2 text-xs font-bold text-emerald-200">🕵️ 생존자</button>
+        <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "killer" })} className="flex-1 rounded-lg border border-rose-600 bg-rose-950/60 py-2 text-xs font-bold text-rose-200">🔪 살인마</button>
+      </div>
     </div>
   );
 }

@@ -114,6 +114,7 @@ export const HYANGSU_FURNITURE: FurnitureDef[] = [
   // ───── 1층 ─────
   ...IN("H_F1", "관리실", [
     P("fuse_box", 110, 12, 0, { id: "furn-h-fuse" }), P("breaker_box", 190, 12, 0, { id: "furn-h-breaker" }),
+    P("cctv", 284, 24, 0, { id: "furn-h-cctv", label: "관리실 CCTV 모니터" }),
     P("cabinet", -50, 18, 0, { id: "furn-h-admin-cabinet", label: "관리실 서류함" }),
     P("desk", -26, 210, 90), P("chair", -66, 210), P("sofa", 26, 250, 270), P("plant", 24, -24),
   ]),
@@ -191,6 +192,7 @@ export const HYANGSU_LANDMARKS: Array<Omit<Landmark, "x" | "y" | "floor"> & Part
   { id: "h-fuse", kind: "fuse", furniture: "furn-h-fuse", label: "퓨즈" },
   { id: "h-breaker", kind: "breaker", furniture: "furn-h-breaker", label: "차단기" },
   { id: "h-sink", kind: "sink", furniture: "furn-h-wc1-basin", label: "1층 화장실 세면대" },
+  { id: "h-cctv", kind: "cctv", furniture: "furn-h-cctv", label: "관리실 CCTV" },
 ];
 
 export const HYANGSU_FARM: Array<{ id: string; furniture: string; label: string; pool: ItemId[]; killerOnly?: boolean }> = [

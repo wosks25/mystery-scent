@@ -47,7 +47,7 @@ export interface Portal {
 export interface Landmark {
   id: string;
   floor: FloorId;
-  kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink";
+  kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink" | "cctv";
   /** 서는 위치(상호작용 지점) */
   x: number;
   y: number;

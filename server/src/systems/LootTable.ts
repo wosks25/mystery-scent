@@ -1,5 +1,7 @@
 import {
   FARM_DEDUCTION_TOOLS,
+  FARM_SUPPORT_ITEMS,
+  FARM_SUPPORT_RATE,
   FARM_WEAPON_RATE,
   START_ONLY_WEAPONS,
   WEAPON_CLASS_ITEMS,
@@ -16,20 +18,24 @@ export function pickWeapon(cls: WeaponClass, preferred: readonly ItemId[], allow
   return from[Math.floor(Math.random() * from.length)]!;
 }
 
+/** 같은 분류 안에서는 그 자리에 어울리는 물건(themed)을 반쯤 먼저 고른다 */
+function pickFrom(all: readonly ItemId[], themed: readonly ItemId[]): ItemId {
+  const own = themed.filter((id) => all.includes(id));
+  const from = own.length > 0 && Math.random() < 0.5 ? own : all;
+  return from[Math.floor(Math.random() * from.length)]!;
+}
+
 /**
- * 파밍 지점 하나의 물건 n개: 살해도구 45%(근접 60·독 25·원거리 10·폭발 5) / 추리도구 55%.
+ * 파밍 지점 하나의 물건 n개: 살해도구 25%(근접 60·독 25·원거리 10·폭발 5) / 살인 보조도구 20% / 추리도구 55%.
  * 지점에 원래 어울리는 물건(주방이면 식칼)이 있으면 같은 분류 안에서 그것을 먼저 고른다.
  */
 export function rollFarmItems(themed: readonly ItemId[], count: number): ItemId[] {
-  const tools = themed.filter((id) => FARM_DEDUCTION_TOOLS.includes(id));
   const items: ItemId[] = [];
   for (let i = 0; i < count; i += 1) {
-    if (Math.random() < FARM_WEAPON_RATE) items.push(pickWeapon(rollWeaponClass(), themed, false));
-    else {
-      const from = tools.length > 0 && Math.random() < 0.5 ? tools : FARM_DEDUCTION_TOOLS;
-      items.push(from[Math.floor(Math.random() * from.length)]!);
-    }
+    const roll = Math.random();
+    if (roll < FARM_WEAPON_RATE) items.push(pickWeapon(rollWeaponClass(), themed, false));
+    else if (roll < FARM_WEAPON_RATE + FARM_SUPPORT_RATE) items.push(pickFrom(FARM_SUPPORT_ITEMS, themed));
+    else items.push(pickFrom(FARM_DEDUCTION_TOOLS, themed));
   }
   return items;
 }
-

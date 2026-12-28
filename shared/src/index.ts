@@ -7,3 +7,4 @@ export * from "./vision";
 export * from "./doors";
 export * from "./traces";
 export * from "./investigationTexts";
+export * from "./cctv";

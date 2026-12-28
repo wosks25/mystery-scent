@@ -123,6 +123,7 @@ export const SAJOE_FURNITURE: FurnitureDef[] = [
   ]),
   ...IN("S_F1", "행정실", [
     P("cabinet", 50, 18), P("cabinet", 120, 18), P("reception", 230, 70, 0, { label: "행정실 창구" }),
+    P("cctv", 360, 24, 0, { id: "furn-s-cctv", label: "행정실 CCTV 모니터" }),
     P("desk", -26, 230, 90), P("water_cooler", 24, -24),
   ]),
   ...IN("S_F1", "교무실", [
@@ -231,6 +232,7 @@ export const SAJOE_LANDMARKS: Array<Omit<Landmark, "x" | "y" | "floor"> & Partia
   { id: "s-fuse", kind: "fuse", furniture: "furn-s-fuse", label: "퓨즈" },
   { id: "s-breaker", kind: "breaker", furniture: "furn-s-breaker", label: "차단기" },
   { id: "s-sink", kind: "sink", furniture: "furn-s-wc1-basin", label: "1층 화장실 세면대" },
+  { id: "s-cctv", kind: "cctv", furniture: "furn-s-cctv", label: "행정실 CCTV" },
 ];
 
 export const SAJOE_FARM: Array<{ id: string; furniture: string; label: string; pool: ItemId[]; killerOnly?: boolean }> = [

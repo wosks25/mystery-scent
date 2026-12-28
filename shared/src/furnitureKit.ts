@@ -59,7 +59,7 @@ export const FURNITURE_KINDS: Record<FurnitureKind, KindInfo> = {
   vending: { w: 56, h: 40, solid: true, label: "자판기", lines: ["동전을 넣었지만 아무것도 나오지 않는다.", "커피가 품절이다."] },
   reception: { w: 180, h: 48, solid: true, label: "안내 데스크", lines: ["방문객 명부의 마지막 줄이 지워져 있다.", "호출벨이 놓여 있다."] },
   locker: { w: 120, h: 36, solid: true, label: "사물함", lines: ["이름표가 붙은 사물함이 줄지어 있다.", "한 칸이 살짝 열려 있다."] },
-  cctv: { w: 120, h: 44, solid: true, label: "CCTV 모니터", lines: ["화면 몇 개가 꺼져 있다. 녹화 기록이 지워진 것 같다.", "복도에는 아무도 보이지 않는다."] },
+  cctv: { w: 120, h: 44, solid: true, label: "CCTV 모니터", lines: ["복도와 계단을 비추는 화면들이 깜빡인다.", "녹화 중을 뜻하는 빨간 불이 켜져 있다."] },
   toolbox: { w: 72, h: 40, solid: true, label: "공구함", lines: ["렌치와 드라이버가 있다.", "망치 자리가 비어 있다."] },
   suitcase: { w: 56, h: 36, solid: true, label: "짐가방", lines: ["항공 태그가 붙어 있다.", "지퍼가 반쯤 열려 있다."] },
   dryer: { w: 56, h: 56, solid: true, label: "건조기", lines: ["건조기가 돌아가고 있다.", "보풀 필터에 붉은 실밥이 끼어 있다."] },

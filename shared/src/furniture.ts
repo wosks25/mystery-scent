@@ -34,7 +34,7 @@ const ROOM_FURNITURE: FurnitureDef[] = [
   ...inRoom("FLOOR_1", "관리실", [
     P("cabinet", 60, 20, 0, { id: "furn-admin-cabinet", label: "관리실 보관함" }),
     P("cabinet", 130, 20),
-    P("cctv", 280, 24),
+    P("cctv", 280, 24, 0, { id: "furn-admin-cctv", label: "관리실 CCTV 모니터" }),
     P("chair", 280, 62),
     P("breaker_box", 440, 12, 0, { id: "furn-admin-breaker" }),
     P("reception", 300, 210),
@@ -175,6 +175,7 @@ const LANDMARK_LIST: Array<Omit<Landmark, "x" | "y" | "floor"> & Partial<Pick<La
   { id: "breaker", kind: "breaker", furniture: "furn-admin-breaker", label: "차단기" },
   { id: "sink", kind: "sink", furniture: "furn-admin-basin", label: "관리실 세면대" },
   { id: "sink-wc", kind: "sink", furniture: "furn-wc-basin", label: "화장실 세면대" },
+  { id: "cctv", kind: "cctv", furniture: "furn-admin-cctv", label: "관리실 CCTV" },
   ...HYANGSU_LANDMARKS,
   ...SAJOE_LANDMARKS,
 ];

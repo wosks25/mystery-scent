@@ -1,4 +1,5 @@
 import type {
+  CctvFeed,
   ChatMessage,
   ClueMessage,
   CoopRequestMessage,
@@ -30,7 +31,7 @@ export type NearbyTarget =
   | { type: "farm"; spotId: string; label: string; stock: number }
   | { type: "trash"; binId: string; label: string }
   | { type: "corpse"; corpseId: string; label: string; hasBloodPuddle: boolean }
-  | { type: "landmark"; kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink"; label: string }
+  | { type: "landmark"; kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink" | "cctv"; label: string }
   | { type: "furniture"; furnitureId: string; label: string }
   | { type: "npc"; npcId: string; label: string };
 
@@ -89,6 +90,10 @@ export interface BusEvents {
   "ui:talkNpc": { npcId: string };
   /** 튜토리얼 열기 (설명서의 다시 보기 버튼) */
   "ui:tutorial": { role: "citizen" | "killer" };
+  /** CCTV: floor 로 보기·층 바꾸기, off 로 끄기 */
+  "ui:cctv": { floor?: string; off?: boolean };
+  cctv: CctvFeed;
+  cctvStop: { reason: string };
   "ui:wash": null;
   "ui:fuse": null;
   "ui:breaker": null;

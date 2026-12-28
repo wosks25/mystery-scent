@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   ChatMessage,
   ClueMessage,
@@ -17,6 +17,7 @@ import { CoopModal, DeductionModal, FriskModal, ResultModal, SurveillanceOverlay
 import { Hud } from "./Hud";
 import { InAppBanner } from "./InAppBanner";
 import { ItemInfoModal } from "./ItemInfoModal";
+import { CctvModal } from "./CctvModal";
 import { ManualModal } from "./ManualModal";
 import { TutorialModal, tutorialSeen, type TutorialRole } from "./TutorialModal";
 import { TouchControls, useTouchDevice } from "./TouchControls";
@@ -57,6 +58,8 @@ export function App() {
   const [manualOpen, setManualOpen] = useState(false);
   const [itemInfoOpen, setItemInfoOpen] = useState(false);
   const [tutorial, setTutorial] = useState<TutorialRole | null>(null);
+  const [cctvOpen, setCctvOpen] = useState(false);
+  const closeCctv = useCallback(() => setCctvOpen(false), []);
   const [stealth, setStealth] = useState({ offerUntil: 0, stealthUntil: 0 });
   const stealthRef = useRef(stealth);
   stealthRef.current = stealth;
@@ -148,6 +151,7 @@ export function App() {
           else if (target.kind === "fuse") eventBus.emit("ui:fuse", null);
           else if (target.kind === "breaker") eventBus.emit("ui:breaker", null);
           else if (target.kind === "sink") eventBus.emit("ui:sink", null);
+          else if (target.kind === "cctv") setCctvOpen(true);
           else eventBus.emit("ui:callDeduction", null);
         }
       }),
@@ -224,6 +228,7 @@ export function App() {
     setItemInfoOpen(false);
     setTrashBinId(null);
     setTutorial(null);
+    setCctvOpen(false);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }, [phase]);
 
@@ -308,6 +313,7 @@ export function App() {
       {travelOpen && nearby?.type === "portal" && <FloorNav portal={nearby.portal} onClose={() => setTravelOpen(false)} />}
       {manualOpen && <ManualModal onClose={() => setManualOpen(false)} />}
       {tutorial && <TutorialModal role={tutorial} onClose={() => setTutorial(null)} />}
+      {cctvOpen && room && me && <CctvModal mapId={room.mapId} startFloor={me.floor} onClose={closeCctv} />}
       {itemInfoOpen && <ItemInfoModal me={me} onClose={() => setItemInfoOpen(false)} />}
       {stealth.offerUntil > stealthNow && (
         <button

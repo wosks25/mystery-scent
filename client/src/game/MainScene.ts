@@ -715,6 +715,8 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
               ? (blackout ? "차단기 올리기 (전기 복구)" : "차단기 (정상)")
               : mark.kind === "sink"
                 ? `${mark.label} · 피·흙·먼지 씻기`
+                : mark.kind === "cctv"
+                  ? `${mark.label} 보기 (복도·계단 실시간)`
                 : "추리대 · 추리 소집";
         best = { type: "landmark", kind: mark.kind, label };
       }

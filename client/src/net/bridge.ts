@@ -1,5 +1,6 @@
 import {
   makeRoomCode,
+  type CctvFeed,
   type ChatMessage,
   type ClueMessage,
   type SoundMessage,
@@ -156,6 +157,9 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:useItem", (payload) => next.send("useItem", payload)));
   offs.push(eventBus.on("ui:inspectCorpse", (payload) => next.send("inspectCorpse", payload)));
   offs.push(eventBus.on("ui:talkNpc", (payload) => next.send("talkNpc", payload)));
+  offs.push(eventBus.on("ui:cctv", (payload) => next.send("cctv", payload)));
+  offs.push(next.onMessage("cctv", (m: CctvFeed) => eventBus.emit("cctv", m)));
+  offs.push(next.onMessage("cctvStop", (m: { reason: string }) => eventBus.emit("cctvStop", m)));
   offs.push(eventBus.on("ui:wash", () => next.send("wash")));
   offs.push(eventBus.on("ui:fuse", () => next.send("fuse")));
   offs.push(eventBus.on("ui:breaker", () => next.send("breaker")));
