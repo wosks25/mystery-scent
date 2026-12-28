@@ -27,6 +27,8 @@ import { initDoors, moveBlockers, openDoorsNear, sightBlockers, stepAutoDoors } 
 import { useBreaker, useFuse, useSink, useWasher } from "../systems/FacilitySystem";
 import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
 import { stepRadar } from "../systems/RadarSystem";
+import { stepWitness, talkToNpc, type WitnessLog } from "../systems/NpcWitnessSystem";
+import { passiveBodyCheck } from "../systems/InvestigationSystem";
 import { giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
 import { replyCoop } from "../systems/FriskSystem";
 import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
@@ -76,6 +78,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   private assignedKiller = "";
   private radarWatchers = new Set<string>();
   private radarAt = { value: 0 };
+  private witnessLog: WitnessLog = new Map();
+  private witnessAt = { value: 0 };
 
   onCreate(options: JoinOptions) {
     const code = String(options.code ?? "").trim().toUpperCase();
@@ -138,6 +142,8 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage("breaker", (c) => this.withPlayer(c, (p) => useBreaker(this.ctx, p)));
     this.onMessage("sink", (c) => this.withPlayer(c, (p) => useSink(this.ctx, p)));
     this.onMessage("give", (c, m: Msg) => this.withPlayer(c, (p) => giveItem(this.ctx, p, m?.targetId, m?.slotUid, Date.now())));
+    this.onMessage("talkNpc", (c, m: Msg) => this.withPlayer(c, (p) => talkToNpc(this.ctx, this.witnessLog, p, m?.npcId, Date.now())));
+    this.onMessage("bodyCheck", (c, m: Msg) => this.withPlayer(c, (p) => passiveBodyCheck(this.ctx, p, m?.targetId, Date.now())));
     this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
     this.onMessage("stealth", (c) => this.withPlayer(c, (p) => toggleStealth(this.ctx, p, Date.now())));
     this.onMessage("setDeductionMin", (c, m: Msg) => this.handleSetDeductionMin(c, m?.value));
@@ -231,6 +237,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepIce(ctx, now);
     stepDrying(ctx, dt * 1000);
     for (const msg of stepBracelets(ctx, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
+    stepWitness(ctx, this.witnessLog, now, this.witnessAt);
     for (const msg of stepRadar(ctx, this.radarWatchers, now, this.radarAt)) this.sockets.get(msg.to)?.send("radar", { npcs: msg.npcs });
     checkWin(ctx, now);
     // 시야 계산(레이캐스트)은 비싸서 2틱(100ms)마다 한다. VISION_MARGIN 여유로 시야 가장자리 지연을 덮는다.
@@ -279,6 +286,7 @@ export class GameRoom extends Room<{ state: GameState }> {
 
   /** NPC·아이템·문·시체·폭탄 등 월드를 처음 상태로 되돌린다. */
   private resetWorld() {
+    this.witnessLog.clear();
     const state = this.state;
     const ctx = this.ctx;
     forgetClues(state.corpses.keys());

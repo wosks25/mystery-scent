@@ -145,6 +145,8 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:chat", ({ text }) => next.send("chat", { text })));
   offs.push(eventBus.on("ui:rename", ({ nickname }) => next.send("rename", { nickname })));
   offs.push(eventBus.on("ui:radar", ({ on }) => next.send("radar", { on })));
+  offs.push(eventBus.on("ui:bodyCheck", ({ targetId }) => next.send("bodyCheck", { targetId })));
+  offs.push(next.onMessage("bodyCheckCooldown", (m: { until: number }) => eventBus.emit("bodyCheckCooldown", m)));
   offs.push(next.onMessage("radar", (m: { npcs: { id: string; floor: string; x: number; y: number }[] }) => eventBus.emit("radar", m)));
   offs.push(eventBus.on("ui:setAlive", ({ alive }) => next.send("debugSetAlive", { alive })));
   offs.push(eventBus.on("ui:travel", ({ portalId, destFloor }) => next.send("travel", { portalId, destFloor })));
@@ -153,6 +155,7 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:trashTake", (payload) => next.send("trashTake", payload)));
   offs.push(eventBus.on("ui:useItem", (payload) => next.send("useItem", payload)));
   offs.push(eventBus.on("ui:inspectCorpse", (payload) => next.send("inspectCorpse", payload)));
+  offs.push(eventBus.on("ui:talkNpc", (payload) => next.send("talkNpc", payload)));
   offs.push(eventBus.on("ui:wash", () => next.send("wash")));
   offs.push(eventBus.on("ui:fuse", () => next.send("fuse")));
   offs.push(eventBus.on("ui:breaker", () => next.send("breaker")));

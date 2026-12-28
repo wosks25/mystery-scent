@@ -81,7 +81,6 @@ export type ItemId =
   | "evidence_bag"
   | "magnifier"
   | "corpse_state"
-  | "body_check"
   | "luminol"
   | "poison_test"
   | "frisk"
@@ -153,7 +152,6 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   evidence_bag: { id: "evidence_bag", name: "증거인멸봉투", category: "MURDER_SUPPORT", uses: 1, desc: "시체 주변 피웅덩이와 돋보기·시체상태 단서를 지웁니다." },
   magnifier: { id: "magnifier", name: "돋보기", category: "DEDUCTION_TOOL", uses: null, who: "경찰·탐정·의대생", desc: "시체가 놓인 현장을 살펴 흉기가 남긴 흔적을 찾습니다." },
   corpse_state: { id: "corpse_state", name: "시체상태", category: "DEDUCTION_TOOL", uses: null, who: "의사·의대생·경찰", desc: "시체의 직접 사인을 판독합니다." },
-  body_check: { id: "body_check", name: "몸상태 확인", category: "DEDUCTION_TOOL", uses: 3, desc: "대상의 혈흔·흙·먼지·옷 젖음을 확인합니다(3회). 세탁한 혈흔은 안 보입니다." },
   luminol: { id: "luminol", name: "루미놀 반응검사", category: "DEDUCTION_TOOL", uses: 2, who: "의사", desc: "세탁한 혈흔까지 검출합니다(2회, 맵에 1개)." },
   poison_test: { id: "poison_test", name: "독판별", category: "DEDUCTION_TOOL", uses: 4, who: "의사", desc: "독살 시체의 독 종류를 검출합니다(4회)." },
   frisk: { id: "frisk", name: "몸수색", category: "DEDUCTION_TOOL", uses: 1, who: "전원 (성별 규칙·경찰 협조요청)", desc: "살해도구와 증거품(피묻은 비옷·약병·단추)을 8초간 열람합니다." },
@@ -185,8 +183,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 export const START_ITEM_POOL: ItemId[] = [
   "pistol", "machine_gun", "rifle", "shotgun", "crossbow", "knife", "dagger", "baseball_bat", "pipe", "rope", "necktie",
   "strychnine", "cyanide", "time_bomb", "dry_ice",
-  "raincoat", "raincoat", "silencer", "laser_sight", "evidence_bag",
-  "magnifier", "magnifier", "corpse_state", "body_check", "body_check", "poison_test", "frisk", "frisk",
+  "raincoat", "raincoat", "silencer", "laser_sight", "evidence_bag", "ice",
+  "magnifier", "magnifier", "corpse_state", "poison_test", "frisk", "frisk",
   "e_bracelet", "surveillance", "flashlight", "flashlight",
   "camera", "coagulant", "tape",
 ];
@@ -197,7 +195,7 @@ export const JOB_START_ITEM: Record<string, ItemId> = {
   DOCTOR: "corpse_state",
   POLICE: "frisk",
   DETECTIVE: "magnifier",
-  MED_STUDENT: "body_check",
+  MED_STUDENT: "magnifier",
   REPORTER: "surveillance",
   OFFICE_WORKER: "e_bracelet",
   HOUSEWIFE: "raincoat",
@@ -205,6 +203,43 @@ export const JOB_START_ITEM: Record<string, ItemId> = {
 };
 
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
+
+/**
+ * 살해도구 분류와 뽑기 확률 (시작 랜덤 도구·파밍 공통).
+ * 근접 60% · 독 25% · 원거리 10% · 폭발 5%. 얻을 수 없는 무기(주먹·일본도 등)는 넣지 않는다.
+ */
+export type WeaponClass = "melee" | "poison" | "ranged" | "explosive";
+export const WEAPON_CLASS_WEIGHTS: Record<WeaponClass, number> = { melee: 60, poison: 25, ranged: 10, explosive: 5 };
+export const WEAPON_CLASS_ITEMS: Record<WeaponClass, ItemId[]> = {
+  melee: ["knife", "dagger", "baseball_bat", "pipe", "rope", "necktie"],
+  poison: ["cyanide", "strychnine", "ttx", "dry_ice"],
+  ranged: ["pistol", "shotgun", "crossbow", "rifle", "machine_gun"],
+  explosive: ["time_bomb", "remote_bomb"],
+};
+/** 기관총·소총은 원작처럼 시작 도구에서만 나온다 (파밍 제외) */
+export const START_ONLY_WEAPONS: ItemId[] = ["rifle", "machine_gun"];
+
+export function weaponClassOf(id: ItemId): WeaponClass | null {
+  for (const [cls, ids] of Object.entries(WEAPON_CLASS_ITEMS) as [WeaponClass, ItemId[]][]) if (ids.includes(id)) return cls;
+  return null;
+}
+
+export function rollWeaponClass(rng: () => number = Math.random): WeaponClass {
+  const total = Object.values(WEAPON_CLASS_WEIGHTS).reduce((a, b) => a + b, 0);
+  let roll = rng() * total;
+  for (const [cls, weight] of Object.entries(WEAPON_CLASS_WEIGHTS) as [WeaponClass, number][]) {
+    roll -= weight;
+    if (roll < 0) return cls;
+  }
+  return "melee";
+}
+
+/** 파밍: 살해도구 45% · 추리도구 55% */
+export const FARM_WEAPON_RATE = 0.45;
+/** 파밍에서 나오는 추리도구 (루미놀은 맵에 1개라 따로 처리) */
+export const FARM_DEDUCTION_TOOLS: ItemId[] = [
+  "magnifier", "corpse_state", "poison_test", "frisk", "e_bracelet", "surveillance", "flashlight", "camera", "coagulant", "tape",
+];
 
 export function isItemId(value: unknown): value is ItemId {
   return typeof value === "string" && value in ITEMS;
@@ -246,14 +281,14 @@ export interface TrashBinDef {
 const FARM_SPOT_LIST: Array<Omit<FarmSpotDef, "x" | "y" | "floor">> = [
   { id: "f-out-cafe", furniture: "furn-cafeteria-shelf", label: "식당 주방 선반", pool: ["knife", "raincoat", "magnifier"] },
   { id: "f-out-guard", furniture: "furn-guard-locker", label: "경비실 캐비닛", pool: ["pistol", "flashlight", "frisk", "silencer"] },
-  { id: "f-out-coffee", furniture: "furn-coffee-shelf", label: "커피숍 창고 선반", pool: ["cyanide", "raincoat", "body_check", "necktie"] },
-  { id: "f-1-101", furniture: "furn-101-dresser", label: "101호 서랍장", pool: ["dagger", "magnifier", "body_check", "raincoat"] },
+  { id: "f-out-coffee", furniture: "furn-coffee-shelf", label: "커피숍 창고 선반", pool: ["cyanide", "raincoat", "frisk", "necktie"] },
+  { id: "f-1-101", furniture: "furn-101-dresser", label: "101호 서랍장", pool: ["dagger", "magnifier", "surveillance", "raincoat"] },
   { id: "f-1-103", furniture: "furn-103-wardrobe", label: "103호 옷장", pool: ["rope", "necktie", "frisk", "flashlight"] },
   { id: "f-1-admin", furniture: "furn-admin-cabinet", label: "관리실 보관함", pool: ["shotgun", "silencer", "surveillance", "corpse_state", "camera"] },
   { id: "f-2-201", furniture: "furn-201-table", label: "201호 탁자", pool: ["crossbow", "raincoat", "magnifier", "evidence_bag"] },
-  { id: "f-2-204", furniture: "furn-204-nightstand", label: "204호 침대 옆 협탁", pool: ["strychnine", "body_check", "frisk"] },
+  { id: "f-2-204", furniture: "furn-204-nightstand", label: "204호 침대 옆 협탁", pool: ["strychnine", "camera", "frisk"] },
   { id: "f-2-store", furniture: "furn-store-crate", label: "2층 창고 상자", pool: ["pipe", "time_bomb", "remote_bomb", "raincoat"] },
-  { id: "f-3-302", furniture: "furn-302-desk", label: "302호 책상", pool: ["pistol", "silencer", "surveillance", "body_check"] },
+  { id: "f-3-302", furniture: "furn-302-desk", label: "302호 책상", pool: ["pistol", "silencer", "surveillance", "e_bracelet"] },
   { id: "f-3-305", furniture: "furn-305-shelf", label: "305호 선반", pool: ["rope", "raincoat", "magnifier", "flashlight"] },
   { id: "f-3-clinic", furniture: "furn-clinic-med", label: "의무실 약장", pool: ["ttx", "strychnine", "luminol", "poison_test", "corpse_state", "coagulant"] },
   { id: "f-4-402", furniture: "furn-402-safe", label: "402호 금고", pool: ["shotgun", "remote_bomb", "evidence_bag", "frisk"] },

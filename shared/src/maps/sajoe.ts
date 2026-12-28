@@ -234,14 +234,25 @@ export const SAJOE_LANDMARKS: Array<Omit<Landmark, "x" | "y" | "floor"> & Partia
 ];
 
 export const SAJOE_FARM: Array<{ id: string; furniture: string; label: string; pool: ItemId[]; killerOnly?: boolean }> = [
-  { id: "s-gym", furniture: "furn-s-gym-crate", label: "체육창고 상자", pool: ["rope", "baseball_bat"], killerOnly: true },
+  { id: "s-gym", furniture: "furn-s-gym-crate", label: "체육창고 상자", pool: ["rope", "baseball_bat", "ice", "raincoat"], killerOnly: true },
   { id: "s-tree", furniture: "furn-s-tree", label: "운동장 나무", pool: ["crossbow", "camera"] },
   { id: "s-principal", furniture: "furn-s-principal-wardrobe", label: "교장실 옷장", pool: ["raincoat", "necktie", "evidence_bag"] },
   { id: "s-bio", furniture: "furn-s-bio-cabinet", label: "생물실 약품 보관함", pool: ["luminol", "ttx", "dry_ice", "strychnine"] },
   { id: "s-tool", furniture: "furn-s-toolbox", label: "설비실 공구함", pool: ["pipe", "baseball_bat", "time_bomb"] },
   { id: "s-cafeteria", furniture: "furn-s-cafeteria-shelf", label: "식당 배식대 선반", pool: ["knife", "ice"] },
   { id: "s-club", furniture: "furn-s-club-box", label: "동아리방 상자", pool: ["magnifier", "frisk", "flashlight", "tape"] },
-  { id: "s-nurse", furniture: "furn-s-nurse-desk", label: "양호실 책상", pool: ["corpse_state", "poison_test", "body_check", "coagulant", "camera"] },
+  { id: "s-nurse", furniture: "furn-s-nurse-desk", label: "양호실 책상", pool: ["corpse_state", "poison_test", "frisk", "coagulant", "camera"] },
+  // 파밍 지점 추가 (2026-12-28): 각 층 교무·행정 시설, 매점, 가사실, 물상실, 음악실, 도서실
+  { id: "s-med-cabinet", furniture: "S_F1:med_cabinet:344:61:2", label: "양호실 약장", pool: ["cyanide", "strychnine", "poison_test"] },
+  { id: "s-principal-desk", furniture: "S_F1:desk:729:114:1", label: "교장 책상", pool: ["pistol", "magnifier", "e_bracelet"] },
+  { id: "s-guidance", furniture: "S_F1:cabinet:1504:62:4", label: "생활지도부실 보관함", pool: ["frisk", "surveillance", "dagger"] },
+  { id: "s-admin", furniture: "S_F1:cabinet:564:1438:0", label: "행정실 보관함", pool: ["camera", "tape"] },
+  { id: "s-staff-shelf", furniture: "S_F1:bookshelf:2014:1438:6", label: "교무실 책장", pool: ["magnifier", "corpse_state"] },
+  { id: "s-store", furniture: "S_F2:shelf:2204:62:1", label: "매점 선반", pool: ["knife", "flashlight"] },
+  { id: "s-home-fridge", furniture: "S_F2:fridge:314:1434:2", label: "가사실 냉장고", pool: ["knife", "dry_ice"] },
+  { id: "s-physics", furniture: "S_F3:shelf:2139:62:0", label: "물상실 선반", pool: ["time_bomb", "dry_ice", "coagulant"] },
+  { id: "s-music", furniture: "S_F4:piano:594:1420:0", label: "음악실 피아노", pool: ["necktie", "tape"] },
+  { id: "s-library", furniture: "S_OUT:bookshelf:1580:1422:0", label: "도서실 책장", pool: ["magnifier", "e_bracelet", "rope"] },
 ];
 
 export const SAJOE_BINS = [

@@ -13,7 +13,7 @@ import { eventBus, type SelectedActor } from "../bridge/EventBus";
 
 /** 가방·퀵슬롯이 함께 쓰는 아이템 사용 규칙 */
 export const CORPSE_TOOLS = new Set(["magnifier", "corpse_state", "poison_test", "evidence_bag", "coagulant"]);
-export const PLAYER_TOOLS = new Set(["body_check", "luminol", "frisk", "e_bracelet"]);
+export const PLAYER_TOOLS = new Set(["luminol", "frisk", "e_bracelet"]);
 /** 가방에 있기만 하면 효과가 나는 아이템 — 사용 버튼 대신 상태만 표시 */
 export const PASSIVES = new Set(["silencer", "laser_sight"]);
 /** 방 안에 설치하는 무기 (대상 없음) */
@@ -139,6 +139,19 @@ export function useSlot(slot: InventorySlotView, ctx: UseContext): boolean {
 }
 
 /** 훔치기 (F) */
+/** 몸상태 확인 (T): 모두가 가진 기능. 선택한 사람이 가까우면 그 사람, 아니면 바로 옆 사람 */
+export function bodyCheckNearby(ctx: UseContext): void {
+  const picked = ctx.selected?.type === "player" ? ctx.room.players.find((p) => p.sessionId === ctx.selected!.id) : undefined;
+  const pickedNear = picked && picked.isAlive && picked.floor === ctx.me.floor
+    && Math.hypot(picked.x - ctx.me.x, picked.y - ctx.me.y) <= INVESTIGATE_RADIUS + 8;
+  const target = pickedNear ? ctx.selected : nearestActor(ctx.room, ctx.me, INVESTIGATE_RADIUS + 8, true);
+  if (!target) {
+    eventBus.emit("notice", { text: "몸상태를 보려면 플레이어에게 더 가까이(72px) 붙으세요." });
+    return;
+  }
+  eventBus.emit("ui:bodyCheck", { targetId: target.id });
+}
+
 export function stealNearby(ctx: UseContext): void {
   const target = contactTarget(ctx);
   if (!target) {

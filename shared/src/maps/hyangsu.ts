@@ -194,14 +194,25 @@ export const HYANGSU_LANDMARKS: Array<Omit<Landmark, "x" | "y" | "floor"> & Part
 ];
 
 export const HYANGSU_FARM: Array<{ id: string; furniture: string; label: string; pool: ItemId[]; killerOnly?: boolean }> = [
-  { id: "h-tool", furniture: "furn-h-toolbox", label: "창고 공구상자", pool: ["pipe", "rope", "dagger", "baseball_bat"], killerOnly: true },
+  { id: "h-tool", furniture: "furn-h-toolbox", label: "창고 공구상자", pool: ["pipe", "rope", "dagger", "baseball_bat", "ice", "silencer"], killerOnly: true },
   { id: "h-desk", furniture: "furn-h-205-desk", label: "205호 책상", pool: ["camera", "magnifier", "evidence_bag", "pistol"] },
   { id: "h-wardrobe", furniture: "furn-h-lobby-wardrobe", label: "2층 로비 옷장", pool: ["necktie", "raincoat"] },
   { id: "h-powder", furniture: "furn-h-powder", label: "화물칸 화약 상자", pool: ["time_bomb", "remote_bomb"] },
   { id: "h-dining", furniture: "furn-h-dining", label: "식당 식탁", pool: ["knife", "ice"] },
   { id: "h-tree", furniture: "furn-h-tree", label: "숲속 나무", pool: ["baseball_bat", "crossbow"] },
-  { id: "h-sand", furniture: "furn-h-parasol", label: "모래사장 파라솔", pool: ["rope", "body_check"] },
+  { id: "h-sand", furniture: "furn-h-parasol", label: "모래사장 파라솔", pool: ["rope", "frisk"] },
   { id: "h-admin", furniture: "furn-h-admin-cabinet", label: "관리실 서류함", pool: ["luminol", "poison_test", "corpse_state", "frisk"] },
+  // 파밍 지점 추가 (2026-12-28): 펜션 방·창고·식당·세탁실·여객선·선착장
+  { id: "h-101-desk", furniture: "H_F1:desk:448:244:4", label: "101호 책상", pool: ["magnifier", "frisk", "pistol"] },
+  { id: "h-store-shelf", furniture: "H_F1:shelf:124:1438:0", label: "창고 선반", pool: ["pipe", "flashlight"] },
+  { id: "h-fridge", furniture: "H_F1:fridge:1724:1434:2", label: "식당 냉장고", pool: ["cyanide", "knife", "coagulant"] },
+  { id: "h-207-wardrobe", furniture: "H_F2:wardrobe:1984:66:3", label: "207호 옷장", pool: ["necktie", "rope", "surveillance"] },
+  { id: "h-202-wardrobe", furniture: "H_F2:wardrobe:414:1434:3", label: "202호 옷장", pool: ["necktie", "e_bracelet"] },
+  { id: "h-laundry-table", furniture: "H_F3:table:1104:264:5", label: "세탁실 빨래 개는 탁자", pool: ["rope", "flashlight"] },
+  { id: "h-301-desk", furniture: "H_F3:desk:448:244:4", label: "301호 책상", pool: ["strychnine", "magnifier"] },
+  { id: "h-ship-wardrobe", furniture: "H_SHIP:wardrobe:728:66:3", label: "1등 객실 옷장", pool: ["dagger", "camera"] },
+  { id: "h-ship-bar", furniture: "H_SHIP:counter:1028:1434:0", label: "선상 바", pool: ["cyanide", "knife", "tape"] },
+  { id: "h-lifebuoy", furniture: "H_OUT:lifebuoy:1900:620:14", label: "선착장 구명환 보관대", pool: ["rope", "frisk"] },
 ];
 
 export const HYANGSU_BINS = [

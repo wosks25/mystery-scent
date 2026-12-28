@@ -12,7 +12,7 @@ import { result, sfxOut, type ActionResult, type RoomContext } from "./RoomConte
 import { useMurderWeapon } from "./WeaponSystem";
 
 const CORPSE_TOOLS = new Set(["magnifier", "corpse_state", "poison_test", "evidence_bag", "coagulant"]);
-const BODY_TOOLS = new Set(["body_check", "luminol"]);
+const BODY_TOOLS = new Set(["luminol"]);
 
 /** 아이템 사용 단일 서버 입구. 아이템 종류별 시스템으로 나눠 보낸다. */
 /** 녹음테이프: 쓰는 즉시 같은 층에 가짜 비명이 울린다 (성별은 무작위) */

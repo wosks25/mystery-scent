@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   BLACKOUT_VISION_RADIUS,
+  FARM_DEDUCTION_TOOLS,
   FARM_SPOTS,
   ITEMS,
   JOBS,
@@ -11,9 +12,11 @@ import {
   START_ITEM_COUNT,
   START_ITEM_POOL,
   VISION_RADIUS,
+  WEAPON_CLASS_ITEMS,
   type ItemCategory,
   type ItemId,
 } from "@mystery/shared";
+import { eventBus } from "../bridge/EventBus";
 import { useBackdropClose } from "./useBackdropClose";
 
 const CATEGORY_LABEL: Record<ItemCategory, string> = {
@@ -33,6 +36,8 @@ const OBTAINABLE = new Set<ItemId>([
   ...START_ITEM_POOL,
   ...(Object.values(JOB_START_ITEM) as ItemId[]),
   ...FARM_SPOTS.flatMap((spot) => spot.pool),
+  ...FARM_DEDUCTION_TOOLS,
+  ...(Object.values(WEAPON_CLASS_ITEMS).flat() as ItemId[]),
 ]);
 
 function pages(): Page[] {
@@ -49,6 +54,8 @@ function pages(): Page[] {
         "살인마는 NPC와 플레이어를 죽이고, 시민은 단서를 모아 1층 추리대에서 살인마를 지목합니다.",
         ["시민 승리", "추리에서 살인마 지목 / 살인마가 5분 안에 첫 살인 실패 / 살인마가 게임을 떠남"],
         ["살인마 승리", "NPC+플레이어 합산 사망 5명(6~7인 판 6명, 8~10인 판 7명) / 오추리·동점·무투표 / 살아남은 시민 없음"],
+        ["파밍", "가구의 노란 표시 앞에서 E로 줍습니다. 살해도구 45%(근접 60 · 독 25 · 원거리 10 · 폭발 5) · 추리도구 55%. 시작 도구로 받는 무기도 같은 비율로 정해집니다."],
+        ["순찰 NPC", "복도를 도는 NPC에게 E로 말을 걸면 최근 3분 안에 지나간 사람을 알려줍니다 (은신 중인 살인마는 못 봄)."],
         ["플레이어 살인", "방장이 로비에서 허용·금지를 고릅니다. 새 방은 '금지'로 시작합니다 (금지면 살인마는 NPC만 죽일 수 있음)."],
         ["살인 알림", "누가 죽으면 모든 화면에 '어딘가에서 살인이 발생하였습니다'가 뜨고 위쪽 사망 수가 바로 올라갑니다. 장소는 알려주지 않습니다."],
       ],
@@ -92,7 +99,7 @@ function pages(): Page[] {
     {
       title: "몸 상태 · 세척",
       body: [
-        ["씻기", "세면대나 세탁기에서 혈흔·흙·먼지를 한 번에 씻습니다. 혈흔을 씻으면 옷이 젖고(씻은 티가 남), 흙·먼지만 세면대에서 씻으면 젖지 않습니다. 세탁기는 언제나 옷이 젖습니다."],
+        ["씻기", "세면대나 세탁기에서 혈흔·흙·먼지를 한 번에 씻습니다. 무엇을 씻든 옷이 젖어 씻은 티가 납니다(몸상태로 보임)."],
         ["혈흔 3단계", "보임(피웅덩이 48px 접촉·출혈 살해) → 씻음(옷이 젖음) → 없음. 몸상태 확인은 '보임'만, 루미놀은 '씻음'까지 잡아냅니다."],
         ["흙", "야외에 나가면 묻습니다."],
         ["먼지", "먼지 쌓인 곳(맨션 2층 창고·옥상 501호, 향수 여객선 화물칸)에 들어가면 묻습니다."],
@@ -134,6 +141,8 @@ function pages(): Page[] {
         ["F5", "이 설명서 (←/→ 페이지)"],
         ["F6", "비상도: 지금 층부터 보이고 층·야외를 골라 볼 수 있음. 추리대·퓨즈·차단기·씻는 곳·쓰레기통 강조"],
         ["C", "살인마: 살해 직후 은신 / 은신 해제"],
+        ["T", "몸상태 확인: 바로 옆 사람의 혈흔·흙·먼지·옷 젖음 (모두 사용, 15초마다). 휴대폰은 [몸상태] 버튼"],
+        ["E (순찰 NPC 앞)", "말 걸기: 최근 3분 안에 그 NPC 앞을 지나간 사람을 알려줌"],
         ["F7", "내 몸 상태"],
         ["F8", "내 프로필"],
         ["F9", "초대 링크 복사 (링크를 누른 친구는 자동으로 방에 들어옴)"],
@@ -172,6 +181,10 @@ export function ManualModal({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
+        <div className="mt-2 flex gap-2">
+          <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "citizen" })} className="flex-1 rounded-lg border border-emerald-700 bg-emerald-950/60 py-1.5 text-xs font-bold text-emerald-200">생존자 튜토리얼</button>
+          <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "killer" })} className="flex-1 rounded-lg border border-rose-700 bg-rose-950/60 py-1.5 text-xs font-bold text-rose-200">살인마 튜토리얼</button>
+        </div>
         <div className="mt-3 flex items-center justify-between">
           <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 disabled:opacity-40">← 이전</button>
           <span className="font-mono text-xs text-slate-400">{index + 1} / {list.length}</span>

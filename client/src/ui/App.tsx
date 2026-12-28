@@ -18,6 +18,7 @@ import { Hud } from "./Hud";
 import { InAppBanner } from "./InAppBanner";
 import { ItemInfoModal } from "./ItemInfoModal";
 import { ManualModal } from "./ManualModal";
+import { TutorialModal, tutorialSeen, type TutorialRole } from "./TutorialModal";
 import { TouchControls, useTouchDevice } from "./TouchControls";
 import { ProfileModal } from "./ProfileModal";
 import { MurderAlert } from "./MurderAlert";
@@ -55,6 +56,7 @@ export function App() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [itemInfoOpen, setItemInfoOpen] = useState(false);
+  const [tutorial, setTutorial] = useState<TutorialRole | null>(null);
   const [stealth, setStealth] = useState({ offerUntil: 0, stealthUntil: 0 });
   const stealthRef = useRef(stealth);
   stealthRef.current = stealth;
@@ -112,6 +114,10 @@ export function App() {
         setSessionId((current) => (current === nextId ? current : nextId));
       }),
       eventBus.on("identity", (next) => setIdentity(next)),
+      eventBus.on("ui:tutorial", ({ role }) => {
+        setManualOpen(false);
+        setTutorial(role);
+      }),
       eventBus.on("chat", (message) => setChats((prev) => [...prev, message].slice(-50))),
       eventBus.on("notice", ({ text }) => setNotice(text)),
       eventBus.on("ui:toggleProfile", () => setProfileOpen((open) => !open)),
@@ -129,6 +135,7 @@ export function App() {
         else if (target.type === "farm") eventBus.emit("ui:farm", { spotId: target.spotId });
         else if (target.type === "trash") setTrashBinId(target.binId);
         else if (target.type === "corpse") eventBus.emit("ui:inspectCorpse", { corpseId: target.corpseId });
+        else if (target.type === "npc") eventBus.emit("ui:talkNpc", { npcId: target.npcId });
         else if (target.type === "furniture") {
           const item = findFurniture(target.furnitureId);
           if (item && item.lines.length > 0) {
@@ -216,8 +223,15 @@ export function App() {
     setManualOpen(false);
     setItemInfoOpen(false);
     setTrashBinId(null);
+    setTutorial(null);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }, [phase]);
+
+  // 역할이 정해지면(시작 3초 뒤) 그 역할의 튜토리얼을 처음 한 번만 자동으로 보여준다
+  const roleKnown = phase === "PLAYING" && identity ? (identity.isKiller ? "killer" : "citizen") : null;
+  useEffect(() => {
+    if (roleKnown && !tutorialSeen(roleKnown)) setTutorial(roleKnown);
+  }, [roleKnown]);
 
   const me = room?.players.find((player) => player.sessionId === sessionId) ?? null;
   const inRoom = net.status === "inroom" && Boolean(room);
@@ -293,6 +307,7 @@ export function App() {
       {bodyOpen && <BodyStatusModal me={me} onClose={() => setBodyOpen(false)} />}
       {travelOpen && nearby?.type === "portal" && <FloorNav portal={nearby.portal} onClose={() => setTravelOpen(false)} />}
       {manualOpen && <ManualModal onClose={() => setManualOpen(false)} />}
+      {tutorial && <TutorialModal role={tutorial} onClose={() => setTutorial(null)} />}
       {itemInfoOpen && <ItemInfoModal me={me} onClose={() => setItemInfoOpen(false)} />}
       {stealth.offerUntil > stealthNow && (
         <button

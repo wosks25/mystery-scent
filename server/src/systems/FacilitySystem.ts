@@ -31,21 +31,18 @@ export function nearLandmark(player: PlayerState, kind: MarkKind): boolean {
 
 /**
  * 씻기: 혈흔·흙·먼지를 한 번에 지운다. 지운 것들의 이름을 돌려준다.
- * 혈흔을 지우면 옷이 젖는다(씻은 티가 난다). 루미놀 이력(hadBloodEver)은 남는다.
+ * 무엇을 씻든(씻을 게 없어도) 옷이 젖는다. 루미놀 이력(hadBloodEver)은 남는다.
  */
-function washBody(ctx: RoomContext, player: PlayerState, wetAlways: boolean): string[] {
+function washBody(ctx: RoomContext, player: PlayerState): string[] {
   const washed: string[] = [];
   if (player.hasBlood) washed.push("혈흔");
   if (player.hasMud) washed.push("흙");
   if (player.hasDust) washed.push("먼지");
-  const hadBlood = player.hasBlood;
   player.hasBlood = false;
   player.hasMud = false;
   player.hasDust = false;
-  if (wetAlways || hadBlood) {
-    player.isWet = true;
-    ctx.wetLeft.set(player.sessionId, WET_DRY_MS);
-  }
+  player.isWet = true;
+  ctx.wetLeft.set(player.sessionId, WET_DRY_MS);
   return washed;
 }
 
@@ -68,22 +65,20 @@ export function useWasher(ctx: RoomContext, player: PlayerState, now: number): A
       ? ` [주부] 세탁기 사용 기록 ${ctx.laundryLog.length}회, 마지막 사용 약 ${Math.round((now - last) / 1000)}초 전.`
       : " [주부] 아무도 세탁기를 쓰지 않았습니다.";
   }
-  const washed = washBody(ctx, player, true);
+  const washed = washBody(ctx, player);
   ctx.laundryLog.push(now);
   const text = washed.length > 0 ? `옷을 세탁해 ${objectList(washed)} 지웠습니다.` : "세탁기를 돌렸습니다. 지울 얼룩은 없었습니다.";
   return result(`${text} 옷이 젖었습니다. (야외에서 더 빨리 마릅니다)${history}`, [sfxOut(player.sessionId, "WATER")]);
 }
 
-/** 세면대: 혈흔·흙·먼지를 모두 씻는다. 흙·먼지만 씻으면 옷이 젖지 않지만, 혈흔을 씻으면 젖는다. */
+/** 세면대: 혈흔·흙·먼지를 모두 씻고 옷이 젖는다. */
 export function useSink(ctx: RoomContext, player: PlayerState): ActionResult {
   if (!player.isAlive) return result("유령은 쓸 수 없습니다.");
   if (ctx.state.phase !== "PLAYING" && ctx.state.phase !== "DEDUCTION") return result("게임 중에만 쓸 수 있습니다.");
   if (!near(player, "sink")) return result("세면대에 더 가까이 가야 합니다.");
-  const hadBlood = player.hasBlood;
-  const washed = washBody(ctx, player, false);
-  if (washed.length === 0) return result("씻을 것이 없습니다. (혈흔·흙·먼지 모두 없음)");
-  const tail = hadBlood ? " 옷이 젖었습니다. (야외에서 더 빨리 마릅니다)" : " 옷은 젖지 않았습니다.";
-  return result(`${objectList(washed)} 씻어냈습니다.${tail}`, [sfxOut(player.sessionId, "WATER")]);
+  const washed = washBody(ctx, player);
+  const text = washed.length > 0 ? `${objectList(washed)} 씻어냈습니다.` : "손과 옷을 씻었습니다.";
+  return result(`${text} 옷이 젖었습니다. (야외에서 더 빨리 마릅니다)`, [sfxOut(player.sessionId, "WATER")]);
 }
 
 /**

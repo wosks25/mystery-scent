@@ -4,7 +4,7 @@ import { eventBus, type SelectedActor } from "../bridge/EventBus";
 import { useNow } from "./GameOverlays";
 import { BASE_E } from "./TouchControls";
 import { touchScale, useViewport } from "./useViewport";
-import { blockedReason, giveNearby, itemDef, stealNearby, useSlot, type UseContext } from "./itemActions";
+import { blockedReason, bodyCheckNearby, giveNearby, itemDef, stealNearby, useSlot, type UseContext } from "./itemActions";
 
 /** 퀵슬롯에서 쓰기 */
 function quickUse(slot: Parameters<typeof useSlot>[0], ctx: UseContext): void {
@@ -25,6 +25,7 @@ interface QuickBarProps {
  * 퀵슬롯: 화면 아래 가운데 가방 아이템 바.
  * - 숫자키(1~9)나 칸을 눌러 고르고, 고른 칸을 한 번 더 누르거나 Space(모바일은 [사용])로 쓴다.
  * - 살해도구는 대상을 클릭하지 않아도 사거리 안 가장 가까운 사람에게 쓴다.
+ * - 모두: T 몸상태 확인 (15초마다).
  * - 살인마: F 훔치기(붙어 있는 플레이어 가방에서 무작위 1개), R 넘기기(고른 칸을 붙어 있는 플레이어에게).
  */
 export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killReadyAt, touch }: QuickBarProps) {
@@ -32,6 +33,10 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
   const now = useNow(isKiller && killReadyAt > Date.now());
   const killWait = isKiller ? Math.max(0, Math.ceil((killReadyAt - now) / 1000)) : 0;
   const slots = me.inventory.slice(0, 9);
+  const [bodyReadyAt, setBodyReadyAt] = useState(0);
+  useEffect(() => eventBus.on("bodyCheckCooldown", ({ until }) => setBodyReadyAt(until)), []);
+  const bodyNow = useNow(bodyReadyAt > Date.now());
+  const bodyWait = Math.max(0, Math.ceil((bodyReadyAt - bodyNow) / 1000));
   const [pickedUid, setPickedUid] = useState<string | null>(null);
 
   // 고른 칸이 가방에서 사라지면(사용·넘김) 다시 고른다. 살인마는 살해도구를 먼저 고른다.
@@ -75,6 +80,11 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
         if (pickedRef.current) quickUse(pickedRef.current, ctxRef.current);
         return;
       }
+      if (event.code === "KeyT") {
+        event.preventDefault();
+        bodyCheckNearby(ctxRef.current);
+        return;
+      }
       if (!ctxRef.current.isKiller || ctxRef.current.room.phase !== "PLAYING") return;
       // 한글 입력 상태에서도 동작하도록 code 로 본다
       if (event.code === "KeyF") {
@@ -101,6 +111,9 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
   const useBottom = 32 + Math.round((eSize - useSize) / 2);
   const rBottom = 32 + eSize + 8;
   const fBottom = rBottom + keySize + 8;
+  // 몸상태(T) 버튼: 살인마는 F 위, 시민은 E 위(R 자리)
+  const killerKeysShown = isKiller && room.phase === "PLAYING";
+  const tBottom = killerKeysShown ? fBottom + keySize + 8 : rBottom;
   const n = Math.max(1, slots.length);
   const leftCluster = 20 + Math.round(128 * scale) + 8;
   const rightCluster = useRight + useSize + 8;
@@ -114,7 +127,7 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
     : raised
       ? Math.max(40, Math.min(60, Math.floor((areaW - 28) / n - 6)))
       : Math.min(60, fitSize);
-  const barBottom = !touch ? 12 : raised ? (isKiller && room.phase === "PLAYING" ? fBottom + keySize : 32 + eSize) + 12 : 12;
+  const barBottom = !touch ? 12 : raised ? tBottom + keySize + 12 : 12;
   const pickedDef = picked ? itemDef(picked) : null;
   const pickedWeapon = pickedDef?.category === "MURDER_WEAPON";
   const showKillerKeys = isKiller && room.phase === "PLAYING";
@@ -124,7 +137,7 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
       <div className="pointer-events-none absolute left-1/2 z-20 flex max-w-full -translate-x-1/2 flex-col items-center gap-1" style={{ bottom: barBottom }}>
         {!touch && slots.length > 0 && (
           <div className="rounded-md bg-slate-950/80 px-2 py-0.5 text-[11px] font-bold text-slate-300">
-            <Key>1</Key>~<Key>{slots.length}</Key> 고르기 · <Key>Space</Key> 사용
+            <Key>1</Key>~<Key>{slots.length}</Key> 고르기 · <Key>Space</Key> 사용 · <Key>T</Key> 몸상태{bodyWait > 0 ? ` ${bodyWait}초` : ""}
             {showKillerKeys && (
               <>
                 {" "}· <Key tone="rose">F</Key> 훔치기 · <Key tone="rose">R</Key> 고른 물건 넘기기
@@ -184,6 +197,20 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
         >
           <span className="text-sm font-black">{pickedWeapon ? "살해" : "사용"}</span>
           <span className="truncate px-1 text-[9px] font-bold" style={{ maxWidth: useSize - 6 }}>{pickedDef?.name}</span>
+        </button>
+      )}
+      {touch && (
+        <button
+          type="button"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            bodyCheckNearby(ctxRef.current);
+          }}
+          className={`absolute z-20 flex flex-col items-center justify-center rounded-full border-2 shadow-xl ${bodyWait > 0 ? "border-slate-600 bg-slate-900/80 text-slate-500" : "border-emerald-400 bg-slate-900/90 text-emerald-200"}`}
+          style={{ touchAction: "none", right: 20 + Math.round((eSize - keySize) / 2), bottom: tBottom, width: keySize, height: keySize }}
+        >
+          <span className="text-sm font-black">{bodyWait > 0 ? bodyWait : "T"}</span>
+          <span className="text-[9px] font-bold">몸상태</span>
         </button>
       )}
       {touch && showKillerKeys && (

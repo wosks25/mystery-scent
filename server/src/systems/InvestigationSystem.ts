@@ -121,24 +121,41 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
   return result("시체에 쓸 수 없는 도구입니다.");
 }
 
-/** 몸상태 확인 · 루미놀 (플레이어 대상) */
+/** 루미놀 (플레이어 대상). 몸상태 확인은 아이템이 아니라 passiveBodyCheck (T키). */
 export function useOnBody(ctx: RoomContext, player: PlayerState, slot: ItemSlotState, targetId: unknown, now: number): ActionResult {
   if (slot.itemId === "luminol" && (!player.profileReady || player.job !== "DOCTOR")) return result("루미놀 반응검사는 의사 전용입니다.");
   const target = reachPlayer(ctx, player, targetId);
   if (typeof target === "string") return result(target);
   consume(player, slot);
   const name = displayName(target);
-  let text: string;
-  if (slot.itemId === "luminol") {
-    // 혈흔 3단계: 2 보임(hasBlood) · 1 씻음(hadBloodEver) · 0 없음. 루미놀은 1단계까지 잡는다.
-    text = target.hasBlood
-      ? `[루미놀] ${name}: 양성 — 옷에 혈흔이 그대로 묻어 있다.`
-      : ctx.hadBloodEver.has(target.sessionId)
-        ? `[루미놀] ${name}: 양성 — 씻어낸 혈흔 반응이 나타났다.`
-        : `[루미놀] ${name}: 음성 — 혈흔 반응 없음.`;
-  } else {
-    const yn = (v: boolean) => (v ? "있음" : "없음");
-    text = `[몸상태] ${name}: 혈흔 ${yn(target.hasBlood)} · 흙 ${yn(target.hasMud)} · 먼지 ${yn(target.hasDust)} · 옷 젖음 ${yn(target.isWet)}`;
-  }
+  // 혈흔 3단계: 2 보임(hasBlood) · 1 씻음(hadBloodEver) · 0 없음. 루미놀은 1단계까지 잡는다.
+  const text = target.hasBlood
+    ? `[루미놀] ${name}: 양성 — 옷에 혈흔이 그대로 묻어 있다.`
+    : ctx.hadBloodEver.has(target.sessionId)
+      ? `[루미놀] ${name}: 양성 — 씻어낸 혈흔 반응이 나타났다.`
+      : `[루미놀] ${name}: 음성 — 혈흔 반응 없음.`;
   return result(text, [clueOut(player.sessionId, text, now)]);
+}
+
+/** 몸상태 확인: 아이템이 아니라 모두가 가진 기능 (T키). 15초마다 한 번. */
+export const BODY_CHECK_COOLDOWN_MS = 15_000;
+const bodyCheckReady = new WeakMap<RoomContext, Map<string, number>>();
+
+export function passiveBodyCheck(ctx: RoomContext, player: PlayerState, targetId: unknown, now: number): ActionResult {
+  if (!player.isAlive) return result("유령은 몸상태를 확인할 수 없습니다.");
+  const phase = ctx.state.phase;
+  if (phase !== "PLAYING" && phase !== "DEDUCTION") return result("게임 중에만 쓸 수 있습니다.");
+  let ready = bodyCheckReady.get(ctx);
+  if (!ready) bodyCheckReady.set(ctx, (ready = new Map()));
+  const at = ready.get(player.sessionId) ?? 0;
+  if (now < at) return result(`몸상태 확인은 ${Math.ceil((at - now) / 1000)}초 뒤에 다시 할 수 있습니다.`);
+  const target = reachPlayer(ctx, player, targetId);
+  if (typeof target === "string") return result(target);
+  ready.set(player.sessionId, now + BODY_CHECK_COOLDOWN_MS);
+  const yn = (v: boolean) => (v ? "있음" : "없음");
+  const text = `[몸상태] ${displayName(target)}: 혈흔 ${yn(target.hasBlood)} · 흙 ${yn(target.hasMud)} · 먼지 ${yn(target.hasDust)} · 옷 젖음 ${yn(target.isWet)}`;
+  return result(text, [
+    clueOut(player.sessionId, text, now),
+    { to: player.sessionId, type: "bodyCheckCooldown", payload: { until: now + BODY_CHECK_COOLDOWN_MS } },
+  ]);
 }

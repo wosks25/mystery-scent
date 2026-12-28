@@ -31,7 +31,8 @@ export type NearbyTarget =
   | { type: "trash"; binId: string; label: string }
   | { type: "corpse"; corpseId: string; label: string; hasBloodPuddle: boolean }
   | { type: "landmark"; kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink"; label: string }
-  | { type: "furniture"; furnitureId: string; label: string };
+  | { type: "furniture"; furnitureId: string; label: string }
+  | { type: "npc"; npcId: string; label: string };
 
 export interface SelectedActor {
   type: "npc" | "player";
@@ -72,6 +73,9 @@ export interface BusEvents {
   "ui:rename": { nickname: string };
   /** 살인마 지도: 열면 NPC 실시간 위치 받기 시작 */
   "ui:radar": { on: boolean };
+  /** 몸상태 확인 (T키, 모두) */
+  "ui:bodyCheck": { targetId: string };
+  bodyCheckCooldown: { until: number };
   radar: { npcs: { id: string; floor: string; x: number; y: number }[] };
   "ui:setAlive": { alive: boolean };
   "ui:leave": null;
@@ -81,6 +85,10 @@ export interface BusEvents {
   "ui:trashTake": { binId: string; slotUid: string };
   "ui:useItem": { slotUid: string; targetType: "npc" | "player" | "corpse" | "slot" | "none"; targetId: string };
   "ui:inspectCorpse": { corpseId: string };
+  /** 순찰 NPC에게 말 걸기 */
+  "ui:talkNpc": { npcId: string };
+  /** 튜토리얼 열기 (설명서의 다시 보기 버튼) */
+  "ui:tutorial": { role: "citizen" | "killer" };
   "ui:wash": null;
   "ui:fuse": null;
   "ui:breaker": null;

@@ -623,7 +623,9 @@ export class MainScene extends Phaser.Scene {
                 ? `l:${next.kind}:${next.label}`
                 : next.type === "furniture"
                   ? `u:${next.furnitureId}`
-                  : `c:${next.corpseId}`
+                  : next.type === "npc"
+                    ? `n:${next.npcId}`
+                    : `c:${next.corpseId}`
       : "";
     if (key === this.lastNearbyKey) return;
     this.lastNearbyKey = key;
@@ -715,6 +717,15 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
                 ? `${mark.label} · 피·흙·먼지 씻기`
                 : "추리대 · 추리 소집";
         best = { type: "landmark", kind: mark.kind, label };
+      }
+    }
+    // 순찰 NPC에게 말 걸기: 최근에 지나간 사람을 알려준다
+    for (const npc of view.npcs) {
+      if (!npc.patrol || !npc.isAlive || !npc.inSight || npc.floor !== me.floor) continue;
+      const d = Math.hypot(npc.x - me.x, npc.y - me.y);
+      if (d <= INTERACT_RADIUS + 24 && d < bestDist) {
+        bestDist = d;
+        best = { type: "npc", npcId: npc.id, label: `${npc.name}에게 말 걸기 (최근 지나간 사람)` };
       }
     }
     // 가구 살펴보기: 가장자리까지 거리로 잰다. 파밍·시설·문이 더 가까우면 그쪽이 먼저.

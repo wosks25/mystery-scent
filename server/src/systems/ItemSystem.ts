@@ -1,6 +1,7 @@
 import {
   FARM_BASE_MS,
   FARM_SPOTS,
+  rollWeaponClass,
   INTERACT_RADIUS,
   ITEMS,
   OFFICE_WORKER_FARM_FACTOR,
@@ -14,6 +15,7 @@ import {
   type ItemId,
   type Wall,
 } from "@mystery/shared";
+import { pickWeapon, rollFarmItems } from "./LootTable";
 import { FarmSpotState, ItemSlotState, TrashBinState, type GameState, type PlayerState } from "../schema/GameState";
 
 export interface FarmJob {
@@ -49,20 +51,21 @@ export function initWorldItems(state: GameState, spotQueues: Map<string, ItemId[
     spot.y = def.y;
     spot.label = def.label;
     spot.killerOnly = def.killerOnly === true;
-    const items = shuffle([...def.pool]);
+    // 살인마 전용 상자는 정해진 물건 그대로, 일반 파밍은 확률표대로 뽑는다
+    const items = def.killerOnly ? shuffle([...def.pool]) : rollFarmItems(def.pool, def.pool.length);
     spot.stock = items.length;
     state.farmSpots.set(def.id, spot);
     spotQueues.set(def.id, items);
   }
 
-  // 루미놀은 맵 전체에 1개만: 루미놀이 들어있는 파밍 포인트 중 하나에만 남긴다.
-  const luminolSpots = [...spotQueues.entries()].filter(([, queue]) => queue.includes("luminol"));
-  const keep = luminolSpots[Math.floor(Math.random() * luminolSpots.length)]?.[0];
-  for (const [id, queue] of luminolSpots) {
-    if (id === keep) continue;
-    queue.splice(queue.indexOf("luminol"), 1);
-    const spot = state.farmSpots.get(id);
-    if (spot) spot.stock = queue.length;
+  // 루미놀은 맵 전체에 1개만: 파밍 지점 중 한 곳의 추리도구 하나를 루미놀로 바꾼다.
+  const candidates = [...spotQueues.entries()].filter(([id, queue]) =>
+    !state.farmSpots.get(id)?.killerOnly && queue.some((item) => ITEMS[item].category === "DEDUCTION_TOOL"));
+  const pick = candidates[Math.floor(Math.random() * candidates.length)];
+  if (pick) {
+    const queue = pick[1];
+    const at = queue.findIndex((item) => ITEMS[item].category === "DEDUCTION_TOOL");
+    queue[at] = "luminol";
   }
 
   for (const def of TRASH_BINS) {
@@ -208,6 +211,9 @@ export function grantStartingItems(player: PlayerState, count = START_ITEM_COUNT
     if (ITEMS[id].category === "MURDER_WEAPON") {
       if (weapons >= 1) continue;
       weapons += 1;
+      // 무기 칸은 분류 확률(근접 60·독 25·원거리 10·폭발 5)로 다시 뽑는다
+      player.inventory.push(makeSlot(pickWeapon(rollWeaponClass(), [], true)));
+      continue;
     }
     player.inventory.push(makeSlot(id));
   }
