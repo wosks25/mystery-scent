@@ -204,6 +204,21 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  // 추리 투표가 시작되면 열려 있던 창·서랍을 닫아 투표 화면이 바로 보이게 한다 (휴대폰에서 가려지던 문제)
+  const phase = room?.phase;
+  useEffect(() => {
+    if (phase !== "DEDUCTION") return;
+    setPanelOpen(false);
+    setProfileOpen(false);
+    setBlueprintOpen(false);
+    setBodyOpen(false);
+    setTravelOpen(false);
+    setManualOpen(false);
+    setItemInfoOpen(false);
+    setTrashBinId(null);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }, [phase]);
+
   const me = room?.players.find((player) => player.sessionId === sessionId) ?? null;
   const inRoom = net.status === "inroom" && Boolean(room);
   const activeBin = trashBinId ? room?.trashBins.find((bin) => bin.id === trashBinId) ?? null : null;

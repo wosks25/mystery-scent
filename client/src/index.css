@@ -11,6 +11,19 @@ body,
 html,
 body {
   overscroll-behavior: none;
+  /* 두 번 탭 확대 막기 (버튼을 빨리 누를 때 화면이 커지던 문제) */
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* 휴대폰: 입력창 글자가 16px보다 작으면 iOS가 화면을 자동 확대하고 되돌리지 않는다 */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 #game-root,

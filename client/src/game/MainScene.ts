@@ -706,13 +706,13 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
         bestDist = d;
         const blackout = view.blackout;
         const label = mark.kind === "laundry"
-          ? "세탁기 사용"
+          ? "세탁기 · 피·흙·먼지 세탁"
           : mark.kind === "fuse"
             ? (blackout ? "배전반 퓨즈 올리기 (전기 복구)" : !isKiller && view.iceMeltsAt > 0 ? "퓨즈 위 얼음 치우기" : !isKiller ? "배전반 퓨즈 (정상)" : "배전반 퓨즈 내리기")
             : mark.kind === "breaker"
               ? (blackout ? "차단기 올리기 (전기 복구)" : "차단기 (정상)")
               : mark.kind === "sink"
-                ? `${mark.label} · 흙 씻기`
+                ? `${mark.label} · 피·흙·먼지 씻기`
                 : "추리대 · 추리 소집";
         best = { type: "landmark", kind: mark.kind, label };
       }

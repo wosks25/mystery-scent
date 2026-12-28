@@ -127,14 +127,15 @@ export function DeductionModal({ room, me }: { room: RoomView; me: PlayerView })
   const alive = room.players.filter((p) => p.isAlive).length;
   if (hidden) {
     return (
-      <button type="button" onClick={() => setHidden(false)} className="absolute top-3 right-3 z-30 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white">
+      <button type="button" onClick={() => setHidden(false)} className="absolute top-16 right-3 z-[45] animate-pulse rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-xl">
         투표창 열기 ({secondsLeft(room.phaseEndsAt, now)}초)
       </button>
     );
   }
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/70 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-indigo-500 bg-slate-900 p-4 shadow-2xl">
+    // 다른 창보다 위에(z-45), 화면이 낮은 휴대폰 가로 화면에서도 목록이 잘리지 않게 스크롤
+    <div className="absolute inset-0 z-[45] flex items-center justify-center bg-slate-950/70 p-2 sm:p-4">
+      <div className="flex max-h-full w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-2xl border border-indigo-500 bg-slate-900 p-3 shadow-2xl sm:p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-extrabold text-indigo-300">추리 투표 — 살인마를 지목하세요</h2>
           <span className="font-mono text-sm font-bold text-amber-300">{secondsLeft(room.phaseEndsAt, now)}초</span>
