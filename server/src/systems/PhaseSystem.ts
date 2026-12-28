@@ -3,7 +3,7 @@ import type { PlayerState } from "../schema/GameState";
 import { displayName, result, type ActionResult, type RoomContext } from "./RoomContext";
 
 export const NO_KILL_LIMIT_MS = 5 * 60 * 1000;
-export const DEDUCTION_MS = 90 * 1000;
+export const DEDUCTION_MS = 40 * 1000;
 export const RESULT_MS = 10 * 1000;
 /** 추리대 주변으로 인정하는 거리 */
 export const GATHER_RADIUS = 220;
@@ -108,7 +108,7 @@ export function callDeduction(ctx: RoomContext, player: PlayerState, now: number
   state.deductionUsed = true;
   ctx.votes.clear();
   state.votesCast = 0;
-  ctx.announcements.push(`${displayName(player)}님이 추리를 소집했습니다. 단 한 번의 기회! 90초 안에 살인마를 지목하세요. (틀리거나 동점이면 살인마 승리)`);
+  ctx.announcements.push(`${displayName(player)}님이 추리를 소집했습니다. 단 한 번의 기회! ${DEDUCTION_MS / 1000}초 안에 살인마를 지목하세요. (틀리거나 동점이면 살인마 승리)`);
   return result("추리를 소집했습니다.");
 }
 
