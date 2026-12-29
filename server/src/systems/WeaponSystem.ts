@@ -14,20 +14,13 @@ import {
 } from "@mystery/shared";
 import type { GameState, PlayerState } from "../schema/GameState";
 import { applyBloodExposure } from "./BloodSystem";
-import {
-  bombPlacementError,
-  detonateRemoteBomb,
-  hasRemoteBomb,
-  plantDryIce,
-  plantRemoteBomb,
-  plantTimeBomb,
-} from "./BombSystem";
+import { bombPlacementError, detonateRemoteBomb, hasRemoteBomb, plantDryIce, plantRemoteBomb, plantTimeBomb } from "./BombSystem";
 import { killEntity, type KillTarget } from "./CorpseSystem";
 import { sightBlockers } from "./DoorSystem";
 import { makeSlot } from "./ItemSystem";
 import { canSnipe, evaluatePlayerKill, hasItem, meleeImmunity } from "./KillRuleSystem";
 import { cameraCapture } from "./CameraSystem";
-import type { Outbound, RoomContext } from "./RoomContext";
+import type { Outbound, RoomContext, SoundAlert } from "./RoomContext";
 
 export interface PendingPoison {
   targetType: "npc" | "player";
@@ -37,12 +30,7 @@ export interface PendingPoison {
   killAt: number;
 }
 
-export interface SoundAlert {
-  kind: "GUNSHOT" | "EXPLOSION" | "SCREAM";
-  floor: FloorId;
-  /** 비명: 죽은 사람이 여성인지 */
-  female?: boolean;
-}
+export type { SoundAlert } from "./RoomContext";
 
 export interface WeaponActionResult {
   notice: string;
@@ -113,7 +101,7 @@ export function useMurderWeapon(args: {
     const boom = detonateRemoteBomb(state, ctx.bombs, actor.sessionId);
     startCooldown();
     if (!boom) return fail("설치된 원격폭탄이 없습니다.");
-    return { notice: `원격폭탄을 기폭했습니다. 피해 ${boom.hits}명.`, alerts: [{ kind: "EXPLOSION", floor: boom.floor }] };
+    return { notice: `원격폭탄을 기폭했습니다. 피해 ${boom.hits}명.`, alerts: [{ kind: "EXPLOSION", floor: boom.floor, x: boom.x, y: boom.y }] };
   }
 
   const target = resolveTarget(state, actor, targetType, targetId, def.range ?? 82);
@@ -121,6 +109,8 @@ export function useMurderWeapon(args: {
   if (target.kind === "player") {
     const rule = evaluatePlayerKill(state.playerKillMode as PlayerKillMode);
     if (!rule.ok) return fail(rule.reason);
+    // 군인은 폭탄(방 단위 폭발)을 빼고 어떤 살해에도 죽지 않는다
+    if (target.player.job === "SOLDIER") return fail("군인은 칼·총·독으로 살해할 수 없습니다. 폭탄으로만 죽습니다.");
     if (def.family === "BLADE" || def.family === "STRANGLE") {
       const guard = meleeImmunity(actor, target.player);
       if (!guard.ok) return fail(guard.reason);
@@ -149,16 +139,16 @@ export function useMurderWeapon(args: {
     const hit = gunHitChance(distance, actor.job, actor.gender === "FEMALE", sniping);
     if (rng() >= hit) {
       startCooldown(sniping ? ALIBI_TIMER_MS : undefined);
-      const alerts: SoundAlert[] = def.sound === "SILENT" || silenced || !def.sound ? [] : [{ kind: def.sound as SoundAlert["kind"], floor: actor.floor as FloorId }];
+      const alerts: SoundAlert[] = def.sound === "SILENT" || silenced || !def.sound ? [] : [{ kind: def.sound as SoundAlert["kind"], floor: actor.floor as FloorId, x: actor.x, y: actor.y }];
       const pct = Math.round(hit * 100);
       const tail = sniping ? " 살인으로 인정되지 않고 120초 알리바이 타이머가 시작됩니다." : "";
       return { notice: `빗나갔습니다! (명중률 ${pct}%)${tail}`, alerts, emptied: depleted };
     }
   }
-  startCooldown();
-
   if (def.family === "POISON") {
     const delaySec = def.delaySec ?? 25;
+    // 원작처럼: 독 쿨타임은 넣는 순간이 아니라 대상이 죽는 순간부터 센다
+    startCooldown(delaySec * 1000 + KILL_COOLDOWN_MS);
     ctx.poisons.set(poisonKey, {
       targetType: target.kind,
       targetId: target.kind === "player" ? target.player.sessionId : target.npc.id,
@@ -175,6 +165,7 @@ export function useMurderWeapon(args: {
     };
   }
 
+  startCooldown();
   const corpse = killEntity(state, target, def.id, Boolean(def.causesBleeding), now, actor);
   let extra = sniping ? " 저격 성공." : "";
   // 증거 부산물: 총기를 다 쓰면 시체 옆에 버려짐 / 둔기·교살은 단추
@@ -198,7 +189,7 @@ export function useMurderWeapon(args: {
     sound = "SILENT";
     extra += " 소음기로 총성을 막았습니다.";
   }
-  if (sound !== "SILENT") alerts.push({ kind: sound, floor: actor.floor as FloorId, female: corpse.gender === "FEMALE" });
+  if (sound !== "SILENT") alerts.push({ kind: sound, floor: actor.floor as FloorId, female: corpse.gender === "FEMALE", x: corpse.x, y: corpse.y });
 
   // 살인 후 선택 은신: 둔기·교살·총기(석궁 포함)
   let stealthOffer: number | undefined;

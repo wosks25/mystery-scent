@@ -59,6 +59,11 @@ export function checkWin(ctx: RoomContext, now: number): boolean {
     finish(ctx, "CITIZEN", "살인마가 게임을 떠났습니다.", now);
     return true;
   }
+  // 살인마가 자기 폭탄에 휘말려 죽으면 시민 승리 (사망 수 달성보다 먼저 본다)
+  if (state.players.get(kId)?.isAlive === false) {
+    finish(ctx, "CITIZEN", "살인마가 자기가 설치한 폭탄에 휘말려 사망했습니다.", now);
+    return true;
+  }
   const deaths = totalDeaths(ctx);
   if (deaths >= state.killWinDeaths) {
     finish(ctx, "KILLER", `NPC와 플레이어 합산 ${deaths}명이 사망했습니다.`, now);
@@ -67,6 +72,11 @@ export function checkWin(ctx: RoomContext, now: number): boolean {
   const citizensAlive = [...state.players.values()].filter((p) => p.isAlive && p.sessionId !== kId).length;
   if (citizensAlive === 0) {
     finish(ctx, "KILLER", "살아남은 시민이 없습니다.", now);
+    return true;
+  }
+  // 원작처럼: 시민 1명과 살인마만 남으면 살인마 승리 (3명 이상으로 시작한 판에서만)
+  if (citizensAlive === 1 && state.players.size >= 3) {
+    finish(ctx, "KILLER", "시민 1명과 살인마만 남았습니다.", now);
     return true;
   }
   if (state.phase === "PLAYING") {

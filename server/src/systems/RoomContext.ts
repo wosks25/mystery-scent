@@ -1,7 +1,8 @@
 import type { GameState } from "../schema/GameState";
 import type { BombLedger } from "./BombSystem";
 import type { Camera } from "./CameraSystem";
-import type { PendingPoison, SoundAlert } from "./WeaponSystem";
+import type { FloorId } from "@mystery/shared";
+import type { PendingPoison } from "./WeaponSystem";
 
 /** 특정 클라이언트에게만 보내는 메시지 */
 export interface Outbound {
@@ -14,6 +15,16 @@ export interface CoopRequest {
   policeId: string;
   slotUid: string;
   expires: number;
+}
+
+/** 총성·폭발·비명 (모두에게 알림, x·y 는 방향 표시용) */
+export interface SoundAlert {
+  kind: "GUNSHOT" | "EXPLOSION" | "SCREAM";
+  floor: FloorId;
+  /** 비명: 죽은 사람이 여성인지 */
+  female?: boolean;
+  x?: number;
+  y?: number;
 }
 
 /** 방 하나의 서버 전용 데이터 묶음. (클라이언트 동기화 금지) */

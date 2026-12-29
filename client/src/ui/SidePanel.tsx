@@ -127,6 +127,8 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
   const inRoom = status === "inroom" && room;
   const playing = Boolean(inRoom && (room.phase === "PLAYING" || room.phase === "DEDUCTION"));
   const channel = me && !me.isAlive ? "GHOST" : "SURVIVOR";
+  const [whisper, setWhisper] = useState(false);
+  const canWhisper = Boolean(me?.isAlive) && (room?.phase === "PLAYING" || room?.phase === "DEDUCTION");
 
   return (
     <aside className="flex h-full w-full shrink-0 sm:w-[340px] flex-col border-l border-slate-800 bg-slate-900">
@@ -206,8 +208,20 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
               <h2 className="mb-2 text-xs font-bold text-slate-400">입장 {room.players.length}/{MAX_PLAYERS}</h2>
               <ul className="flex flex-wrap gap-1.5">
                 {room.players.map((player) => (
-                  <li key={player.sessionId} className="rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-200">
+                  <li key={player.sessionId} className="flex items-center gap-1 rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-200">
                     {player.isHost ? "방장 " : ""}{player.nickname}{player.profileReady ? ` · ${player.characterName}` : ""}{player.isAlive ? "" : " · 유령"}
+                    {me?.isHost && room.phase === "LOBBY" && player.sessionId !== me.sessionId && (
+                      <button
+                        type="button"
+                        title="내보내기"
+                        onClick={() => {
+                          if (window.confirm(`${player.nickname}님을 방에서 내보낼까요?`)) eventBus.emit("ui:kick", { sessionId: player.sessionId });
+                        }}
+                        className="ml-0.5 rounded-full px-1 font-black text-rose-400 hover:bg-rose-950"
+                      >
+                        ✕
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -308,7 +322,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
         <div className="min-h-0 flex-1 space-y-1 overflow-y-auto text-xs">
           {chats.length === 0 && <p className="text-slate-600">메시지가 없습니다.</p>}
           {chats.map((message, index) => (
-            <p key={`${message.at}-${index}`} className={message.channel === "GHOST" ? "text-violet-200" : message.channel === "SYSTEM" ? "text-amber-200" : "text-slate-200"}>
+            <p key={`${message.at}-${index}`} className={message.channel === "GHOST" ? "text-violet-200" : message.channel === "SYSTEM" ? "text-amber-200" : message.channel === "WHISPER" ? "italic text-teal-200" : "text-slate-200"}>
               <span className="text-slate-500">[{channelTag(message.channel)}]</span> {message.sender}: {message.text}
             </p>
           ))}
@@ -319,15 +333,25 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
             event.preventDefault();
             const text = draft.trim();
             if (!text || !inRoom) return;
-            eventBus.emit("ui:chat", { text });
+            eventBus.emit("ui:chat", { text, whisper: whisper && canWhisper });
             setDraft("");
           }}
         >
+          {canWhisper && (
+            <button
+              type="button"
+              onClick={() => setWhisper(!whisper)}
+              title="속삭임: 가까이(220px) 있는 사람에게만 보입니다"
+              className={`shrink-0 rounded-lg border px-2 text-[11px] font-bold ${whisper ? "border-teal-400 bg-teal-900/70 text-teal-100" : "border-slate-700 bg-slate-900 text-slate-400"}`}
+            >
+              {whisper ? "🤫 속삭임" : "전체"}
+            </button>
+          )}
           <input
             value={draft}
             maxLength={80}
             disabled={!inRoom}
-            placeholder={inRoom ? "메시지" : "입장 후 채팅"}
+            placeholder={inRoom ? (whisper && canWhisper ? "가까운 사람에게 속삭이기" : "메시지") : "입장 후 채팅"}
             onChange={(event) => setDraft(event.target.value)}
             onFocus={() => eventBus.emit("ui:chatFocus", true)}
             onBlur={() => eventBus.emit("ui:chatFocus", false)}
@@ -377,6 +401,7 @@ function ModeOption({
 function channelTag(channel: ChatMessage["channel"]): string {
   if (channel === "GHOST") return "유령";
   if (channel === "SYSTEM") return "시스템";
+  if (channel === "WHISPER") return "속삭임";
   return "생존";
 }
 

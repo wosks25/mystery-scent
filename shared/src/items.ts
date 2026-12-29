@@ -150,9 +150,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   silencer: { id: "silencer", name: "소음기", category: "MURDER_SUPPORT", uses: null, desc: "소지형 패시브: 가방에 있으면 총기 살해 시 총성이 나지 않습니다." },
   laser_sight: { id: "laser_sight", name: "레이저사이트", category: "MURDER_SUPPORT", uses: null, desc: "소지형 패시브: 직업과 무관하게 기관총·소총 장거리 저격 가능." },
   evidence_bag: { id: "evidence_bag", name: "증거인멸봉투", category: "MURDER_SUPPORT", uses: 1, desc: "시체 주변 피웅덩이와 돋보기·시체상태 단서를 지웁니다." },
-  magnifier: { id: "magnifier", name: "돋보기", category: "DEDUCTION_TOOL", uses: null, who: "경찰·탐정·의대생", desc: "시체가 놓인 현장을 살펴 흉기가 남긴 흔적을 찾습니다." },
-  corpse_state: { id: "corpse_state", name: "시체상태", category: "DEDUCTION_TOOL", uses: null, who: "의사·의대생·경찰", desc: "시체의 직접 사인을 판독합니다." },
-  luminol: { id: "luminol", name: "루미놀 반응검사", category: "DEDUCTION_TOOL", uses: 2, who: "의사", desc: "세탁한 혈흔까지 검출합니다(2회, 맵에 1개)." },
+  magnifier: { id: "magnifier", name: "돋보기", category: "DEDUCTION_TOOL", uses: null, who: "경찰·탐정·의대생·감식반", desc: "시체가 놓인 현장을 살펴 흉기가 남긴 흔적을 찾습니다." },
+  corpse_state: { id: "corpse_state", name: "시체상태", category: "DEDUCTION_TOOL", uses: null, who: "의사·의대생·경찰·감식반", desc: "시체의 직접 사인을 판독합니다." },
+  luminol: { id: "luminol", name: "루미놀 반응검사", category: "DEDUCTION_TOOL", uses: 2, who: "의사·감식반", desc: "세탁한 혈흔까지 검출합니다(2회, 맵에 1개)." },
   poison_test: { id: "poison_test", name: "독판별", category: "DEDUCTION_TOOL", uses: 4, who: "의사", desc: "독살 시체의 독 종류를 검출합니다(4회)." },
   frisk: { id: "frisk", name: "몸수색", category: "DEDUCTION_TOOL", uses: 1, who: "전원 (성별 규칙·경찰 협조요청)", desc: "살해도구와 증거품(피묻은 비옷·약병·단추)을 8초간 열람합니다." },
   e_bracelet: { id: "e_bracelet", name: "전자팔찌", category: "DEDUCTION_TOOL", uses: 1, who: "탐정 등 전원", desc: "대상에게 채우면 2분간 10초마다 위치가 수첩에 기록됩니다." },
@@ -200,6 +200,8 @@ export const JOB_START_ITEM: Record<string, ItemId> = {
   OFFICE_WORKER: "e_bracelet",
   HOUSEWIFE: "raincoat",
   STUDENT: "flashlight",
+  FORENSIC: "magnifier",
+  MECHANIC: "flashlight",
 };
 
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];

@@ -27,6 +27,8 @@ export const PlayerState = schema({
   hasDust: t.boolean().default(false).view(OWNER_TAG),
   hasBlood: t.boolean().default(false).view(OWNER_TAG),
   isWet: t.boolean().default(false).view(OWNER_TAG),
+  /** 몸에 피가 묻어 남에게도 보이는지 (시야 안 사람에게만 전송). hasBlood 를 매 틱 따라간다 */
+  bloody: t.boolean().default(false).view(),
   /** 서버가 위치를 강제로 옮길 때마다 1 증가 (클라이언트 예측 초기화 신호) */
   warp: t.number().default(0).view(OWNER_TAG),
   farmingUntil: t.number().default(0).view(OWNER_TAG),
@@ -113,6 +115,34 @@ export const ScorchState = schema({
 }, "ScorchState");
 export type ScorchState = SchemaType<typeof ScorchState>;
 
+/** 모두의 지도에 공개된 시체 위치 (신고 또는 사망 60초 뒤) */
+export const CorpsePinState = schema({
+  id: t.string().default(""),
+  floor: t.string().default("FLOOR_1"),
+  x: t.number().default(0),
+  y: t.number().default(0),
+  place: t.string().default(""),
+  name: t.string().default(""),
+  /** report: 신고 / auto: 60초 뒤 자동 */
+  reason: t.string().default("auto"),
+  at: t.number().default(0),
+}, "CorpsePinState");
+export type CorpsePinState = SchemaType<typeof CorpsePinState>;
+
+/** 폭탄이 설치된 방 (모두에게 공개: 방이 빨갛게 깜빡이고 삐삐 소리가 난다). 설치자는 알려주지 않는다. */
+export const BombRoomState = schema({
+  id: t.string().default(""),
+  floor: t.string().default("FLOOR_1"),
+  room: t.string().default(""),
+  x: t.number().default(0),
+  y: t.number().default(0),
+  w: t.number().default(0),
+  h: t.number().default(0),
+  /** 시한폭탄이면 터지는 시각, 원격폭탄만 있으면 0 */
+  detonateAt: t.number().default(0),
+}, "BombRoomState");
+export type BombRoomState = SchemaType<typeof BombRoomState>;
+
 export const DoorState = schema({
   id: t.string().default(""),
   open: t.boolean().default(false),
@@ -150,5 +180,7 @@ export const GameState = schema({
   bombs: t.map(BombState),
   doors: t.map(DoorState),
   scorches: t.map(ScorchState),
+  bombRooms: t.map(BombRoomState),
+  corpsePins: t.map(CorpsePinState),
 }, "GameState");
 export type GameState = SchemaType<typeof GameState>;

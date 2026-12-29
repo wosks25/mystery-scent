@@ -15,8 +15,8 @@ import { sightBlockers } from "./DoorSystem";
 import { clueOut, displayName, result, type ActionResult, type RoomContext } from "./RoomContext";
 
 /** 돋보기는 현장 감식이 몸에 밴 직업만 (원작 향수처럼 좁힘) */
-const MAGNIFIER_JOBS = ["POLICE", "DETECTIVE", "MED_STUDENT"];
-const CORPSE_STATE_JOBS = ["DOCTOR", "MED_STUDENT", "POLICE"];
+const MAGNIFIER_JOBS = ["POLICE", "DETECTIVE", "MED_STUDENT", "FORENSIC"];
+const CORPSE_STATE_JOBS = ["DOCTOR", "MED_STUDENT", "POLICE", "FORENSIC"];
 
 /** 의대생: 사망 시점을 대략 세 구간으로만 짐작한다 */
 function elapsedHint(diedAt: number, now: number): string {
@@ -70,7 +70,7 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
   const head = `${corpse.name}`;
 
   if (slot.itemId === "magnifier") {
-    if (!player.profileReady || !MAGNIFIER_JOBS.includes(player.job)) return result("돋보기는 경찰·탐정·의대생만 쓸 수 있습니다.");
+    if (!player.profileReady || !MAGNIFIER_JOBS.includes(player.job)) return result("돋보기는 경찰·탐정·의대생·감식반만 쓸 수 있습니다.");
     const lines: string[] = [];
     if (corpse.droppedWeapon && isItemId(corpse.droppedWeapon)) lines.push(`시체 옆에 ${ITEMS[corpse.droppedWeapon].name}이(가) 버려져 있다.`);
     if (corpse.hasBloodPuddle) lines.push("바닥에 피웅덩이가 넓게 퍼져 있다.");
@@ -86,7 +86,7 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
   }
 
   if (slot.itemId === "corpse_state") {
-    if (!player.profileReady || !CORPSE_STATE_JOBS.includes(player.job)) return result("시체상태는 의사·의대생·경찰만 판독할 수 있습니다.");
+    if (!player.profileReady || !CORPSE_STATE_JOBS.includes(player.job)) return result("시체상태는 의사·의대생·경찰·감식반만 판독할 수 있습니다.");
     // 직업과 상관없이 같은 문구. 증거인멸됐어도 버려진 총이 있으면 총상은 숨길 수 없다.
     const wipedGun = corpse.droppedWeapon && isItemId(corpse.droppedWeapon) && (!clue || clue.wiped) && traceKindOf(corpse.droppedWeapon) !== "none";
     const trace = wipedGun ? traceKindOf(corpse.droppedWeapon) : traceKindOf(clue?.weaponId, !clue || clue.wiped);
@@ -123,7 +123,7 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
 
 /** 루미놀 (플레이어 대상). 몸상태 확인은 아이템이 아니라 passiveBodyCheck (T키). */
 export function useOnBody(ctx: RoomContext, player: PlayerState, slot: ItemSlotState, targetId: unknown, now: number): ActionResult {
-  if (slot.itemId === "luminol" && (!player.profileReady || player.job !== "DOCTOR")) return result("루미놀 반응검사는 의사 전용입니다.");
+  if (slot.itemId === "luminol" && (!player.profileReady || (player.job !== "DOCTOR" && player.job !== "FORENSIC"))) return result("루미놀 반응검사는 의사·감식반만 쓸 수 있습니다.");
   const target = reachPlayer(ctx, player, targetId);
   if (typeof target === "string") return result(target);
   consume(player, slot);

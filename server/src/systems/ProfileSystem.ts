@@ -47,9 +47,14 @@ export function pickKillerIndex(sessionIds: string[], wasRecentKiller: (sessionI
 }
 
 /** 직업은 가능한 한 중복 없이(의사·경찰은 반드시 포함) 배정하고, 살인마 1명은 profile과 별도 플래그로만 정한다. */
-export function assignProfiles(sessionIds: string[], wasRecentKiller: (sessionId: string) => boolean = () => false): AssignedProfile[] {
+export function assignProfiles(
+  sessionIds: string[],
+  wasRecentKiller: (sessionId: string) => boolean = () => false,
+  options: { noSoldier?: boolean } = {},
+): AssignedProfile[] {
   const required = REQUIRED_JOBS.slice(0, sessionIds.length);
-  const rest = shuffle(JOB_IDS.filter((id) => !required.includes(id as JobId))) as JobId[];
+  // 플레이어 살인 금지 방에서는 군인(살인 면역)이 의미가 없어 나오지 않는다
+  const rest = shuffle(JOB_IDS.filter((id) => !required.includes(id as JobId) && !(options.noSoldier && id === "SOLDIER"))) as JobId[];
   const jobs: JobId[] = [...required, ...rest].slice(0, sessionIds.length);
   while (jobs.length < sessionIds.length) jobs.push(...shuffle(COMMON_JOBS));
   jobs.length = sessionIds.length;

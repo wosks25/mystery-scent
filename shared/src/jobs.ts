@@ -70,8 +70,24 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "군인",
     genders: ["MALE"],
     ageRange: [21, 35],
-    passive: "기관총·소총 기본 저격 가능. 근접 플레이어 살해 면역(독살·저격·폭탄·드라이아이스로만 사망)",
+    passive: "기관총·소총 기본 저격 가능. 칼·총·독 살해 면역(폭탄·드라이아이스로만 사망). 플레이어 살인 금지 방에서는 나오지 않음",
     color: "#84cc16",
+  },
+  FORENSIC: {
+    id: "FORENSIC",
+    name: "감식반",
+    genders: ["MALE", "FEMALE"],
+    ageRange: [27, 50],
+    passive: "돋보기·시체상태·루미놀 사용. 피·흙·젖은 발자국을 남들보다 오래(90초) 봄",
+    color: "#e879f9",
+  },
+  MECHANIC: {
+    id: "MECHANIC",
+    name: "정비공",
+    genders: ["MALE", "FEMALE"],
+    ageRange: [22, 55],
+    passive: "폭탄이 설치된 방 안에서 판당 1번 폭탄 해체",
+    color: "#fb923c",
   },
 };
 

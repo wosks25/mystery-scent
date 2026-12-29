@@ -17,6 +17,8 @@ import {
   type PlayerView,
   type RoomView,
   type ScorchView,
+  type BombRoomView,
+  type CorpsePinView,
   type TrashBinView,
 } from "@mystery/shared";
 
@@ -37,6 +39,7 @@ interface RawPlayer {
   hasMud: boolean;
   hasDust: boolean;
   hasBlood: boolean;
+  bloody?: boolean;
   isWet?: boolean;
   warp?: number;
   farmingUntil: number;
@@ -129,6 +132,8 @@ interface RawState {
   bombs?: { forEach: (fn: (bomb: RawBomb, id: string) => void) => void };
   doors?: { forEach: (fn: (door: { id: string; open: boolean }, id: string) => void) => void };
   scorches?: { forEach: (fn: (scorch: { id: string; floor: string; room: string; at: number }, id: string) => void) => void };
+  corpsePins?: { forEach: (fn: (c: { id: string; floor: string; x: number; y: number; place: string; name: string; reason: string; at: number }, id: string) => void) => void };
+  bombRooms?: { forEach: (fn: (b: { id: string; floor: string; room: string; x: number; y: number; w: number; h: number; detonateAt: number }, id: string) => void) => void };
 }
 
 export const EMPTY_ROOM: RoomView = {
@@ -157,6 +162,8 @@ export const EMPTY_ROOM: RoomView = {
   bombs: [],
   doors: [],
   scorches: [],
+  bombRooms: [],
+  corpsePins: [],
 };
 
 function asPhase(value: string | undefined): Phase {
@@ -256,6 +263,14 @@ export function toRoomView(state: RawState | undefined): RoomView {
     });
   });
 
+  const corpsePins: CorpsePinView[] = [];
+  state.corpsePins?.forEach((c, id) => {
+    corpsePins.push({ id: c.id || id, floor: asFloor(c.floor), x: c.x, y: c.y, place: c.place, name: c.name, reason: c.reason === "report" ? "report" : "auto", at: c.at });
+  });
+  const bombRooms: BombRoomView[] = [];
+  state.bombRooms?.forEach((b, id) => {
+    bombRooms.push({ id: b.id || id, floor: asFloor(b.floor), room: b.room, x: b.x, y: b.y, w: b.w, h: b.h, detonateAt: b.detonateAt });
+  });
   const scorches: ScorchView[] = [];
   state.scorches?.forEach((scorch, id) => {
     scorches.push({ id: scorch.id || id, floor: asFloor(scorch.floor), room: scorch.room, at: scorch.at });
@@ -285,6 +300,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
       hasMud: Boolean(player.hasMud),
       hasDust: Boolean(player.hasDust),
       hasBlood: Boolean(player.hasBlood),
+      bloody: Boolean(player.bloody),
       isWet: Boolean(player.isWet),
       warp: Number(player.warp ?? 0),
       farmingUntil: player.farmingUntil ?? 0,
@@ -326,5 +342,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
     bombs,
     doors,
     scorches,
+    bombRooms,
+    corpsePins,
   };
 }

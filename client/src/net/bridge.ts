@@ -1,6 +1,7 @@
 import {
   makeRoomCode,
   type CctvFeed,
+  type FootprintMessage,
   type ChatMessage,
   type ClueMessage,
   type SoundMessage,
@@ -143,7 +144,7 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("pos", (pos) => next.send("pos", pos)));
   offs.push(eventBus.on("ui:setKillMode", (mode) => next.send("setKillMode", { mode })));
   offs.push(eventBus.on("ui:start", () => next.send("start")));
-  offs.push(eventBus.on("ui:chat", ({ text }) => next.send("chat", { text })));
+  offs.push(eventBus.on("ui:chat", ({ text, whisper }) => next.send("chat", { text, whisper: Boolean(whisper) })));
   offs.push(eventBus.on("ui:rename", ({ nickname }) => next.send("rename", { nickname })));
   offs.push(eventBus.on("ui:radar", ({ on }) => next.send("radar", { on })));
   offs.push(eventBus.on("ui:bodyCheck", ({ targetId }) => next.send("bodyCheck", { targetId })));
@@ -158,6 +159,10 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:inspectCorpse", (payload) => next.send("inspectCorpse", payload)));
   offs.push(eventBus.on("ui:talkNpc", (payload) => next.send("talkNpc", payload)));
   offs.push(eventBus.on("ui:cctv", (payload) => next.send("cctv", payload)));
+  offs.push(eventBus.on("ui:defuse", () => next.send("defuse", {})));
+  offs.push(eventBus.on("ui:kick", ({ sessionId }) => next.send("kick", { sessionId })));
+  offs.push(eventBus.on("ui:forfeit", () => next.send("forfeitKiller", {})));
+  offs.push(next.onMessage("footprints", (m: FootprintMessage) => eventBus.emit("footprints", m)));
   offs.push(next.onMessage("cctv", (m: CctvFeed) => eventBus.emit("cctv", m)));
   offs.push(next.onMessage("cctvStop", (m: { reason: string }) => eventBus.emit("cctvStop", m)));
   offs.push(eventBus.on("ui:wash", () => next.send("wash")));

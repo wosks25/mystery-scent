@@ -21,13 +21,16 @@ import { GameState, NpcState, PlayerState } from "../schema/GameState";
 import { dispatchItemUse, inspectCorpseBasic } from "../systems/ActionSystem";
 import { stepBloodPuddles } from "../systems/BloodSystem";
 import { createBombLedger, forgetBombOwner, myBombView } from "../systems/BombSystem";
-import { canReceive, channelFor, parseChatText } from "../systems/ChatSystem";
+import { WHISPER_RANGE, canReceive, channelFor, parseChatText } from "../systems/ChatSystem";
 import { forgetClues } from "../systems/CorpseSystem";
 import { initDoors, moveBlockers, openDoorsNear, sightBlockers, stepAutoDoors } from "../systems/DoorSystem";
 import { useBreaker, useFuse, useSink, useWasher } from "../systems/FacilitySystem";
 import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
 import { stepRadar } from "../systems/RadarSystem";
 import { startCctv, stepCctv, type CctvWatchers } from "../systems/CctvSystem";
+import { createFootprintLog, footprintsToSend, stepFootprints, type FootprintLog } from "../systems/FootprintSystem";
+import { stepCorpsePins } from "../systems/CorpsePinSystem";
+import { defuseBombs, syncBombRooms } from "../systems/BombSystem";
 import { stepWitness, talkToNpc, type WitnessLog } from "../systems/NpcWitnessSystem";
 import { passiveBodyCheck } from "../systems/InvestigationSystem";
 import { giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
@@ -35,8 +38,8 @@ import { replyCoop } from "../systems/FriskSystem";
 import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
 import { applyClientPosition, warpPlayer, type MoveBudget } from "../systems/PositionSystem";
 import { registerSelf, updateViews } from "../systems/VisionSystem";
-import { NO_KILL_LIMIT_MS, callDeduction, castVote, checkWin, finish, killWinDeathsFor } from "../systems/PhaseSystem";
-import { assignProfiles } from "../systems/ProfileSystem";
+import { NO_KILL_LIMIT_MS, callDeduction, castVote, checkWin, finish, killWinDeathsFor, totalDeaths } from "../systems/PhaseSystem";
+import { pickKillerIndex, assignProfiles } from "../systems/ProfileSystem";
 import type { ActionResult, RoomContext } from "../systems/RoomContext";
 import { playersNearElevator, stepSimulation } from "../systems/SimulationSystem";
 import { applyClientTravel, elevatorLanding, type Ride } from "../systems/TravelSystem";
@@ -85,6 +88,13 @@ export class GameRoom extends Room<{ state: GameState }> {
   private witnessAt = { value: 0 };
   private cctvWatchers: CctvWatchers = new Map();
   private cctvAt = { value: 0 };
+  private footprints: FootprintLog = createFootprintLog();
+  /** 이번 판에 폭탄 해체를 쓴 정비공 */
+  private defuseUsed = new Set<string>();
+  /** 방장이 내보낸 닉네임 (이 방에 다시 못 들어옴) */
+  private kicked = new Set<string>();
+  /** 이번 판에 살인마 포기를 이미 썼는지 (판당 1번) */
+  private forfeitUsed = false;
 
   onCreate(options: JoinOptions) {
     const code = String(options.code ?? "").trim().toUpperCase();
@@ -123,7 +133,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage("setMap", (c, m: Msg) => this.handleSetMap(c, m?.mapId));
     this.onMessage("setKillMode", (c, m: Msg) => this.handleSetKillMode(c, m?.mode));
     this.onMessage("start", (c) => this.handleStart(c));
-    this.onMessage("chat", (c, m: Msg) => this.handleChat(c, m?.text));
+    this.onMessage("chat", (c, m: Msg) => this.handleChat(c, m?.text, (m as { whisper?: unknown } | null)?.whisper === true));
     // 살인마 지도: 열면 NPC 실시간 위치를 받는다 (살인마인지는 stepRadar가 확인)
     this.onMessage("radar", (c, m: Msg) => {
       if ((m as { on?: unknown } | null)?.on === true) this.radarWatchers.add(c.sessionId);
@@ -160,6 +170,25 @@ export class GameRoom extends Room<{ state: GameState }> {
         return error;
       });
     });
+    // 방장: 로비에서 사람 내보내기. 같은 닉네임은 이 방에 다시 못 들어온다.
+    this.onMessage("kick", (c, m: Msg) => {
+      const host = this.state.players.get(c.sessionId);
+      const targetId = (m as { sessionId?: unknown } | null)?.sessionId;
+      if (!host?.isHost || this.state.phase !== "LOBBY" || typeof targetId !== "string" || targetId === c.sessionId) return;
+      const target = this.state.players.get(targetId);
+      const socket = this.sockets.get(targetId);
+      if (!target || !socket) return;
+      this.kicked.add(target.nickname);
+      socket.send("notice", { text: "방장이 방에서 내보냈습니다." });
+      this.sendSystem(`${target.nickname}님이 방에서 나갔습니다 (방장이 내보냄).`);
+      socket.leave(4001);
+    });
+    this.onMessage("forfeitKiller", (c) => this.withPlayer(c, (p) => this.forfeitKiller(p)));
+    this.onMessage("defuse", (c) => this.withPlayer(c, (p) => {
+      const text = defuseBombs(this.state, this.ctx.bombs, p, this.defuseUsed);
+      if (text.startsWith("폭탄 ") && text.includes("해체했습니다")) this.ctx.announcements.push("누군가 폭탄을 해체했습니다.");
+      return text;
+    }));
     this.onMessage("talkNpc", (c, m: Msg) => this.withPlayer(c, (p) => talkToNpc(this.ctx, this.witnessLog, p, m?.npcId, Date.now())));
     this.onMessage("bodyCheck", (c, m: Msg) => this.withPlayer(c, (p) => passiveBodyCheck(this.ctx, p, m?.targetId, Date.now())));
     this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
@@ -175,6 +204,7 @@ export class GameRoom extends Room<{ state: GameState }> {
 
   onJoin(client: Client, options: JoinOptions) {
     if (this.state.phase !== "LOBBY") throw new Error("이미 시작된 방입니다.");
+    if (this.kicked.has(sanitizeNickname(options.nickname))) throw new Error("방장이 내보낸 이름으로는 이 방에 다시 들어올 수 없습니다.");
     const spot = lobbySpot(this.state.players.size, this.mapId());
     const player = new PlayerState();
     player.sessionId = client.sessionId;
@@ -249,6 +279,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       if (note.cue) this.sockets.get(note.sessionId)?.send("sfx", { cue: note.cue });
     }
     for (const alert of stepHazards({ state: this.state, now, poisons: ctx.poisons, bombs: ctx.bombs })) this.broadcastSound(alert);
+    syncBombRooms(this.state, ctx.bombs);
     for (const note of stepBloodPuddles(this.state.players.values(), this.state.corpses.values(), ctx.hadBloodEver, ctx.bloodGrace, now)) {
       this.sockets.get(note.sessionId)?.send("notice", { text: note.text });
     }
@@ -257,6 +288,9 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepDrying(ctx, dt * 1000);
     for (const msg of stepBracelets(ctx, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     stepWitness(ctx, this.witnessLog, now, this.witnessAt);
+    stepFootprints(ctx, this.footprints, now);
+    stepCorpsePins(ctx, now);
+    for (const msg of footprintsToSend(ctx, this.footprints, now)) this.sockets.get(msg.to)?.send("footprints", msg.payload);
     for (const msg of stepCctv(ctx, this.cctvWatchers, now, this.cctvAt)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     for (const msg of stepRadar(ctx, this.radarWatchers, now, this.radarAt)) this.sockets.get(msg.to)?.send("radar", { npcs: msg.npcs });
     checkWin(ctx, now);
@@ -289,6 +323,35 @@ export class GameRoom extends Room<{ state: GameState }> {
   }
 
   /** 플레이어 액션 공통 처리: 결과 안내 + 개별 메시지 + 소리 알림 */
+  /**
+   * 원작 사죄처럼: 살인마가 첫 살인 전에 한 번 역할을 포기하면 다른 생존자 중에서 살인마를 다시 뽑는다.
+   * 누가 포기했는지는 아무에게도 알리지 않는다 (새 살인마에게만 통보).
+   */
+  private forfeitKiller(player: PlayerState): string {
+    const ctx = this.ctx;
+    if (this.state.phase !== "PLAYING") return "게임 중에만 할 수 있습니다.";
+    if (ctx.killers.get(player.sessionId) !== true) return "살인마만 할 수 있습니다.";
+    if (this.forfeitUsed) return "살인마 포기는 한 판에 한 번만 할 수 있습니다.";
+    if (totalDeaths(ctx) > 0 || [...ctx.poisons.values()].some((p) => p.killerId === player.sessionId)) return "첫 살인을 한 뒤에는 포기할 수 없습니다.";
+    const others = [...this.state.players.values()].filter((p) => p.isAlive && p.sessionId !== player.sessionId);
+    if (others.length < 2) return "다른 생존자가 2명 이상일 때만 포기할 수 있습니다.";
+    const recent = (id: string) => this.recentKillers.some((k) => k.sessionId === id || k.nickname === this.state.players.get(id)?.nickname);
+    const next = others[pickKillerIndex(others.map((p) => p.sessionId), recent)]!;
+    this.forfeitUsed = true;
+    ctx.killers.set(player.sessionId, false);
+    ctx.killers.set(next.sessionId, true);
+    ctx.killCooldown.delete(player.sessionId);
+    ctx.killCooldown.delete(next.sessionId);
+    ctx.stealthUntil.delete(player.sessionId);
+    this.radarWatchers.delete(player.sessionId);
+    this.assignedKiller = next.sessionId;
+    this.recentKillers = [{ sessionId: next.sessionId, nickname: next.nickname }, ...this.recentKillers].slice(0, 3);
+    this.sockets.get(player.sessionId)?.send("identity", { isKiller: false });
+    this.sockets.get(next.sessionId)?.send("identity", { isKiller: true });
+    this.sockets.get(next.sessionId)?.send("notice", { text: "살인마가 역할을 넘겼습니다. 이제 당신이 살인마입니다!" });
+    return "살인마 역할을 포기했습니다. 이제 당신은 시민입니다. 다른 사람이 새 살인마가 되었습니다.";
+  }
+
   private withPlayer(client: Client, run: (player: PlayerState) => ActionResult | string | null) {
     const player = this.state.players.get(client.sessionId);
     if (!player) return;
@@ -307,12 +370,17 @@ export class GameRoom extends Room<{ state: GameState }> {
   /** NPC·아이템·문·시체·폭탄 등 월드를 처음 상태로 되돌린다. */
   private resetWorld() {
     this.witnessLog.clear();
+    this.defuseUsed.clear();
+    this.forfeitUsed = false;
+    this.footprints = createFootprintLog();
     const state = this.state;
     const ctx = this.ctx;
     forgetClues(state.corpses.keys());
     state.corpses.clear();
     state.bombs.clear();
     state.scorches.clear();
+    state.bombRooms.clear();
+    state.corpsePins.clear();
     state.npcs.clear();
     const floors = MAPS[this.mapId()].floors;
     for (const def of NPCS) {
@@ -440,7 +508,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.resetWorld();
     // 최근 3판 살인마(세션 또는 같은 닉네임)는 1% 확률로만 다시 살인마가 된다
     const recent = (id: string) => this.recentKillers.some((k) => k.sessionId === id || k.nickname === this.state.players.get(id)?.nickname);
-    const assigned = assignProfiles(ids, recent);
+    const assigned = assignProfiles(ids, recent, { noSoldier: this.state.playerKillMode === "FORBIDDEN" });
     this.assignedKiller = assigned.find((profile) => profile.isKiller)?.sessionId ?? "";
     const killerPlayer = this.state.players.get(this.assignedKiller);
     if (killerPlayer) this.recentKillers = [{ sessionId: killerPlayer.sessionId, nickname: killerPlayer.nickname }, ...this.recentKillers].slice(0, 3);
@@ -493,10 +561,22 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.sendSystem(`${before}님이 닉네임을 ${next}(으)로 바꿨습니다.`);
   }
 
-  private handleChat(client: Client, raw: unknown) {
+  private handleChat(client: Client, raw: unknown, whisper = false) {
     const text = parseChatText(raw);
     const player = this.state.players.get(client.sessionId);
     if (!text || !player) return;
+    // 속삭임: 게임 중 살아 있는 사람이 쓰면 같은 층 220px 안의 산 사람에게만 간다
+    if (whisper && player.isAlive && (this.state.phase === "PLAYING" || this.state.phase === "DEDUCTION")) {
+      const payload: ChatMessage = { channel: "WHISPER", sender: player.nickname, text, at: Date.now() };
+      let heard = 0;
+      for (const other of this.state.players.values()) {
+        if (!other.isAlive || other.floor !== player.floor || Math.hypot(other.x - player.x, other.y - player.y) > WHISPER_RANGE) continue;
+        this.sockets.get(other.sessionId)?.send("chat", payload);
+        if (other !== player) heard += 1;
+      }
+      if (heard === 0) client.send("notice", { text: "가까이(220px) 아무도 없어 속삭임을 들은 사람이 없습니다." });
+      return;
+    }
     const channel = channelFor(player.isAlive);
     const payload: ChatMessage = { channel, sender: player.nickname, text, at: Date.now() };
     for (const other of this.state.players.values()) {
@@ -574,7 +654,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       const text = formatAlert(alert, player.profileReady && player.job === "REPORTER");
       const socket = this.sockets.get(player.sessionId);
       socket?.send("chat", { channel: "SYSTEM", sender: "알림", text, at: Date.now() });
-      socket?.send("sound", { kind: alert.kind, sameFloor: player.floor === alert.floor, female: alert.female });
+      socket?.send("sound", { kind: alert.kind, sameFloor: player.floor === alert.floor, female: alert.female, floor: alert.floor, x: alert.x, y: alert.y });
     }
   }
 

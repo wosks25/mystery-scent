@@ -25,6 +25,8 @@ export class ActorSprite {
   /** 내 캐릭터: 서버 좌표 보간 대신 예측 좌표(place)로 직접 움직인다. */
   private predicted = false;
   private look: LookRef = { index: 0, cloth: true };
+  /** 몸에 묻은 피: 옷 위에 붉은 얼룩 */
+  private readonly blood: Phaser.GameObjects.Graphics;
 
   constructor(scene: Phaser.Scene, x: number, y: number, clothColor: number, text: string, onSelect?: () => void) {
     this.targetX = x;
@@ -33,7 +35,13 @@ export class ActorSprite {
     const shadow = scene.add.ellipse(0, 14, 22, 7, 0x000000, 0.35);
     this.base = scene.add.sprite(0, SPRITE_Y, "people_base", 0).setScale(SCALE);
     this.cloth = scene.add.sprite(0, SPRITE_Y, "people_cloth", 0).setScale(SCALE).setTint(clothColor);
-    this.container = scene.add.container(x, y, [this.ring, shadow, this.base, this.cloth]).setDepth(5);
+    this.blood = scene.add.graphics().setVisible(false);
+    // 얼룩 위치는 몸통·팔·다리 (40x56 칸 기준, 몸 중심 0,0)
+    this.blood.fillStyle(0xb10f1f, 0.9);
+    for (const [bx, by, r] of [[-6, -6, 4.5], [5, -2, 3.5], [-2, 5, 3], [8, -12, 2.5], [-9, 2, 2.5], [3, 12, 2.5], [-4, -14, 2]] as const) this.blood.fillCircle(bx, by, r);
+    this.blood.fillStyle(0x7f0a14, 0.9);
+    for (const [bx, by, r] of [[-5, -5, 2], [6, -1, 1.6], [2, 13, 1.4]] as const) this.blood.fillCircle(bx, by, r);
+    this.container = scene.add.container(x, y, [this.ring, shadow, this.base, this.cloth, this.blood]).setDepth(5);
     this.label = scene.add.text(x, y - 42, text, {
       fontFamily: "Malgun Gothic, sans-serif",
       fontSize: "14px",
@@ -112,6 +120,11 @@ export class ActorSprite {
   }
 
   /** 외모 바꾸기 (게임 시작 때 성별이 정해지면 다시 계산된다) */
+  /** 몸에 피가 묻었으면 누구나 보이게 붉은 얼룩을 그린다 */
+  setBloody(bloody: boolean): void {
+    if (this.blood.visible !== bloody) this.blood.setVisible(bloody);
+  }
+
   setLook(look: LookRef): void {
     const cur = this.look;
     if (cur.index === look.index && cur.cloth === look.cloth) return;

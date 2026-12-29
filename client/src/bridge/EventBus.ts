@@ -1,5 +1,6 @@
 import type {
   CctvFeed,
+  FootprintMessage,
   ChatMessage,
   ClueMessage,
   CoopRequestMessage,
@@ -70,7 +71,7 @@ export interface BusEvents {
   "ui:join": { nickname: string; code: string };
   "ui:setKillMode": PlayerKillMode;
   "ui:start": null;
-  "ui:chat": { text: string };
+  "ui:chat": { text: string; whisper?: boolean };
   "ui:rename": { nickname: string };
   /** 살인마 지도: 열면 NPC 실시간 위치 받기 시작 */
   "ui:radar": { on: boolean };
@@ -94,6 +95,15 @@ export interface BusEvents {
   "ui:cctv": { floor?: string; off?: boolean };
   cctv: CctvFeed;
   cctvStop: { reason: string };
+  /** 정비공 폭탄 해체 */
+  "ui:defuse": null;
+  /** 방장: 로비에서 내보내기 */
+  "ui:kick": { sessionId: string };
+  /** 살인마: 첫 살인 전 1번 역할 포기 */
+  "ui:forfeit": null;
+  /** 유령 관전 대상 (null 이면 내 유령 시점) */
+  "ui:spectate": { targetId: string | null };
+  footprints: FootprintMessage;
   "ui:wash": null;
   "ui:fuse": null;
   "ui:breaker": null;

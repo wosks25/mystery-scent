@@ -1,3 +1,4 @@
+import { pinCorpse } from "./CorpsePinSystem";
 import { INVESTIGATE_RADIUS, ITEMS, hasLineOfSight, isItemId, type FloorId } from "@mystery/shared";
 import type { PlayerState } from "../schema/GameState";
 import { sightBlockers } from "./DoorSystem";
@@ -19,7 +20,7 @@ const BODY_TOOLS = new Set(["luminol"]);
 function useTape(player: PlayerState, slot: PlayerState["inventory"][number]): ActionResult {
   consume(player, slot);
   return result("녹음테이프를 재생했습니다. 가짜 비명이 울려 퍼집니다.", [], [
-    { kind: "SCREAM", floor: player.floor as FloorId, female: Math.random() < 0.5 },
+    { kind: "SCREAM", floor: player.floor as FloorId, female: Math.random() < 0.5, x: player.x, y: player.y },
   ]);
 }
 
@@ -82,5 +83,7 @@ export function inspectCorpseBasic(ctx: RoomContext, player: PlayerState, corpse
     return "가로막혀 시체를 조사할 수 없습니다.";
   }
   const puddle = corpse.hasBloodPuddle ? "바닥에 피웅덩이가 퍼져 있습니다. (48px 이내 접촉 주의)" : "바닥에 혈흔이 보이지 않습니다.";
-  return `${corpse.name} 시체 확인: ${puddle} 자세한 단서는 돋보기·시체상태로 조사하세요.`;
+  // 처음 확인한 사람이 신고: 모두의 비상도에 위치가 표시된다
+  const reported = player.isAlive && ctx.state.phase === "PLAYING" && pinCorpse(ctx, corpse, Date.now(), player);
+  return `${corpse.name} 시체 확인: ${puddle} 자세한 단서는 돋보기·시체상태로 조사하세요.${reported ? " 시체를 신고해 모두에게 위치를 알렸습니다." : ""}`;
 }

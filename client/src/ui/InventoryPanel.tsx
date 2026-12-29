@@ -40,6 +40,17 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
           선택 대상: <strong>{selected.name}</strong> ({selected.type === "npc" ? "NPC" : "플레이어"})
         </p>
       )}
+      {isKiller && playing && room.deathCount === 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm("살인마 역할을 포기할까요? 다른 생존자 중 한 명이 새 살인마가 됩니다. (첫 살인 전, 판당 1번)")) eventBus.emit("ui:forfeit", null);
+          }}
+          className="mb-1.5 w-full rounded border border-rose-800 bg-slate-950 px-2 py-1 text-[11px] font-bold text-rose-300"
+        >
+          살인마 포기하기 (첫 살인 전 1번)
+        </button>
+      )}
       {isKiller && playing && selected?.type === "player" && (
         <div className="mb-1.5 flex items-center justify-between rounded bg-rose-950/60 px-2 py-1">
           <span className="text-[10px] text-rose-200">밀착해서 몰래: 물건 옆 [넘기기] 또는</span>

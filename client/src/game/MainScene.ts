@@ -1,5 +1,6 @@
 import {
   ITEMS,
+  type FootprintMessage,
   isItemId,
   BLACKOUT_FLOORS,
   BLACKOUT_VISION_RADIUS,
@@ -27,6 +28,7 @@ import {
   type VisionPoint,
   type Wall,
 } from "@mystery/shared";
+import { SoundCompass } from "./SoundCompass";
 import Phaser from "phaser";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
 import { ActorSprite } from "./ActorSprite";
@@ -88,6 +90,11 @@ export class MainScene extends Phaser.Scene {
   private openDoors = new Set<string>();
   private readonly prediction = new LocalPrediction();
   private scorchLayer?: ScorchLayer;
+  /** 폭탄이 설치된 방 경고 (안개 위에 그려 누구나 본다) */
+  private bombRoomGfx?: Phaser.GameObjects.Graphics;
+  private bombRoomLabels: Phaser.GameObjects.Text[] = [];
+  /** 발자국 (피 빨강 · 흙 갈색 · 물자국 하늘색) */
+  private footprintGfx?: Phaser.GameObjects.Graphics;
   private sfx?: SoundFx;
   private lastStepAt = 0;
   private lastMoveAt = 0;
@@ -106,6 +113,9 @@ export class MainScene extends Phaser.Scene {
   private selected: SelectedActor | null = null;
   private mapNodes: Phaser.GameObjects.GameObject[] = [];
   private followed?: Phaser.GameObjects.Container;
+  /** 유령 관전 중인 플레이어 sessionId */
+  private spectateId: string | null = null;
+  private compass?: SoundCompass;
   private unsubscribe: Array<() => void> = [];
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
@@ -130,6 +140,8 @@ export class MainScene extends Phaser.Scene {
     applyPixelFilters(this.textures);
     createFireAnimation(this.anims);
     this.scorchLayer = new ScorchLayer(this);
+    this.bombRoomGfx = this.add.graphics().setDepth(21);
+    this.footprintGfx = this.add.graphics().setDepth(4);
     this.sfx = new SoundFx(this);
     const keyboard = this.input.keyboard;
     if (keyboard) {
@@ -152,11 +164,17 @@ export class MainScene extends Phaser.Scene {
     this.wallGhost = this.add.graphics().setVisible(false);
     this.doorMarks = this.add.graphics().setDepth(1.25);
     this.unsubscribe.push(eventBus.on("state", (view) => this.apply(view)));
-    this.unsubscribe.push(eventBus.on("sound", (message) => this.sfx?.onNetSound(message)));
+    this.unsubscribe.push(eventBus.on("footprints", (message) => this.drawFootprints(message)));
+    this.compass = new SoundCompass(this);
+    this.unsubscribe.push(eventBus.on("sound", (message) => {
+      this.sfx?.onNetSound(message);
+      this.compass?.add(message);
+    }));
     this.unsubscribe.push(eventBus.on("sfx", (message) => this.sfx?.onCue(message.cue)));
     this.unsubscribe.push(eventBus.on("clue", (message) => { if (!message.silent) this.sfx?.onCue("RESULT"); }));
     this.unsubscribe.push(eventBus.on("ui:muted", (muted) => this.sfx?.setMuted(muted)));
     this.unsubscribe.push(eventBus.on("ui:volume", (volume) => this.sfx?.setVolume(volume)));
+    this.unsubscribe.push(eventBus.on("ui:spectate", ({ targetId }) => { this.spectateId = targetId; }));
     this.unsubscribe.push(eventBus.on("identity", ({ isKiller }) => {
       this.isKiller = isKiller;
     }));
@@ -188,6 +206,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    if (this.drawnFloor) this.compass?.draw(this.drawnFloor as FloorId);
     for (const actor of this.actors.values()) actor.step(delta);
     if (!this.cursors || !this.wasd) return;
     let x = 0;
@@ -300,12 +319,18 @@ export class MainScene extends Phaser.Scene {
     if (serverMe) this.prediction.reconcile(serverMe.floor, serverMe.x, serverMe.y, serverMe.warp, moving, performance.now());
     else this.prediction.reset();
     const me = this.predictedMe();
-    const floor = me?.floor ?? "FLOOR_1";
+    // 유령 관전: 살아 있는 대상의 층을 보여주고 카메라가 대상을 따라간다.
+    const watched = serverMe && !serverMe.isAlive && this.spectateId
+      ? view.players.find((p) => p.sessionId === this.spectateId && p.isAlive)
+      : undefined;
+    if (!watched) this.spectateId = null;
+    const floor = watched?.floor ?? me?.floor ?? "FLOOR_1";
     if (floor !== this.drawnFloor) this.drawFloor(floor);
     this.syncDoors(view, floor);
     this.updateVision(me);
 
     this.syncScorches(view, floor, me);
+    this.syncBombRooms(view, floor);
     this.syncProps(view, floor);
     this.syncCorpses(view, floor);
     this.syncBombs(view, floor);
@@ -442,6 +467,54 @@ export class MainScene extends Phaser.Scene {
     }
   }
 
+  /** 발자국: 걸은 방향으로 좌우 발이 번갈아 찍히고, 오래될수록 흐려진다. */
+  private drawFootprints(message: FootprintMessage) {
+    const gfx = this.footprintGfx;
+    if (!gfx) return;
+    gfx.clear();
+    if (this.lastView?.phase !== "PLAYING" && this.lastView?.phase !== "DEDUCTION") return;
+    const COLORS = [0xb91c1c, 0x7c4a1e, 0x7dd3fc] as const;
+    message.prints.forEach(([x, y, kind, angle, faded], i) => {
+      const alpha = (kind === 2 ? 0.45 : 0.8) * (1 - faded / 110);
+      const rad = (angle * Math.PI) / 180;
+      const side = i % 2 === 0 ? 1 : -1;
+      const fx = x + Math.cos(rad + Math.PI / 2) * 4 * side;
+      const fy = y + Math.sin(rad + Math.PI / 2) * 4 * side;
+      gfx.save();
+      gfx.translateCanvas(fx, fy);
+      gfx.rotateCanvas(rad);
+      gfx.fillStyle(COLORS[kind], alpha);
+      gfx.fillEllipse(1, 0, 9, 5);
+      gfx.fillEllipse(-5, 0, 3.5, 3.5);
+      gfx.restore();
+    });
+  }
+
+  /** 폭탄 방: 빨간 테두리와 반투명 붉은 바닥이 깜빡이고, 방 위에 경고 글씨가 뜬다. */
+  private syncBombRooms(view: RoomView, floor: FloorId) {
+    const gfx = this.bombRoomGfx;
+    if (!gfx) return;
+    gfx.clear();
+    const rooms = view.phase === "PLAYING" || view.phase === "DEDUCTION" ? view.bombRooms.filter((b) => b.floor === floor) : [];
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 160);
+    for (const b of rooms) {
+      gfx.fillStyle(0xff1f3d, 0.12 + 0.18 * pulse);
+      gfx.fillRect(b.x, b.y, b.w, b.h);
+      gfx.lineStyle(6, 0xff1f3d, 0.5 + 0.5 * pulse);
+      gfx.strokeRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6);
+    }
+    while (this.bombRoomLabels.length > rooms.length) this.bombRoomLabels.pop()?.destroy();
+    rooms.forEach((b, i) => {
+      let label = this.bombRoomLabels[i];
+      if (!label) {
+        label = this.add.text(0, 0, "", { fontFamily: "sans-serif", fontSize: "22px", fontStyle: "bold", color: "#ffffff", backgroundColor: "#be123cdd", padding: { x: 8, y: 4 } }).setOrigin(0.5).setDepth(22);
+        this.bombRoomLabels.push(label);
+      }
+      const left = b.detonateAt > 0 ? ` ${Math.max(0, Math.ceil((b.detonateAt - Date.now()) / 1000))}초` : "";
+      label.setText(`⚠ 폭탄${left}`).setPosition(b.x + b.w / 2, b.y + b.h / 2).setAlpha(0.7 + 0.3 * pulse);
+    });
+  }
+
   /** 시야 다각형 안에 있는지. 시야 제한이 없으면 항상 true. */
   private canSee(x: number, y: number): boolean {
     return !this.vision || pointInPolygon(this.vision, x, y);
@@ -569,12 +642,13 @@ export class MainScene extends Phaser.Scene {
       }
       actor.setClothColor(hexColor(player.color));
       actor.setLook(playerLook(view.players, player.sessionId, player.gender, player.ageBand));
+      actor.setBloody(player.isAlive && (mine ? player.hasBlood : player.bloody));
       actor.setAlpha(!player.isAlive ? 0.45 : mine && this.stealthUntil > Date.now() ? 0.5 : 1);
       actor.setMine(mine);
       actor.setSelected(this.selected?.type === "player" && this.selected.id === player.sessionId);
       const caption = player.profileReady ? `${player.nickname}\n${player.characterName}` : player.nickname;
       actor.setText(player.isAlive ? caption : `${caption}\n(유령)`);
-      if (mine) this.follow(actor.container);
+      if (this.spectateId ? player.sessionId === this.spectateId : mine) this.follow(actor.container);
     }
     for (const npc of view.npcs) {
       if (!npc.inSight || npc.floor !== floor || !npc.isAlive || !this.canSee(npc.x, npc.y)) continue;
@@ -721,13 +795,13 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
         best = { type: "landmark", kind: mark.kind, label };
       }
     }
-    // 순찰 NPC에게 말 걸기: 최근에 지나간 사람을 알려준다
-    for (const npc of view.npcs) {
-      if (!npc.patrol || !npc.isAlive || !npc.inSight || npc.floor !== me.floor) continue;
+    // NPC에게 말 걸기: 최근에 지나간 사람을 알려준다. 파밍·시설·시체가 근처에 있으면 그쪽이 먼저.
+    if (!best) for (const npc of view.npcs) {
+      if (!npc.isAlive || !npc.inSight || npc.floor !== me.floor) continue;
       const d = Math.hypot(npc.x - me.x, npc.y - me.y);
       if (d <= INTERACT_RADIUS + 24 && d < bestDist) {
         bestDist = d;
-        best = { type: "npc", npcId: npc.id, label: `${npc.name}에게 말 걸기 (최근 지나간 사람)` };
+        best = { type: "npc", npcId: npc.id, label: `${npc.name}에게 말 걸기 (최근 ${npc.patrol ? "지나간" : "이 앞을 지나간"} 사람)` };
       }
     }
     // 가구 살펴보기: 가장자리까지 거리로 잰다. 파밍·시설·문이 더 가까우면 그쪽이 먼저.

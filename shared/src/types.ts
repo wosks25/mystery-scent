@@ -33,10 +33,12 @@ export const JOB_IDS = [
   "HOUSEWIFE",
   "STUDENT",
   "SOLDIER",
+  "FORENSIC",
+  "MECHANIC",
 ] as const;
 export type JobId = (typeof JOB_IDS)[number];
 
-export const CHAT_CHANNELS = ["SURVIVOR", "GHOST", "SYSTEM"] as const;
+export const CHAT_CHANNELS = ["SURVIVOR", "GHOST", "SYSTEM", "WHISPER"] as const;
 export type ChatChannel = (typeof CHAT_CHANNELS)[number];
 
 export interface JobDef {
@@ -83,6 +85,8 @@ export interface PlayerView {
   hasMud: boolean;
   hasDust: boolean;
   hasBlood: boolean;
+  /** 몸에 피가 묻어 남에게 보이는지 (시야 안) */
+  bloody: boolean;
   /** 세탁 후 옷이 젖어 있음 (본인만 수신) */
   isWet: boolean;
   /** 서버 강제 이동(스폰·계단·엘리베이터) 번호. 본인만 수신 */
@@ -143,6 +147,31 @@ export interface CorpseView {
 }
 
 /** 폭발로 그을린 방 */
+/** 모두의 지도에 공개된 시체 위치 */
+export interface CorpsePinView {
+  id: string;
+  floor: FloorId;
+  x: number;
+  y: number;
+  place: string;
+  name: string;
+  reason: "report" | "auto";
+  at: number;
+}
+
+/** 폭탄이 설치된 방 (공개) */
+export interface BombRoomView {
+  id: string;
+  floor: FloorId;
+  room: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** 시한폭탄 폭발 시각, 원격폭탄만 있으면 0 */
+  detonateAt: number;
+}
+
 export interface ScorchView {
   id: string;
   floor: FloorId;
@@ -199,10 +228,17 @@ export interface RoomView {
   corpses: CorpseView[];
   bombs: BombView[];
   scorches: ScorchView[];
+  bombRooms: BombRoomView[];
+  corpsePins: CorpsePinView[];
   doors: DoorView[];
 }
 
 /** 원격폭탄 위치는 설치자 본인에게만 개인 메시지로 전달한다. */
+/** 발자국: [x, y, 종류(0 피·1 흙·2 물), 방향(도), 흐려진 정도 0~100] */
+export interface FootprintMessage {
+  prints: Array<[number, number, 0 | 1 | 2, number, number]>;
+}
+
 export interface MyBombMessage {
   bomb: { floor: FloorId; x: number; y: number } | null;
 }
@@ -257,6 +293,10 @@ export interface SoundMessage {
   sameFloor: boolean;
   /** 비명: 죽은 사람이 여성이면 true (여자·남자 비명 구분) */
   female?: boolean;
+  /** 소리가 난 곳 (방향 표시용) */
+  floor?: FloorId;
+  x?: number;
+  y?: number;
 }
 
 /** 나에게만 들리는 효과음 신호 (파밍 성공, 물소리, 빈 총) */

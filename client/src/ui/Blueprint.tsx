@@ -10,6 +10,7 @@ import {
   ZONES,
   type FloorId,
   type MapId,
+  type CorpsePinView,
 } from "@mystery/shared";
 import { eventBus } from "../bridge/EventBus";
 import { useBackdropClose } from "./useBackdropClose";
@@ -23,6 +24,8 @@ interface BlueprintProps {
   me?: { x: number; y: number } | null;
   /** 살인마면 NPC 전원의 실시간 위치를 지도에 표시한다 */
   killer?: boolean;
+  /** 신고됐거나 사망 60초가 지난 시체 위치 (모두에게 공개) */
+  corpsePins?: CorpsePinView[];
   onClose: () => void;
 }
 
@@ -75,7 +78,7 @@ function marksOf(floors: FloorId[]): Mark[] {
 
 type RadarNpc = { id: string; floor: string; x: number; y: number };
 
-export function Blueprint({ floor, mapId, me, killer = false, onClose }: BlueprintProps) {
+export function Blueprint({ floor, mapId, me, killer = false, corpsePins = [], onClose }: BlueprintProps) {
   const backdrop = useBackdropClose(onClose);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const floors = useMemo(() => {
@@ -136,8 +139,9 @@ export function Blueprint({ floor, mapId, me, killer = false, onClose }: Bluepri
     // 중요 시설은 크게 강조
     for (const mark of marks) highlight(ctx, mark);
     for (const npc of radarHere) npcDot(ctx, npc.x, npc.y);
+    for (const pin of corpsePins) if (pin.floor === shown) corpseMark(ctx, pin);
     if (me && shown === floor) meDot(ctx, me.x, me.y);
-  }, [shown, marks, me, floor, viewW, radarHere]);
+  }, [shown, marks, me, floor, viewW, radarHere, corpsePins]);
 
   // 시설이 어느 층에 있는지 한눈에: 누르면 그 층으로 간다
   const summary = ORDER.map((kind) => ({
@@ -166,6 +170,7 @@ export function Blueprint({ floor, mapId, me, killer = false, onClose }: Bluepri
               >
                 {here && "📍 "}{FLOOR_LABEL[id]}
                 {killer && radar.length > 0 && <span className="ml-1 text-rose-300">·{radarCount(id)}</span>}
+                {corpsePins.some((pin) => pin.floor === id) && <span className="ml-1">💀{corpsePins.filter((pin) => pin.floor === id).length}</span>}
               </button>
             );
           })}
@@ -190,6 +195,15 @@ export function Blueprint({ floor, mapId, me, killer = false, onClose }: Bluepri
             </span>
           ))}
         </div>
+        {corpsePins.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+            {corpsePins.map((pin) => (
+              <button key={pin.id} type="button" onClick={() => setShown(pin.floor)} className="rounded border border-rose-900 bg-rose-950/60 px-1.5 py-0.5 text-rose-200">
+                💀 {pin.name} · {pin.place}{pin.reason === "report" ? " (신고)" : ""}
+              </button>
+            ))}
+          </div>
+        )}
         {killer && (
           <p className="mt-1.5 text-[11px] font-bold text-rose-300">🔴 살인마 전용: 빨간 점이 NPC의 실시간 위치입니다. 층 버튼 옆 숫자는 그 층의 NPC 수입니다. ({radar.length}명)</p>
         )}
@@ -251,6 +265,26 @@ function highlight(ctx: CanvasRenderingContext2D, mark: Mark) {
   ctx.fillStyle = color;
   ctx.textAlign = "left";
   ctx.fillText(mark.label, lx + 7 * k, ly + h / 2 + 1);
+  ctx.restore();
+}
+
+function corpseMark(ctx: CanvasRenderingContext2D, pin: CorpsePinView) {
+  const cx = pin.x * SCALE;
+  const cy = pin.y * SCALE;
+  ctx.save();
+  ctx.strokeStyle = "#ef4444";
+  ctx.lineWidth = 5 * K;
+  const r = 11 * K;
+  ctx.beginPath();
+  ctx.moveTo(cx - r, cy - r);
+  ctx.lineTo(cx + r, cy + r);
+  ctx.moveTo(cx + r, cy - r);
+  ctx.lineTo(cx - r, cy + r);
+  ctx.stroke();
+  ctx.font = `bold ${Math.round(18 * K)}px sans-serif`;
+  ctx.fillStyle = "#fecaca";
+  ctx.textAlign = "center";
+  ctx.fillText(`💀 ${pin.name}`, cx, cy - r - 6 * K);
   ctx.restore();
 }
 
