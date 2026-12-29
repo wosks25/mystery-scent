@@ -163,6 +163,8 @@ export const GameState = schema({
   blackout: t.boolean().default(false),
   deductionUsed: t.boolean().default(false),
   deductionMinNpc: t.number().default(1),
+  /** 소리 방향 표시 (방장이 로비에서 켜고 끔) */
+  soundDirection: t.boolean().default(true),
   killWinDeaths: t.number().default(5),
   /** 지금까지 죽은 NPC+플레이어 수 (공개). 시야와 상관없이 모두에게 바로 보인다. */
   deathCount: t.number().default(0),

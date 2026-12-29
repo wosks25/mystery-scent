@@ -117,6 +117,7 @@ interface RawState {
   blackout?: boolean;
   deductionUsed?: boolean;
   deductionMinNpc?: number;
+  soundDirection?: boolean;
   killWinDeaths?: number;
   deathCount?: number;
   deductionReadyAt?: number;
@@ -147,6 +148,7 @@ export const EMPTY_ROOM: RoomView = {
   blackout: false,
   deductionUsed: false,
   deductionMinNpc: 1,
+  soundDirection: true,
   killWinDeaths: 5,
   deathCount: 0,
   deductionReadyAt: 0,
@@ -327,6 +329,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
     blackout: Boolean(state.blackout),
     deductionUsed: Boolean(state.deductionUsed),
     deductionMinNpc: state.deductionMinNpc ?? 1,
+    soundDirection: state.soundDirection ?? true,
     killWinDeaths: state.killWinDeaths ?? 5,
     deathCount: Number(state.deathCount ?? 0),
     deductionReadyAt: state.deductionReadyAt ?? 0,

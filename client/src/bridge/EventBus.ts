@@ -112,6 +112,7 @@ export interface BusEvents {
   "ui:steal": { targetId: string };
   "ui:stealth": null;
   "ui:setDeductionMin": { value: number };
+  "ui:setSoundDirection": { value: boolean };
   "ui:setMap": { mapId: MapId };
   /** 모바일 가상 조이스틱 축 (-1~1) */
   "ui:joystick": { x: number; y: number };

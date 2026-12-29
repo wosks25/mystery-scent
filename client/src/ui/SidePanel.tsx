@@ -1,3 +1,4 @@
+import { PatchNotes } from "./PatchNotes";
 import { useEffect, useState } from "react";
 import { MAPS, MAP_IDS, MAX_PLAYERS, killModeLabel, type ChatMessage, type ClueMessage, type IdentityMessage, type PlayerKillMode, type PlayerView, type RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
@@ -196,6 +197,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
             <p className="text-[11px] leading-relaxed text-slate-500">
               이동 확인은 일반 창과 시크릿 창에서 같은 방 코드로 입장하세요. 정식 인원은 4~10명입니다.
             </p>
+            <div className="lg:hidden"><PatchNotes /></div>
             {!isDiscordActivity() && <ServerPicker />}
           </form>
         )}
@@ -288,6 +290,21 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
                     className={`flex-1 rounded-lg border py-1 text-xs font-bold disabled:cursor-default ${room.deductionMinNpc === value ? "border-amber-500 bg-amber-500/15 text-amber-200" : "border-slate-800 text-slate-400"}`}
                   >
                     {value}명
+                  </button>
+                ))}
+              </div>
+              <h3 className="mt-3 text-xs font-extrabold text-slate-200">소리 방향 표시</h3>
+              <p className="mt-0.5 text-[11px] text-slate-400">총성·폭발·비명이 난 쪽을 화면 가장자리 화살표로 알려 줍니다.</p>
+              <div className="mt-1.5 flex gap-1.5">
+                {([true, false] as const).map((value) => (
+                  <button
+                    key={String(value)}
+                    type="button"
+                    disabled={!me?.isHost || playing}
+                    onClick={() => eventBus.emit("ui:setSoundDirection", { value })}
+                    className={`flex-1 rounded-lg border py-1 text-xs font-bold disabled:cursor-default ${room.soundDirection === value ? "border-amber-500 bg-amber-500/15 text-amber-200" : "border-slate-800 text-slate-400"}`}
+                  >
+                    {value ? "켜기" : "끄기"}
                   </button>
                 ))}
               </div>

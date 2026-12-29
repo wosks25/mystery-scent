@@ -212,6 +212,8 @@ export interface RoomView {
   deductionUsed: boolean;
   /** 추리대가 열리는 사망 수, NPC+플레이어 합산 (방장 설정 1~3). 필드 이름은 호환을 위해 유지 */
   deductionMinNpc: number;
+  /** 소리 방향 표시 (방장 설정, 끄면 총성·폭발·비명의 위치를 보내지 않음) */
+  soundDirection: boolean;
   /** NPC+플레이어 합산 사망이 이 수에 닿으면 살인마 승리 */
   killWinDeaths: number;
   /** 지금까지 죽은 NPC+플레이어 수 (전원 공개) */

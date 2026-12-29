@@ -194,6 +194,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
     this.onMessage("stealth", (c) => this.withPlayer(c, (p) => toggleStealth(this.ctx, p, Date.now())));
     this.onMessage("setDeductionMin", (c, m: Msg) => this.handleSetDeductionMin(c, m?.value));
+    this.onMessage("setSoundDirection", (c, m: Msg) => this.handleSetSoundDirection(c, m?.value));
     this.onMessage("coopReply", (c, m: Msg) => this.withPlayer(c, (p) => replyCoop(this.ctx, p, m?.accept, Date.now())));
     this.onMessage("callDeduction", (c) => this.withPlayer(c, (p) => callDeduction(this.ctx, p, Date.now())));
     this.onMessage("vote", (c, m: Msg) => this.withPlayer(c, (p) => castVote(this.ctx, p, m?.targetId, Date.now())));
@@ -487,6 +488,14 @@ export class GameRoom extends Room<{ state: GameState }> {
     if (value === 1 || value === 2 || value === 3) this.state.deductionMinNpc = value;
   }
 
+  private handleSetSoundDirection(client: Client, value: unknown) {
+    if (client.sessionId !== this.hostId || this.state.phase !== "LOBBY") {
+      client.send("notice", { text: "방장만 로비에서 소리 방향 표시를 바꿀 수 있습니다." });
+      return;
+    }
+    if (typeof value === "boolean") this.state.soundDirection = value;
+  }
+
   private handleSetKillMode(client: Client, mode: unknown) {
     if (client.sessionId !== this.hostId || this.state.phase !== "LOBBY") {
       client.send("notice", { text: "방장만 로비에서 살인 모드를 바꿀 수 있습니다." });
@@ -654,7 +663,8 @@ export class GameRoom extends Room<{ state: GameState }> {
       const text = formatAlert(alert, player.profileReady && player.job === "REPORTER");
       const socket = this.sockets.get(player.sessionId);
       socket?.send("chat", { channel: "SYSTEM", sender: "알림", text, at: Date.now() });
-      socket?.send("sound", { kind: alert.kind, sameFloor: player.floor === alert.floor, female: alert.female, floor: alert.floor, x: alert.x, y: alert.y });
+      const where = this.state.soundDirection ? { floor: alert.floor, x: alert.x, y: alert.y } : {};
+      socket?.send("sound", { kind: alert.kind, sameFloor: player.floor === alert.floor, female: alert.female, ...where });
     }
   }
 

@@ -17,6 +17,7 @@ import { CoopModal, DeductionModal, FriskModal, ResultModal, SurveillanceOverlay
 import { Hud } from "./Hud";
 import { InAppBanner } from "./InAppBanner";
 import { ItemInfoModal } from "./ItemInfoModal";
+import { PatchNotes } from "./PatchNotes";
 import { SpectateBar } from "./SpectateBar";
 import { BombWarning } from "./BombWarning";
 import { CctvModal } from "./CctvModal";
@@ -269,6 +270,13 @@ export function App() {
       <div className="relative flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1">
           <div id="game-root" className="h-full" />
+          {!inRoom && (
+            <div className="absolute inset-0 z-10 hidden items-center justify-center p-8 lg:flex">
+              <div className="max-h-full w-full max-w-xl overflow-y-auto">
+                <PatchNotes large />
+              </div>
+            </div>
+          )}
           {isFarming && (
             <div className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-sky-400/70 bg-slate-950/90 px-3 py-1 text-xs font-semibold text-sky-200">
               파밍 중...
