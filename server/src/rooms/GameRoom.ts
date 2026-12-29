@@ -29,6 +29,7 @@ import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
 import { stepRadar } from "../systems/RadarSystem";
 import { startCctv, stepCctv, type CctvWatchers } from "../systems/CctvSystem";
 import { createFootprintLog, footprintsToSend, stepFootprints, type FootprintLog } from "../systems/FootprintSystem";
+import { isFrozen, stepPepper } from "../systems/PepperSystem";
 import { stepCorpsePins } from "../systems/CorpsePinSystem";
 import { defuseBombs, syncBombRooms } from "../systems/BombSystem";
 import { stepWitness, talkToNpc, type WitnessLog } from "../systems/NpcWitnessSystem";
@@ -124,6 +125,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       stealReadyAt: new Map(),
       wetLeft: new Map(),
       surveillanceReadyAt: new Map(),
+      frozenUntil: new Map(),
       bracelets: [],
       cameras: [],
     };
@@ -291,6 +293,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepWitness(ctx, this.witnessLog, now, this.witnessAt);
     stepFootprints(ctx, this.footprints, now);
     stepCorpsePins(ctx, now);
+    stepPepper(ctx, now);
     for (const msg of footprintsToSend(ctx, this.footprints, now)) this.sockets.get(msg.to)?.send("footprints", msg.payload);
     for (const msg of stepCctv(ctx, this.cctvWatchers, now, this.cctvAt)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     for (const msg of stepRadar(ctx, this.radarWatchers, now, this.radarAt)) this.sockets.get(msg.to)?.send("radar", { npcs: msg.npcs });
@@ -307,6 +310,11 @@ export class GameRoom extends Room<{ state: GameState }> {
     const player = this.state.players.get(client.sessionId);
     if (!player) return;
     const now = Date.now();
+    // 후추스프레이로 멈춘 동안은 위치를 받지 않는다 (이동 예산도 쌓이지 않게)
+    if (isFrozen(this.ctx, client.sessionId, now)) {
+      this.moveBudgets.delete(client.sessionId);
+      return;
+    }
     const target = msg as { x?: unknown; y?: unknown } | null;
     // 살아 있는 사람이 다가가는 문은 이동 검사 전에 연다 (자동문). 유령은 문을 통과한다.
     if (player.isAlive && typeof target?.x === "number" && typeof target?.y === "number" && Math.hypot(target.x - player.x, target.y - player.y) < 400) {
@@ -417,7 +425,8 @@ export class GameRoom extends Room<{ state: GameState }> {
     state.playerKillUsed = false;
     state.deductionUsed = false;
     state.deathCount = 0;
-    for (const map of [ctx.stealthOffers, ctx.stealthUntil, ctx.stealReadyAt, ctx.wetLeft, ctx.surveillanceReadyAt]) map.clear();
+    for (const map of [ctx.stealthOffers, ctx.stealthUntil, ctx.stealReadyAt, ctx.wetLeft, ctx.surveillanceReadyAt, ctx.frozenUntil]) map.clear();
+    for (const p of this.state.players.values()) p.stunned = false;
     ctx.bracelets.length = 0;
     ctx.cameras.length = 0;
     ctx.bombs.dryIce.length = 0;
@@ -606,6 +615,10 @@ export class GameRoom extends Room<{ state: GameState }> {
   private handleTravel(client: Client, portalId: unknown, destFloor: unknown) {
     const player = this.state.players.get(client.sessionId);
     if (!player) return;
+    if (isFrozen(this.ctx, client.sessionId, Date.now())) {
+      client.send("notice", { text: "후추스프레이 때문에 움직일 수 없습니다." });
+      return;
+    }
     const text = applyClientTravel({
       player,
       portalId,

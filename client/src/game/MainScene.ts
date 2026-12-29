@@ -116,6 +116,8 @@ export class MainScene extends Phaser.Scene {
   /** 유령 관전 중인 플레이어 sessionId */
   private spectateId: string | null = null;
   private compass?: SoundCompass;
+  /** 후추스프레이로 멈춘 내 캐릭터가 풀리는 시각 (performance.now 기준) */
+  private frozenUntil = 0;
   private unsubscribe: Array<() => void> = [];
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
@@ -181,6 +183,7 @@ export class MainScene extends Phaser.Scene {
     this.unsubscribe.push(eventBus.on("stealth", ({ stealthUntil }) => {
       this.stealthUntil = stealthUntil;
     }));
+    this.unsubscribe.push(eventBus.on("frozen", ({ ms }) => { this.frozenUntil = performance.now() + ms; }));
     this.unsubscribe.push(eventBus.on("flashlight", ({ until }) => {
       this.flashlightUntil = until;
     }));
@@ -236,7 +239,8 @@ export class MainScene extends Phaser.Scene {
     const me = this.me;
     const actor = me ? this.actors.get(me.sessionId) : undefined;
     if (!me || !actor || this.prediction.floor !== me.floor) return;
-    this.prediction.step(this.axisX, this.axisY, elapsed / 1000, {
+    const frozen = now < this.frozenUntil;
+    this.prediction.step(frozen ? 0 : this.axisX, frozen ? 0 : this.axisY, elapsed / 1000, {
       fast: me.profileReady && me.job === "STUDENT",
       killer: this.isKiller,
       blockers: this.predictedDoorBlockers(me),
@@ -643,6 +647,7 @@ export class MainScene extends Phaser.Scene {
       actor.setClothColor(hexColor(player.color));
       actor.setLook(playerLook(view.players, player.sessionId, player.gender, player.ageBand));
       actor.setBloody(player.isAlive && (mine ? player.hasBlood : player.bloody));
+      actor.setStunned(player.isAlive && (player.stunned || (mine && performance.now() < this.frozenUntil)));
       actor.setAlpha(!player.isAlive ? 0.45 : mine && this.stealthUntil > Date.now() ? 0.5 : 1);
       actor.setMine(mine);
       actor.setSelected(this.selected?.type === "player" && this.selected.id === player.sessionId);

@@ -29,6 +29,8 @@ export const PlayerState = schema({
   isWet: t.boolean().default(false).view(OWNER_TAG),
   /** 몸에 피가 묻어 남에게도 보이는지 (시야 안 사람에게만 전송). hasBlood 를 매 틱 따라간다 */
   bloody: t.boolean().default(false).view(),
+  /** 후추스프레이를 맞아 멈춘 상태 (보이는 사람에게 표시) */
+  stunned: t.boolean().default(false).view(),
   /** 서버가 위치를 강제로 옮길 때마다 1 증가 (클라이언트 예측 초기화 신호) */
   warp: t.number().default(0).view(OWNER_TAG),
   farmingUntil: t.number().default(0).view(OWNER_TAG),

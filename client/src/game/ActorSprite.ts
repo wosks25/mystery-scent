@@ -27,6 +27,7 @@ export class ActorSprite {
   private look: LookRef = { index: 0, cloth: true };
   /** 몸에 묻은 피: 옷 위에 붉은 얼룩 */
   private readonly blood: Phaser.GameObjects.Graphics;
+  private readonly stun: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, x: number, y: number, clothColor: number, text: string, onSelect?: () => void) {
     this.targetX = x;
@@ -41,7 +42,8 @@ export class ActorSprite {
     for (const [bx, by, r] of [[-6, -6, 4.5], [5, -2, 3.5], [-2, 5, 3], [8, -12, 2.5], [-9, 2, 2.5], [3, 12, 2.5], [-4, -14, 2]] as const) this.blood.fillCircle(bx, by, r);
     this.blood.fillStyle(0x7f0a14, 0.9);
     for (const [bx, by, r] of [[-5, -5, 2], [6, -1, 1.6], [2, 13, 1.4]] as const) this.blood.fillCircle(bx, by, r);
-    this.container = scene.add.container(x, y, [this.ring, shadow, this.base, this.cloth, this.blood]).setDepth(5);
+    this.stun = scene.add.text(0, -40, "🌶 멈춤", { fontFamily: "sans-serif", fontSize: "11px", color: "#fdba74", stroke: "#000000", strokeThickness: 3 }).setOrigin(0.5).setVisible(false);
+    this.container = scene.add.container(x, y, [this.ring, shadow, this.base, this.cloth, this.blood, this.stun]).setDepth(5);
     this.label = scene.add.text(x, y - 42, text, {
       fontFamily: "Malgun Gothic, sans-serif",
       fontSize: "14px",
@@ -123,6 +125,11 @@ export class ActorSprite {
   /** 몸에 피가 묻었으면 누구나 보이게 붉은 얼룩을 그린다 */
   setBloody(bloody: boolean): void {
     if (this.blood.visible !== bloody) this.blood.setVisible(bloody);
+  }
+
+  /** 후추스프레이를 맞아 멈춘 동안 머리 위 표시 */
+  setStunned(stunned: boolean): void {
+    if (this.stun.visible !== stunned) this.stun.setVisible(stunned);
   }
 
   setLook(look: LookRef): void {

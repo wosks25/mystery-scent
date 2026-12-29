@@ -1,3 +1,4 @@
+import { isStealthed } from "./KillerSkillSystem";
 import { BLACKOUT_VISION_RADIUS, VISION_RADIUS, type FootprintMessage } from "@mystery/shared";
 import type { PlayerState } from "../schema/GameState";
 import { visionRadius } from "./VisionSystem";
@@ -65,6 +66,8 @@ export function stepFootprints(ctx: RoomContext, log: FootprintLog, now: number)
     if (dist > STEP_PX * 6) continue; // 순간이동(계단·워프)은 발자국 없음
     const kind = kindOf(p);
     if (kind === null) continue;
+    // 은신 중인 살인마는 발자국도 남기지 않는다 (자동문·문소리·묻은 피는 그대로)
+    if (isStealthed(ctx, p.sessionId, now)) continue;
     log.prints.push({ floor: p.floor, x: Math.round(p.x), y: Math.round(p.y + 12), kind, angle: Math.round((Math.atan2(dy, dx) * 180) / Math.PI), at: now });
   }
   while (log.prints.length > MAX_PRINTS || (log.prints[0] && now - log.prints[0].at > KEEP_MS)) log.prints.shift();

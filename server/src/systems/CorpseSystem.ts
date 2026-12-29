@@ -1,3 +1,4 @@
+import { makeProfileClue } from "./ProfileClue";
 import type { ItemId } from "@mystery/shared";
 import { CorpseState, type GameState, type NpcState, type PlayerState } from "../schema/GameState";
 
@@ -16,6 +17,8 @@ export interface CorpseClue {
   killerMud: boolean;
   killerDust: boolean;
   wiped: boolean;
+  /** 근접 살인 때만 남는 범인 프로필 속성 흔적 (돋보기 [현장 추가 단서]) */
+  profileLine?: string;
 }
 
 const clues = new Map<string, CorpseClue>();
@@ -70,6 +73,7 @@ export function killEntity(
     killerMud: Boolean(killer?.hasMud),
     killerDust: Boolean(killer?.hasDust),
     wiped: false,
+    profileLine: makeProfileClue(weaponId, killer),
   });
   state.corpses.set(corpse.id, corpse);
   return corpse;

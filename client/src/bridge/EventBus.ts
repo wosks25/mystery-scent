@@ -54,6 +54,8 @@ export interface BusEvents {
   coopRequest: CoopRequestMessage;
   surveillance: SurveillanceMessage;
   flashlight: FlashlightMessage;
+  /** 후추스프레이를 맞음: ms 동안 못 움직임 */
+  frozen: { ms: number };
   killCooldown: KillCooldownMessage;
   stealth: StealthMessage;
   sound: SoundMessage;

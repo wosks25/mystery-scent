@@ -56,6 +56,8 @@ export interface RoomContext {
   /** 옷 젖음 남은 건조 시간(ms) */
   wetLeft: Map<string, number>;
   surveillanceReadyAt: Map<string, number>;
+  /** 후추스프레이로 멈춘 플레이어 → 풀리는 시각 */
+  frozenUntil: Map<string, number>;
   bracelets: Bracelet[];
   /** 설치된 감시카메라 (서버 전용) */
   cameras: Camera[];

@@ -87,6 +87,8 @@ export interface PlayerView {
   hasBlood: boolean;
   /** 몸에 피가 묻어 남에게 보이는지 (시야 안) */
   bloody: boolean;
+  /** 후추스프레이를 맞아 멈춘 상태 */
+  stunned: boolean;
   /** 세탁 후 옷이 젖어 있음 (본인만 수신) */
   isWet: boolean;
   /** 서버 강제 이동(스폰·계단·엘리베이터) 번호. 본인만 수신 */

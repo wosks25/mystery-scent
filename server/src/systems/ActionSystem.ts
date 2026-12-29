@@ -1,3 +1,4 @@
+import { usePepper } from "./PepperSystem";
 import { pinCorpse } from "./CorpsePinSystem";
 import { INVESTIGATE_RADIUS, ITEMS, hasLineOfSight, isItemId, type FloorId } from "@mystery/shared";
 import type { PlayerState } from "../schema/GameState";
@@ -67,6 +68,7 @@ export function dispatchItemUse(args: {
   if (def.id === "frisk") return useFrisk(ctx, player, slot, targetType === "player" ? targetId : null, now);
   if (def.id === "camera") return useCamera(ctx, player, slot);
   if (def.id === "tape") return useTape(player, slot);
+  if (def.id === "pepper_spray") return usePepper(ctx, player, slot, targetType === "player" ? targetId : null, now);
   if (def.id === "surveillance") return useSurveillance(ctx, player, slot, now);
   if (def.id === "flashlight") return useFlashlight(ctx, player, slot, now);
   return result(`${def.name}: ${def.desc}`);

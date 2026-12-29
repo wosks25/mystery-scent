@@ -10,6 +10,15 @@ interface PatchNote {
 export const PATCH_NOTES: PatchNote[] = [
   {
     date: "2026-12-29",
+    title: "은신 조정 · 범인 흔적 · 후추스프레이",
+    items: [
+      "살인마 은신 시간 2분 → 30초. 은신 중 모습과 발자국은 숨지만 밟아서 묻은 피·자동문 열림·문소리는 그대로 남음",
+      "근접 살인 현장 추가 단서: 65% 확률로 범인의 성별·나이대·직업군·옷 색 계열 중 하나가 무기별 흔적 문구로 남고 돋보기로 확인. 총·독·폭탄은 안 남음",
+      "새 아이템 후추스프레이: 고른 사람(또는 가장 가까운 사람)을 2.5초 멈춤. 살인마가 뿌리면 0.5초",
+    ],
+  },
+  {
+    date: "2026-12-29",
     title: "체크리스트 반영 업데이트",
     items: [
       "시체 신고: 시체를 처음 확인하면 모두의 비상도(F6)에 💀 위치 표시. 신고가 없으면 60초 뒤 자동 공개",
@@ -56,7 +65,7 @@ export function PatchNotes({ large = false }: { large?: boolean }) {
       <div className={`flex items-center gap-1.5 font-extrabold text-slate-200 ${large ? "text-base" : "text-xs"}`}>📢 패치노트</div>
       <div className="mt-2 space-y-1.5">
         {PATCH_NOTES.map((note, index) => (
-          <div key={note.date} className="rounded-lg border border-slate-800 bg-slate-950/60">
+          <div key={`${note.date}-${note.title}`} className="rounded-lg border border-slate-800 bg-slate-950/60">
             <button
               type="button"
               onClick={() => setOpen(open === index ? -1 : index)}

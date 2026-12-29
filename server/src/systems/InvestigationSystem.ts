@@ -81,6 +81,7 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
       if (clue.killerDust) lines.push("누군가의 옷에서 떨어진 듯한 먼지가 보인다.");
     }
     lines.push(magnifierText(corpse.floor as FloorId, corpse.x, corpse.y, trace));
+    if (clue?.profileLine && !clue.wiped) lines.push(`[현장 추가 단서] ${clue.profileLine}`);
     const text = `[돋보기] ${head}: ${lines.join(" ")}`;
     return result(text, [clueOut(player.sessionId, text, now)]);
   }

@@ -38,9 +38,13 @@ export const KILL_COOLDOWN_MS = 90_000;
 export const OFFICE_WORKER_FARM_FACTOR = 0.8;
 /** 살인 후 은신 선택 가능 시간 / 은신 지속 시간 */
 export const STEALTH_OFFER_MS = 10_000;
-export const STEALTH_MS = 120_000;
+export const STEALTH_MS = 30_000;
 /** 넘기기·훔치기 밀착 거리, 경찰 감지 반경 */
 export const CONTACT_RANGE = 56;
+/** 후추스프레이: 사거리, 멈추는 시간 (살인마가 뿌리면 짧다) */
+export const PEPPER_RANGE = 160;
+export const PEPPER_MS = 2500;
+export const PEPPER_KILLER_MS = 500;
 export const POLICE_BLOCK_RADIUS = 320;
 /** 훔치기·넘기기가 함께 쓰는 대기시간 */
 export const STEAL_COOLDOWN_MS = 120_000;
@@ -105,7 +109,8 @@ export type ItemId =
   | "revolver"
   | "camera"
   | "coagulant"
-  | "tape";
+  | "tape"
+  | "pepper_spray";
 
 export interface ItemDef {
   id: ItemId;
@@ -150,6 +155,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   silencer: { id: "silencer", name: "소음기", category: "MURDER_SUPPORT", uses: null, desc: "소지형 패시브: 가방에 있으면 총기 살해 시 총성이 나지 않습니다." },
   laser_sight: { id: "laser_sight", name: "레이저사이트", category: "MURDER_SUPPORT", uses: null, desc: "소지형 패시브: 직업과 무관하게 기관총·소총 장거리 저격 가능." },
   evidence_bag: { id: "evidence_bag", name: "증거인멸봉투", category: "MURDER_SUPPORT", uses: 1, desc: "시체 주변 피웅덩이와 돋보기·시체상태 단서를 지웁니다." },
+  pepper_spray: { id: "pepper_spray", name: "후추스프레이", category: "DEDUCTION_TOOL", uses: 3, who: "전원", desc: "고른 플레이어(안 고르면 160px 안 시야에서 가장 가까운 플레이어)를 2.5초 멈춰 세웁니다(3회). 살인마가 뿌리면 0.5초만 멈춥니다." },
   magnifier: { id: "magnifier", name: "돋보기", category: "DEDUCTION_TOOL", uses: null, who: "경찰·탐정·의대생·감식반", desc: "시체가 놓인 현장을 살펴 흉기가 남긴 흔적을 찾습니다." },
   corpse_state: { id: "corpse_state", name: "시체상태", category: "DEDUCTION_TOOL", uses: null, who: "의사·의대생·경찰·감식반", desc: "시체의 직접 사인을 판독합니다." },
   luminol: { id: "luminol", name: "루미놀 반응검사", category: "DEDUCTION_TOOL", uses: 2, who: "의사·감식반", desc: "세탁한 혈흔까지 검출합니다(2회, 맵에 1개)." },
@@ -186,7 +192,7 @@ export const START_ITEM_POOL: ItemId[] = [
   "raincoat", "raincoat", "silencer", "laser_sight", "evidence_bag", "ice",
   "magnifier", "magnifier", "corpse_state", "poison_test", "frisk", "frisk",
   "e_bracelet", "surveillance", "flashlight", "flashlight",
-  "camera", "coagulant", "tape",
+  "camera", "coagulant", "tape", "pepper_spray", "pepper_spray",
 ];
 
 /** 직업별 확정 시작 아이템 (나머지 칸은 랜덤 풀에서 채움) */
@@ -243,7 +249,7 @@ export const FARM_SUPPORT_RATE = 0.2;
 export const FARM_SUPPORT_ITEMS: ItemId[] = ["raincoat", "silencer", "laser_sight", "evidence_bag", "ice"];
 /** 파밍에서 나오는 추리도구 (루미놀은 맵에 1개라 따로 처리) */
 export const FARM_DEDUCTION_TOOLS: ItemId[] = [
-  "magnifier", "corpse_state", "poison_test", "frisk", "e_bracelet", "surveillance", "flashlight", "camera", "coagulant", "tape",
+  "magnifier", "corpse_state", "poison_test", "frisk", "e_bracelet", "surveillance", "flashlight", "camera", "coagulant", "tape", "pepper_spray",
 ];
 
 export function isItemId(value: unknown): value is ItemId {

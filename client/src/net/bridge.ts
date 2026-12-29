@@ -187,6 +187,7 @@ function bindRoom(next: Room): void {
   offs.push(next.onMessage("coopRequest", (m: CoopRequestMessage) => eventBus.emit("coopRequest", m)));
   offs.push(next.onMessage("surveillance", (m: SurveillanceMessage) => eventBus.emit("surveillance", m)));
   offs.push(next.onMessage("flashlight", (m: FlashlightMessage) => eventBus.emit("flashlight", m)));
+  offs.push(next.onMessage("frozen", (m: { ms: number }) => eventBus.emit("frozen", { ms: Number(m?.ms) || 0 })));
 
   next.onLeave(() => {
     if (room !== next) return;

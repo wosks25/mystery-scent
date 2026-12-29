@@ -189,6 +189,7 @@ export function buttonLabel(itemId: string, equipped: boolean, hasRemoteBomb: bo
   if (itemId === "e_bracelet") return "팔찌 채우기";
   if (itemId === "time_bomb" || itemId === "dry_ice" || itemId === "gas_blast" || itemId === "grenade" || itemId === "camera") return "설치";
   if (itemId === "tape") return "재생";
+  if (itemId === "pepper_spray") return "뿌리기";
   if (itemId === "coagulant") return "피 멈추기";
   if (itemId === "remote_bomb") return hasRemoteBomb ? "기폭" : "설치";
   if (CORPSE_TOOLS.has(itemId)) return itemId === "evidence_bag" ? "현장 인멸" : "시체 조사";
