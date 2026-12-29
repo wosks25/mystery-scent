@@ -80,7 +80,10 @@ export interface BusEvents {
   /** 몸상태 확인 (T키, 모두) */
   "ui:bodyCheck": { targetId: string };
   bodyCheckCooldown: { until: number };
-  mechanicCooldown: { until: number };
+  /** 직업 Q 능력 쿨타임 (-1 이면 이번 판에 다 씀) */
+  jobSkillCooldown: { until: number };
+  /** 학생 전력 질주: ms 동안 빨라짐 */
+  sprint: { ms: number };
   radar: { npcs: { id: string; floor: string; x: number; y: number }[] };
   "ui:setAlive": { alive: boolean };
   "ui:leave": null;
@@ -98,8 +101,8 @@ export interface BusEvents {
   "ui:cctv": { floor?: string; off?: boolean };
   cctv: CctvFeed;
   cctvStop: { reason: string };
-  /** 정비공 원격 퓨즈 (Q) */
-  "ui:remoteFuse": null;
+  /** 직업 Q 능력 (정비공 원격 퓨즈 · 학생 전력 질주 · 기자 긴급 속보) */
+  "ui:jobSkill": null;
   /** 방장: 로비에서 내보내기 */
   "ui:kick": { sessionId: string };
   /** 살인마: 첫 살인 전 1번 역할 포기 */

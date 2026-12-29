@@ -136,7 +136,7 @@ export class SoundFx {
    * 걷는 사람(나 포함)의 발소리. 매 상태마다 보이는 사람의 위치를 넘긴다.
    * 유령·은신 중인 사람은 발소리가 나지 않는다(silent).
    */
-  steps(id: string, x: number, y: number, listenerX: number, listenerY: number, silent: boolean): void {
+  steps(id: string, x: number, y: number, listenerX: number, listenerY: number, silent: boolean, loud = false): void {
     const prev = this.walked.get(id);
     if (!prev) {
       this.walked.set(id, { x, y, dist: 0, foot: 0 });
@@ -152,7 +152,10 @@ export class SoundFx {
     prev.dist = 0;
     prev.foot ^= 1;
     const d = Math.hypot(x - listenerX, y - listenerY);
-    const volume = id === "me" ? VOL.step : VOL.step * Math.max(0, 1 - d / HEAR_RADIUS);
+    // 전력 질주 중인 사람은 발소리가 두 배 멀리, 더 크게 들린다 (학생 Q)
+    const radius = loud ? HEAR_RADIUS * 2 : HEAR_RADIUS;
+    const base = loud ? Math.min(1, VOL.step * 2) : VOL.step;
+    const volume = id === "me" ? base : base * Math.max(0, 1 - d / radius);
     // 발소리 파일이 하나라서 왼발·오른발은 음높이를 살짝 다르게 한다
     this.play("step", volume, (prev.foot ? 1 : 0.9) * (0.96 + Math.random() * 0.08));
   }

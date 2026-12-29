@@ -58,12 +58,12 @@ export class LocalPrediction {
   }
 
   /** 매 프레임 호출. 서버 MovementSystem.integrate 와 같은 규칙. */
-  step(axisX: number, axisY: number, dtSec: number, opts: { fast: boolean; killer: boolean; blockers: Wall[] }): void {
+  step(axisX: number, axisY: number, dtSec: number, opts: { fast: boolean; killer: boolean; blockers: Wall[]; boost?: number }): void {
     if (!this.floor) return;
     const len = Math.hypot(axisX, axisY);
     if (len === 0) return;
     const scale = len > 1 ? 1 / len : 1;
-    const speed = opts.fast ? BASE_SPEED * STUDENT_SPEED_BONUS : BASE_SPEED;
+    const speed = (opts.fast ? BASE_SPEED * STUDENT_SPEED_BONUS : BASE_SPEED) * (opts.boost ?? 1);
     // 서버 틱(20ms)과 같은 간격으로 나눠 움직여 벽을 뚫거나 판정이 달라지지 않게 한다.
     let remaining = Math.min(dtSec, MAX_STEP_SEC);
     while (remaining > 0) {

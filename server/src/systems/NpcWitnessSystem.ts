@@ -10,8 +10,9 @@ import { displayName, result, type ActionResult, type RoomContext } from "./Room
  */
 export const WITNESS_RANGE = 260;
 export const FIXED_WITNESS_RANGE = 180;
-/** 3분이 지난 기억은 잊는다 */
-export const WITNESS_KEEP_MS = 180_000;
+/** 기억은 5분까지 (기자만 5분 전까지 들을 수 있고, 다른 사람은 3분 전까지) */
+export const WITNESS_KEEP_MS = 300_000;
+const NORMAL_RECALL_MS = 180_000;
 const STEP_MS = 400;
 /** 말을 걸 수 있는 거리 */
 export const TALK_RANGE = INTERACT_RADIUS + 24;
@@ -46,7 +47,7 @@ function ago(ms: number): string {
   return `약 ${Math.round(sec / 60)}분 전`;
 }
 
-/** NPC에게 말 걸기: 최근 3분 안에 본 사람(나 제외), 순찰 NPC 3명 · 고정 NPC 2명 */
+/** NPC에게 말 걸기: 최근 3분 안에 본 사람(나 제외), 순찰 NPC 3명 · 고정 NPC 2명. 기자는 순찰 NPC에게서 최근 5분·5명 */
 export function talkToNpc(ctx: RoomContext, log: WitnessLog, player: PlayerState, npcId: unknown, now: number): ActionResult {
   if (!player.isAlive) return result("유령의 목소리는 들리지 않습니다.");
   if (ctx.state.phase !== "PLAYING" && ctx.state.phase !== "DEDUCTION") return result("게임 중에만 말을 걸 수 있습니다.");
@@ -55,10 +56,12 @@ export function talkToNpc(ctx: RoomContext, log: WitnessLog, player: PlayerState
   if (npc.floor !== player.floor || Math.hypot(npc.x - player.x, npc.y - player.y) > TALK_RANGE) {
     return result(`${npc.name}에게 더 가까이 가야 합니다.`);
   }
+  const reporter = npc.patrol && player.profileReady && player.job === "REPORTER";
+  const recall = reporter ? WITNESS_KEEP_MS : NORMAL_RECALL_MS;
   const seen = [...(log.get(npc.id) ?? new Map<string, number>()).entries()]
-    .filter(([id, at]) => id !== player.sessionId && now - at <= WITNESS_KEEP_MS)
+    .filter(([id, at]) => id !== player.sessionId && now - at <= recall)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, npc.patrol ? 3 : 2)
+    .slice(0, reporter ? 5 : npc.patrol ? 3 : 2)
     .map(([id, at]) => {
       const p = ctx.state.players.get(id);
       return p ? `${displayName(p)}(${ago(now - at)})` : null;

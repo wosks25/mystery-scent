@@ -53,6 +53,8 @@ export function applyClientPosition(args: {
   riding: boolean;
   allowKillerRoom: boolean;
   blockers: Wall[];
+  /** 학생 전력 질주 등 속도 배율 */
+  boost?: number;
 }): void {
   const { player, now, budgets } = args;
   const msg = args.msg as { x?: unknown; y?: unknown; floor?: unknown; warp?: unknown } | null;
@@ -62,7 +64,7 @@ export function applyClientPosition(args: {
   const ty = msg.y;
   if (typeof tx !== "number" || typeof ty !== "number" || !Number.isFinite(tx) || !Number.isFinite(ty)) return;
 
-  const speed = playerSpeed(player);
+  const speed = playerSpeed(player) * (args.boost ?? 1);
   const budget = budgets.get(player.sessionId) ?? { px: speed * 0.1, at: now };
   const elapsed = Math.max(0, now - budget.at) / 1000;
   budget.px = Math.min(budget.px + speed * SPEED_SLACK * elapsed, speed * MAX_BUDGET_SEC);

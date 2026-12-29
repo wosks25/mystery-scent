@@ -58,6 +58,8 @@ export interface RoomContext {
   surveillanceReadyAt: Map<string, number>;
   /** 후추스프레이로 멈춘 플레이어 → 풀리는 시각 */
   frozenUntil: Map<string, number>;
+  /** 학생 전력 질주 → 끝나는 시각 */
+  sprintUntil: Map<string, number>;
   bracelets: Bracelet[];
   /** 설치된 감시카메라 (서버 전용) */
   cameras: Camera[];

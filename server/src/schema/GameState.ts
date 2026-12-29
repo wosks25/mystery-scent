@@ -31,6 +31,8 @@ export const PlayerState = schema({
   bloody: t.boolean().default(false).view(),
   /** 후추스프레이를 맞아 멈춘 상태 (보이는 사람에게 표시) */
   stunned: t.boolean().default(false).view(),
+  /** 학생 전력 질주 중 (보이는 사람에게 발소리가 크게 들림) */
+  sprinting: t.boolean().default(false).view(),
   /** 서버가 위치를 강제로 옮길 때마다 1 증가 (클라이언트 예측 초기화 신호) */
   warp: t.number().default(0).view(OWNER_TAG),
   farmingUntil: t.number().default(0).view(OWNER_TAG),

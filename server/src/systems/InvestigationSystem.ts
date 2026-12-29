@@ -19,6 +19,13 @@ const MAGNIFIER_JOBS = ["POLICE", "DETECTIVE", "MED_STUDENT", "FORENSIC"];
 const CORPSE_STATE_JOBS = ["DOCTOR", "MED_STUDENT", "POLICE", "FORENSIC"];
 
 /** 의대생: 사망 시점을 대략 세 구간으로만 짐작한다 */
+function detectiveElapsed(diedAt: number, now: number): string {
+  const sec = (now - diedAt) / 1000;
+  if (sec < 60) return "방금 전";
+  if (sec < 120) return "1분 전쯤";
+  return "오래전";
+}
+
 function elapsedHint(diedAt: number, now: number): string {
   const sec = (now - diedAt) / 1000;
   if (sec < 60) return "방금 전";
@@ -82,6 +89,8 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
     }
     lines.push(magnifierText(corpse.floor as FloorId, corpse.x, corpse.y, trace));
     if (clue?.profileLine && !clue.wiped) lines.push(`[현장 추가 단서] ${clue.profileLine}`);
+    // 탐정: 범행 경과 시간 구간 (방금 전 / 1분 전쯤 / 오래전)
+    if (clue && player.job === "DETECTIVE") lines.push(`[경과 시간] 범행은 ${detectiveElapsed(clue.diedAt, now)}에 일어난 것 같다.`);
     const text = `[돋보기] ${head}: ${lines.join(" ")}`;
     return result(text, [clueOut(player.sessionId, text, now)]);
   }
@@ -140,6 +149,8 @@ export function useOnBody(ctx: RoomContext, player: PlayerState, slot: ItemSlotS
 
 /** 몸상태 확인: 아이템이 아니라 모두가 가진 기능 (T키). 15초마다 한 번. */
 export const BODY_CHECK_COOLDOWN_MS = 15_000;
+/** 탐정은 몸상태 확인이 빠르다 */
+export const DETECTIVE_BODY_CHECK_COOLDOWN_MS = 7_000;
 const bodyCheckReady = new WeakMap<RoomContext, Map<string, number>>();
 
 export function passiveBodyCheck(ctx: RoomContext, player: PlayerState, targetId: unknown, now: number): ActionResult {
@@ -152,11 +163,12 @@ export function passiveBodyCheck(ctx: RoomContext, player: PlayerState, targetId
   if (now < at) return result(`몸상태 확인은 ${Math.ceil((at - now) / 1000)}초 뒤에 다시 할 수 있습니다.`);
   const target = reachPlayer(ctx, player, targetId);
   if (typeof target === "string") return result(target);
-  ready.set(player.sessionId, now + BODY_CHECK_COOLDOWN_MS);
+  const cooldown = player.profileReady && player.job === "DETECTIVE" ? DETECTIVE_BODY_CHECK_COOLDOWN_MS : BODY_CHECK_COOLDOWN_MS;
+  ready.set(player.sessionId, now + cooldown);
   const yn = (v: boolean) => (v ? "있음" : "없음");
   const text = `[몸상태] ${displayName(target)}: 혈흔 ${yn(target.hasBlood)} · 흙 ${yn(target.hasMud)} · 먼지 ${yn(target.hasDust)} · 옷 젖음 ${yn(target.isWet)}`;
   return result(text, [
     clueOut(player.sessionId, text, now),
-    { to: player.sessionId, type: "bodyCheckCooldown", payload: { until: now + BODY_CHECK_COOLDOWN_MS } },
+    { to: player.sessionId, type: "bodyCheckCooldown", payload: { until: now + cooldown } },
   ]);
 }

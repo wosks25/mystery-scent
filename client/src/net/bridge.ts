@@ -159,8 +159,9 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:inspectCorpse", (payload) => next.send("inspectCorpse", payload)));
   offs.push(eventBus.on("ui:talkNpc", (payload) => next.send("talkNpc", payload)));
   offs.push(eventBus.on("ui:cctv", (payload) => next.send("cctv", payload)));
-  offs.push(eventBus.on("ui:remoteFuse", () => next.send("remoteFuse", {})));
-  offs.push(next.onMessage("mechanicCooldown", (m: { until: number }) => eventBus.emit("mechanicCooldown", m)));
+  offs.push(eventBus.on("ui:jobSkill", () => next.send("jobSkill", {})));
+  offs.push(next.onMessage("jobSkillCooldown", (m: { until: number }) => eventBus.emit("jobSkillCooldown", m)));
+  offs.push(next.onMessage("sprint", (m: { ms: number }) => eventBus.emit("sprint", { ms: Number(m?.ms) || 0 })));
   offs.push(eventBus.on("ui:kick", ({ sessionId }) => next.send("kick", { sessionId })));
   offs.push(eventBus.on("ui:forfeit", () => next.send("forfeitKiller", {})));
   offs.push(next.onMessage("footprints", (m: FootprintMessage) => eventBus.emit("footprints", m)));

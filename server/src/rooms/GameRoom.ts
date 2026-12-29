@@ -10,6 +10,7 @@ import {
   killModeLabel,
   lobbySpot,
   sanitizeNickname,
+  SPRINT_SPEED_MULT,
   type ChatMessage,
   type FloorId,
   type ItemId,
@@ -32,7 +33,7 @@ import { createFootprintLog, footprintsToSend, stepFootprints, type FootprintLog
 import { isFrozen, stepPepper } from "../systems/PepperSystem";
 import { stepCorpsePins } from "../systems/CorpsePinSystem";
 import { syncBombRooms } from "../systems/BombSystem";
-import { remoteFuse } from "../systems/MechanicSystem";
+import { isSprinting, stepSprint, useJobSkill, type JobSkillState } from "../systems/JobSkillSystem";
 import { stepWitness, talkToNpc, type WitnessLog } from "../systems/NpcWitnessSystem";
 import { passiveBodyCheck } from "../systems/InvestigationSystem";
 import { giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
@@ -91,8 +92,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   private cctvWatchers: CctvWatchers = new Map();
   private cctvAt = { value: 0 };
   private footprints: FootprintLog = createFootprintLog();
-  /** 정비공 원격 퓨즈 쿨타임 (판마다 초기화) */
-  private mechanicReadyAt = new Map<string, number>();
+  /** 직업 Q 능력 쿨타임·1회 사용 기록 (판마다 초기화) */
+  private jobSkill: JobSkillState = { readyAt: new Map(), newsUsed: new Set() };
   /** 방장이 내보낸 닉네임 (이 방에 다시 못 들어옴) */
   private kicked = new Set<string>();
   /** 이번 판에 살인마 포기를 이미 썼는지 (판당 1번) */
@@ -127,6 +128,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       wetLeft: new Map(),
       surveillanceReadyAt: new Map(),
       frozenUntil: new Map(),
+      sprintUntil: new Map(),
       bracelets: [],
       cameras: [],
     };
@@ -187,7 +189,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       socket.leave(4001);
     });
     this.onMessage("forfeitKiller", (c) => this.withPlayer(c, (p) => this.forfeitKiller(p)));
-    this.onMessage("remoteFuse", (c) => this.withPlayer(c, (p) => remoteFuse(this.ctx, p, this.mechanicReadyAt, Date.now())));
+    this.onMessage("jobSkill", (c) => this.withPlayer(c, (p) => useJobSkill(this.ctx, this.jobSkill, p, Date.now())));
     this.onMessage("talkNpc", (c, m: Msg) => this.withPlayer(c, (p) => talkToNpc(this.ctx, this.witnessLog, p, m?.npcId, Date.now())));
     this.onMessage("bodyCheck", (c, m: Msg) => this.withPlayer(c, (p) => passiveBodyCheck(this.ctx, p, m?.targetId, Date.now())));
     this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
@@ -291,6 +293,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepFootprints(ctx, this.footprints, now);
     stepCorpsePins(ctx, now);
     stepPepper(ctx, now);
+    stepSprint(ctx, now);
     for (const msg of footprintsToSend(ctx, this.footprints, now)) this.sockets.get(msg.to)?.send("footprints", msg.payload);
     for (const msg of stepCctv(ctx, this.cctvWatchers, now, this.cctvAt)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     for (const msg of stepRadar(ctx, this.radarWatchers, now, this.radarAt)) this.sockets.get(msg.to)?.send("radar", { npcs: msg.npcs });
@@ -325,6 +328,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       riding: this.rides.has(client.sessionId),
       allowKillerRoom: this.ctx.killers.get(client.sessionId) === true,
       blockers: player.isAlive ? moveBlockers(this.state, player.floor as FloorId) : [],
+      boost: isSprinting(this.ctx, client.sessionId, now) ? SPRINT_SPEED_MULT : 1,
     });
   }
 
@@ -376,7 +380,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   /** NPC·아이템·문·시체·폭탄 등 월드를 처음 상태로 되돌린다. */
   private resetWorld() {
     this.witnessLog.clear();
-    this.mechanicReadyAt.clear();
+    this.jobSkill.readyAt.clear();
+    this.jobSkill.newsUsed.clear();
     this.forfeitUsed = false;
     this.footprints = createFootprintLog();
     const state = this.state;
@@ -422,8 +427,11 @@ export class GameRoom extends Room<{ state: GameState }> {
     state.playerKillUsed = false;
     state.deductionUsed = false;
     state.deathCount = 0;
-    for (const map of [ctx.stealthOffers, ctx.stealthUntil, ctx.stealReadyAt, ctx.wetLeft, ctx.surveillanceReadyAt, ctx.frozenUntil]) map.clear();
-    for (const p of this.state.players.values()) p.stunned = false;
+    for (const map of [ctx.stealthOffers, ctx.stealthUntil, ctx.stealReadyAt, ctx.wetLeft, ctx.surveillanceReadyAt, ctx.frozenUntil, ctx.sprintUntil]) map.clear();
+    for (const p of this.state.players.values()) {
+      p.stunned = false;
+      p.sprinting = false;
+    }
     ctx.bracelets.length = 0;
     ctx.cameras.length = 0;
     ctx.bombs.dryIce.length = 0;

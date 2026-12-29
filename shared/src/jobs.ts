@@ -30,7 +30,7 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "탐정",
     genders: ["MALE", "FEMALE"],
     ageRange: [27, 45],
-    passive: "돋보기로 현장 흔적 조사",
+    passive: "돋보기로 현장 흔적 조사 + 범행 경과 시간(방금 전/1분 전쯤/오래전). T 몸상태 확인 쿨타임 7초",
     color: "#f59e0b",
   },
   REPORTER: {
@@ -38,7 +38,7 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "기자",
     genders: ["MALE", "FEMALE"],
     ageRange: [25, 40],
-    passive: "총성·폭발·비명 알림 시 발생 층수 정확 표기, 플레이어 감시 재사용 30초",
+    passive: "Q: 긴급 속보(가장 최근 시체가 있는 층을 모두에게 알림, 판당 1번). 순찰 NPC에게서 최근 5분·5명까지 들음. 총성·폭발·비명 층수 정확 표기, 플레이어 감시 재사용 30초",
     color: "#a78bfa",
   },
   OFFICE_WORKER: {
@@ -62,7 +62,7 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "학생",
     genders: ["MALE", "FEMALE"],
     ageRange: [16, 22],
-    passive: "기본 이동 속도 5% 빠름",
+    passive: "기본 이동 속도 5% 빠름. Q: 전력 질주(3초간 +25%, 쿨타임 45초, 쓰는 동안 발소리가 크게 들림)",
     color: "#facc15",
   },
   SOLDIER: {

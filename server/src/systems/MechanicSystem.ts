@@ -17,7 +17,7 @@ export function remoteFuse(ctx: RoomContext, player: PlayerState, readyAt: Map<s
   }
   const next = now + MECHANIC_FUSE_COOLDOWN_MS;
   readyAt.set(player.sessionId, next);
-  const cooldown = { to: player.sessionId, type: "mechanicCooldown", payload: { until: next } };
+  const cooldown = { to: player.sessionId, type: "jobSkillCooldown", payload: { until: next } };
   if (ctx.state.blackout) {
     ctx.state.blackout = false;
     ctx.announcements.push("누군가 퓨즈를 올려 전기가 복구되었습니다.");

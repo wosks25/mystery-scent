@@ -27,6 +27,7 @@ import {
   type RoomView,
   type VisionPoint,
   type Wall,
+  SPRINT_SPEED_MULT,
 } from "@mystery/shared";
 import { SoundCompass } from "./SoundCompass";
 import Phaser from "phaser";
@@ -118,6 +119,8 @@ export class MainScene extends Phaser.Scene {
   private compass?: SoundCompass;
   /** 후추스프레이로 멈춘 내 캐릭터가 풀리는 시각 (performance.now 기준) */
   private frozenUntil = 0;
+  /** 학생 전력 질주가 끝나는 시각 (performance.now 기준) */
+  private sprintUntil = 0;
   private unsubscribe: Array<() => void> = [];
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
@@ -184,6 +187,7 @@ export class MainScene extends Phaser.Scene {
       this.stealthUntil = stealthUntil;
     }));
     this.unsubscribe.push(eventBus.on("frozen", ({ ms }) => { this.frozenUntil = performance.now() + ms; }));
+    this.unsubscribe.push(eventBus.on("sprint", ({ ms }) => { this.sprintUntil = performance.now() + ms; }));
     this.unsubscribe.push(eventBus.on("flashlight", ({ until }) => {
       this.flashlightUntil = until;
     }));
@@ -244,9 +248,10 @@ export class MainScene extends Phaser.Scene {
       fast: me.profileReady && me.job === "STUDENT",
       killer: this.isKiller,
       blockers: this.predictedDoorBlockers(me),
+      boost: now < this.sprintUntil ? SPRINT_SPEED_MULT : 1,
     });
     actor.place(this.prediction.x, this.prediction.y);
-    this.sfx?.steps("me", this.prediction.x, this.prediction.y, this.prediction.x, this.prediction.y, !me.isAlive);
+    this.sfx?.steps("me", this.prediction.x, this.prediction.y, this.prediction.x, this.prediction.y, !me.isAlive, now < this.sprintUntil);
     this.sendPosition(now, me.warp);
     this.updateVision(this.predictedMe());
   }
@@ -642,7 +647,7 @@ export class MainScene extends Phaser.Scene {
       if (mine) actor.place(this.prediction.x, this.prediction.y);
       else {
         actor.setTarget(player.x, player.y);
-        this.sfx?.steps(player.sessionId, player.x, player.y, this.prediction.x, this.prediction.y, !player.isAlive);
+        this.sfx?.steps(player.sessionId, player.x, player.y, this.prediction.x, this.prediction.y, !player.isAlive, player.sprinting);
       }
       actor.setClothColor(hexColor(player.color));
       actor.setLook(playerLook(view.players, player.sessionId, player.gender, player.ageBand));

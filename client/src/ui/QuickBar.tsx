@@ -26,9 +26,13 @@ interface QuickBarProps {
  * - 숫자키(1~9)나 칸을 눌러 고르고, 고른 칸을 한 번 더 누르거나 Space(모바일은 [사용])로 쓴다.
  * - 살해도구는 대상을 클릭하지 않아도 사거리 안 가장 가까운 사람에게 쓴다.
  * - 모두: T 몸상태 확인 (15초마다).
- * - 정비공: Q 원격 퓨즈 (어디서든 정전·복구, 6분마다).
+ * - 직업 Q: 정비공 원격 퓨즈(6분) · 학생 전력 질주(45초) · 기자 긴급 속보(판당 1번).
  * - 살인마: F 훔치기(붙어 있는 플레이어 가방에서 무작위 1개), R 넘기기(고른 칸을 붙어 있는 플레이어에게).
  */
+/** 직업 Q 능력 이름 (PC 안내줄 / 휴대폰 버튼) */
+const JOB_SKILL_NAME: Record<string, string> = { MECHANIC: "원격 퓨즈", STUDENT: "전력 질주", REPORTER: "긴급 속보" };
+const JOB_SKILL_SHORT: Record<string, string> = { MECHANIC: "퓨즈", STUDENT: "질주", REPORTER: "속보" };
+
 export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killReadyAt, touch }: QuickBarProps) {
   const isKiller = identity?.isKiller === true;
   const now = useNow(isKiller && killReadyAt > Date.now());
@@ -38,12 +42,16 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
   useEffect(() => eventBus.on("bodyCheckCooldown", ({ until }) => setBodyReadyAt(until)), []);
   const bodyNow = useNow(bodyReadyAt > Date.now());
   const bodyWait = Math.max(0, Math.ceil((bodyReadyAt - bodyNow) / 1000));
-  const mechanic = me.profileReady && me.job === "MECHANIC";
-  const [fuseReadyAt, setFuseReadyAt] = useState(0);
-  useEffect(() => eventBus.on("mechanicCooldown", ({ until }) => setFuseReadyAt(until)), []);
-  const fuseNow = useNow(fuseReadyAt > Date.now());
-  const fuseWait = Math.max(0, Math.ceil((fuseReadyAt - fuseNow) / 1000));
-  const fuseLabel = fuseWait >= 60 ? `${Math.ceil(fuseWait / 60)}분` : `${fuseWait}초`;
+  const skillName = me.profileReady ? JOB_SKILL_NAME[me.job] : undefined;
+  const [skillReadyAt, setSkillReadyAt] = useState(0);
+  useEffect(() => eventBus.on("jobSkillCooldown", ({ until }) => setSkillReadyAt(until)), []);
+  // 판이 바뀌면(로비로 돌아가면) 쿨타임 표시를 지운다
+  useEffect(() => { if (room.phase === "LOBBY") setSkillReadyAt(0); }, [room.phase]);
+  const skillNow = useNow(skillReadyAt > Date.now());
+  const skillUsedUp = skillReadyAt < 0;
+  const skillWait = skillUsedUp ? 0 : Math.max(0, Math.ceil((skillReadyAt - skillNow) / 1000));
+  const skillLabel = skillUsedUp ? "사용함" : skillWait >= 60 ? `${Math.ceil(skillWait / 60)}분` : `${skillWait}초`;
+  const skillBusy = skillUsedUp || skillWait > 0;
   const [pickedUid, setPickedUid] = useState<string | null>(null);
 
   // 고른 칸이 가방에서 사라지면(사용·넘김) 다시 고른다. 살인마는 살해도구를 먼저 고른다.
@@ -94,9 +102,9 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
       }
       if (event.code === "KeyQ") {
         const { me: self, room: r } = ctxRef.current;
-        if (self.profileReady && self.job === "MECHANIC" && r.phase === "PLAYING") {
+        if (self.profileReady && JOB_SKILL_NAME[self.job] && r.phase === "PLAYING") {
           event.preventDefault();
-          eventBus.emit("ui:remoteFuse", null);
+          eventBus.emit("ui:jobSkill", null);
         }
         return;
       }
@@ -142,8 +150,8 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
     : raised
       ? Math.max(40, Math.min(60, Math.floor((areaW - 28) / n - 6)))
       : Math.min(60, fitSize);
-  // 정비공 원격 퓨즈(Q) 버튼: 몸상태 위
-  const showFuseKey = mechanic && room.phase === "PLAYING";
+  // 직업 Q 버튼: 몸상태 위
+  const showFuseKey = Boolean(skillName) && room.phase === "PLAYING";
   const qBottom = tBottom + keySize + 8;
   const topBottom = showFuseKey ? qBottom : tBottom;
   const barBottom = !touch ? 12 : raised ? topBottom + keySize + 12 : 12;
@@ -157,7 +165,7 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
         {!touch && slots.length > 0 && (
           <div className="rounded-md bg-slate-950/80 px-2 py-0.5 text-[11px] font-bold text-slate-300">
             <Key>1</Key>~<Key>{slots.length}</Key> 고르기 · <Key>Space</Key> 사용 · <Key>T</Key> 몸상태{bodyWait > 0 ? ` ${bodyWait}초` : ""}
-            {showFuseKey && <> · <Key>Q</Key> 원격 퓨즈{fuseWait > 0 ? ` ${fuseLabel}` : ""}</>}
+            {showFuseKey && <> · <Key>Q</Key> {skillName}{skillBusy ? ` ${skillLabel}` : ""}</>}
             {showKillerKeys && (
               <>
                 {" "}· <Key tone="rose">F</Key> 훔치기 · <Key tone="rose">R</Key> 고른 물건 넘기기
@@ -238,13 +246,13 @@ export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killRead
           type="button"
           onPointerDown={(event) => {
             event.preventDefault();
-            eventBus.emit("ui:remoteFuse", null);
+            eventBus.emit("ui:jobSkill", null);
           }}
-          className={`absolute z-20 flex flex-col items-center justify-center rounded-full border-2 shadow-xl ${fuseWait > 0 ? "border-slate-600 bg-slate-900/80 text-slate-500" : "border-amber-400 bg-slate-900/90 text-amber-200"}`}
+          className={`absolute z-20 flex flex-col items-center justify-center rounded-full border-2 shadow-xl ${skillBusy ? "border-slate-600 bg-slate-900/80 text-slate-500" : "border-amber-400 bg-slate-900/90 text-amber-200"}`}
           style={{ touchAction: "none", right: 20 + Math.round((eSize - keySize) / 2), bottom: qBottom, width: keySize, height: keySize }}
         >
-          <span className="text-sm font-black">{fuseWait > 0 ? fuseLabel : "Q"}</span>
-          <span className="text-[9px] font-bold">퓨즈</span>
+          <span className="text-sm font-black">{skillBusy ? skillLabel : "Q"}</span>
+          <span className="text-[9px] font-bold">{JOB_SKILL_SHORT[me.job] ?? "능력"}</span>
         </button>
       )}
       {touch && showKillerKeys && (

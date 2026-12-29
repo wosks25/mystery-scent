@@ -47,6 +47,10 @@ export const PEPPER_MS = 2500;
 export const PEPPER_KILLER_MS = 500;
 /** 정비공 원격 퓨즈(Q) 쿨타임 */
 export const MECHANIC_FUSE_COOLDOWN_MS = 6 * 60_000;
+/** 학생 전력 질주(Q): 지속, 속도 배율, 쿨타임 */
+export const SPRINT_MS = 3_000;
+export const SPRINT_SPEED_MULT = 1.25;
+export const SPRINT_COOLDOWN_MS = 45_000;
 export const POLICE_BLOCK_RADIUS = 320;
 /** 훔치기·넘기기가 함께 쓰는 대기시간 */
 export const STEAL_COOLDOWN_MS = 120_000;
@@ -204,7 +208,7 @@ export const JOB_START_ITEM: Record<string, ItemId> = {
   POLICE: "frisk",
   DETECTIVE: "magnifier",
   MED_STUDENT: "magnifier",
-  REPORTER: "surveillance",
+  REPORTER: "e_bracelet",
   OFFICE_WORKER: "e_bracelet",
   HOUSEWIFE: "raincoat",
   STUDENT: "flashlight",
