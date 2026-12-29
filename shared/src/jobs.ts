@@ -86,7 +86,7 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "정비공",
     genders: ["MALE", "FEMALE"],
     ageRange: [22, 55],
-    passive: "폭탄이 설치된 방 안에서 판당 1번 폭탄 해체",
+    passive: "Q: 어디서든 배전반 퓨즈를 원격으로 내리거나 올림 (쿨타임 6분)",
     color: "#fb923c",
   },
 };

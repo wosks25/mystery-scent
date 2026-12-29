@@ -45,6 +45,8 @@ export const CONTACT_RANGE = 56;
 export const PEPPER_RANGE = 160;
 export const PEPPER_MS = 2500;
 export const PEPPER_KILLER_MS = 500;
+/** 정비공 원격 퓨즈(Q) 쿨타임 */
+export const MECHANIC_FUSE_COOLDOWN_MS = 6 * 60_000;
 export const POLICE_BLOCK_RADIUS = 320;
 /** 훔치기·넘기기가 함께 쓰는 대기시간 */
 export const STEAL_COOLDOWN_MS = 120_000;

@@ -359,7 +359,6 @@ export function App() {
           bombRooms={room.bombRooms}
           me={me ? { floor: me.floor, x: me.x, y: me.y, isAlive: me.isAlive } : null}
           active={room.phase === "PLAYING" || room.phase === "DEDUCTION"}
-          canDefuse={me?.job === "MECHANIC" && room.phase === "PLAYING"}
         />
       )}
       {inRoom && room && room.phase !== "LOBBY" && <MurderAlert deathCount={room.deathCount} phase={room.phase} />}

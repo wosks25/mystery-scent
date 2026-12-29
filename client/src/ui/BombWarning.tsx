@@ -33,15 +33,13 @@ interface Props {
   bombRooms: BombRoomView[];
   me: { floor: FloorId; x: number; y: number; isAlive: boolean } | null;
   active: boolean;
-  /** 정비공이고 아직 해체를 안 썼으면 버튼을 보인다 (서버가 다시 확인) */
-  canDefuse: boolean;
 }
 
 /**
  * 폭탄 방 경고: 그 방 안에 있으면 화면 가장자리가 빨갛게 깜빡이고 빠르게 삐삐 울린다.
  * 같은 층이면 작은 경고와 느린 삐 소리, 다른 층이면 위쪽에 글씨만 보인다.
  */
-export function BombWarning({ bombRooms, me, active, canDefuse }: Props) {
+export function BombWarning({ bombRooms, me, active }: Props) {
   const [now, setNow] = useState(Date.now());
   const rooms = active && me?.isAlive ? bombRooms : [];
   const inside = me ? rooms.find((b) => b.floor === me.floor && me.x >= b.x && me.x <= b.x + b.w && me.y >= b.y && me.y <= b.y + b.h) : undefined;
@@ -74,11 +72,6 @@ export function BombWarning({ bombRooms, me, active, canDefuse }: Props) {
           <div className="animate-pulse rounded-xl border-2 border-rose-400 bg-rose-700/90 px-4 py-2 text-center text-base font-black text-white shadow-2xl sm:text-xl">
             ⚠ 이 방에 폭탄이 있습니다! 빨리 나가세요 ({secs(inside)})
           </div>
-        )}
-        {inside && canDefuse && (
-          <button type="button" onClick={() => eventBus.emit("ui:defuse", null)} className="pointer-events-auto rounded-lg border-2 border-amber-300 bg-amber-500 px-4 py-2 text-sm font-black text-slate-950 shadow-xl">
-            🔧 폭탄 해체 (정비공, 판당 1번)
-          </button>
         )}
         {rooms
           .filter((b) => b !== inside)

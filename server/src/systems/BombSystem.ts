@@ -172,30 +172,3 @@ export function syncBombRooms(state: GameState, ledger: BombLedger): void {
     if (entry.detonateAt !== info.detonateAt) entry.detonateAt = info.detonateAt;
   }
 }
-
-/** 정비공: 폭탄이 설치된 방 안에서 판당 1번, 그 방의 시한·원격폭탄을 모두 해체한다. */
-export function defuseBombs(state: GameState, ledger: BombLedger, player: PlayerState, used: Set<string>): string {
-  if (!player.isAlive || state.phase !== "PLAYING") return "지금은 해체할 수 없습니다.";
-  if (!player.profileReady || player.job !== "MECHANIC") return "폭탄 해체는 정비공만 할 수 있습니다.";
-  if (used.has(player.sessionId)) return "폭탄 해체는 한 판에 한 번만 할 수 있습니다.";
-  const room = walledRoomAt(player.floor as FloorId, player.x, player.y);
-  if (!room) return "폭탄이 있는 방 안에 들어가야 합니다.";
-  const inRoom = (floor: string, x: number, y: number) =>
-    floor === player.floor && x >= room.x && x <= room.x + room.w && y >= room.y && y <= room.y + room.h;
-  let count = 0;
-  for (const bomb of [...state.bombs.values()]) {
-    if (bomb.kind !== "time_bomb" || !inRoom(bomb.floor, bomb.x, bomb.y)) continue;
-    state.bombs.delete(bomb.id);
-    ledger.timeOwners.delete(bomb.id);
-    count += 1;
-  }
-  for (const [ownerId, spot] of [...ledger.remote.entries()]) {
-    if (!inRoom(spot.floor, spot.x, spot.y)) continue;
-    ledger.remote.delete(ownerId);
-    count += 1;
-  }
-  if (count === 0) return "이 방에는 폭탄이 없습니다.";
-  used.add(player.sessionId);
-  syncBombRooms(state, ledger);
-  return `폭탄 ${count}개를 해체했습니다.`;
-}

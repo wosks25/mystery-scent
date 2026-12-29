@@ -31,7 +31,8 @@ import { startCctv, stepCctv, type CctvWatchers } from "../systems/CctvSystem";
 import { createFootprintLog, footprintsToSend, stepFootprints, type FootprintLog } from "../systems/FootprintSystem";
 import { isFrozen, stepPepper } from "../systems/PepperSystem";
 import { stepCorpsePins } from "../systems/CorpsePinSystem";
-import { defuseBombs, syncBombRooms } from "../systems/BombSystem";
+import { syncBombRooms } from "../systems/BombSystem";
+import { remoteFuse } from "../systems/MechanicSystem";
 import { stepWitness, talkToNpc, type WitnessLog } from "../systems/NpcWitnessSystem";
 import { passiveBodyCheck } from "../systems/InvestigationSystem";
 import { giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
@@ -90,8 +91,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   private cctvWatchers: CctvWatchers = new Map();
   private cctvAt = { value: 0 };
   private footprints: FootprintLog = createFootprintLog();
-  /** 이번 판에 폭탄 해체를 쓴 정비공 */
-  private defuseUsed = new Set<string>();
+  /** 정비공 원격 퓨즈 쿨타임 (판마다 초기화) */
+  private mechanicReadyAt = new Map<string, number>();
   /** 방장이 내보낸 닉네임 (이 방에 다시 못 들어옴) */
   private kicked = new Set<string>();
   /** 이번 판에 살인마 포기를 이미 썼는지 (판당 1번) */
@@ -186,11 +187,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       socket.leave(4001);
     });
     this.onMessage("forfeitKiller", (c) => this.withPlayer(c, (p) => this.forfeitKiller(p)));
-    this.onMessage("defuse", (c) => this.withPlayer(c, (p) => {
-      const text = defuseBombs(this.state, this.ctx.bombs, p, this.defuseUsed);
-      if (text.startsWith("폭탄 ") && text.includes("해체했습니다")) this.ctx.announcements.push("누군가 폭탄을 해체했습니다.");
-      return text;
-    }));
+    this.onMessage("remoteFuse", (c) => this.withPlayer(c, (p) => remoteFuse(this.ctx, p, this.mechanicReadyAt, Date.now())));
     this.onMessage("talkNpc", (c, m: Msg) => this.withPlayer(c, (p) => talkToNpc(this.ctx, this.witnessLog, p, m?.npcId, Date.now())));
     this.onMessage("bodyCheck", (c, m: Msg) => this.withPlayer(c, (p) => passiveBodyCheck(this.ctx, p, m?.targetId, Date.now())));
     this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
@@ -379,7 +376,7 @@ export class GameRoom extends Room<{ state: GameState }> {
   /** NPC·아이템·문·시체·폭탄 등 월드를 처음 상태로 되돌린다. */
   private resetWorld() {
     this.witnessLog.clear();
-    this.defuseUsed.clear();
+    this.mechanicReadyAt.clear();
     this.forfeitUsed = false;
     this.footprints = createFootprintLog();
     const state = this.state;
