@@ -1,0 +1,17 @@
+{
+  "name": "hoodie_man",
+  "subject": "an ordinary young man in his twenties wearing a plain grey hoodie, full body, small game character",
+  "identity": "An original, generic young adult man in his mid twenties, not resembling any existing character or real person. Drawn as a compact simple game figure about three heads tall. Short messy dark brown hair, plain friendly face with small dot eyes and a neutral expression, light skin. Wears a plain solid medium-grey pullover hoodie with the hood down, a front kangaroo pocket and two thin drawstrings, no logo or print. Dark navy jeans and simple dark grey sneakers. Arms relaxed at the sides, hands empty. Standing still.",
+  "pose": "standing upright, relaxed idle stance, feet slightly apart",
+  "recap": "young man in his twenties with short dark brown hair, plain grey hoodie, navy jeans and dark grey sneakers",
+  "facing": "front",
+  "facing_parts": "face, gaze and chest",
+  "view": "top-down three-quarter view from slightly above, as in a top-down 2D game, front-facing toward the viewer",
+  "class": "hero",
+  "finish": "pixel",
+  "key": "#FF00FF",
+  "genre": "for a top-down 2D mystery game",
+  "pronoun": "he",
+  "extra": "Simple clean pixel-art style with few colours, clear dark outline and flat shading. Original design.",
+  "extra_bans": ["no logos", "no weapons", "no resemblance to any famous character or real person"]
+}

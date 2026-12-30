@@ -390,6 +390,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     state.corpses.clear();
     state.bombs.clear();
     state.scorches.clear();
+    state.colds.clear();
     state.bombRooms.clear();
     state.corpsePins.clear();
     state.npcs.clear();

@@ -105,14 +105,14 @@ export class FxParticles {
 
   private makeRain(): void {
     this.rain = this.scene.add.particles(0, 0, "fx_streak", {
-      frequency: 28,
-      quantity: 3,
+      frequency: 35,
+      quantity: 2,
       lifespan: { min: 450, max: 650 },
       speedY: { min: 720, max: 900 },
       speedX: { min: -140, max: -100 },
       rotate: 9,
       scaleY: { min: 1, max: 1.6 },
-      alpha: { start: 0.38, end: 0.08 },
+      alpha: { start: 0.22, end: 0.04 },
       tint: 0xc4d6ff,
       emitZone: { type: "random", source: this.rainZone },
     }).setDepth(22);

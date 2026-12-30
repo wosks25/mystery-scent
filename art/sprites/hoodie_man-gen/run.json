@@ -1,0 +1,62 @@
+{
+  "schema": "generate2dsprite.master_run.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.2.1"
+  },
+  "command": "generate",
+  "created": "2026-12-30T16:21:23.946Z",
+  "name": "hoodie_man",
+  "class": "hero",
+  "finish": "pixel",
+  "facing": "front",
+  "key": "#FF00FF",
+  "prompt": {
+    "path": "prompt.txt",
+    "sha256": "c7ec98e789a1cedbfc30ab160ce701939c32b6bd125b938d6065f3b37c4458a8",
+    "bytes": 2137
+  },
+  "spec": {
+    "path": "spec.json",
+    "sha256": "e98521d0fd126cb1aa4978f3728ccc7b3f5cccf1bc873abdca6fc61863630901",
+    "bytes": 1541
+  },
+  "references": [],
+  "media": {
+    "cli": "route_media.py",
+    "cli_source": "sibling",
+    "cli_sha256": "0b43af96c51bc8f79e29eda3db4a10b5dbf8ce7fc934caaf1d32356b0dab87ab",
+    "route_requested": null,
+    "size": "1024x1024",
+    "args": [],
+    "timeout_s": 1800.0
+  },
+  "takes": [
+    {
+      "take": 1,
+      "exit_code": 1,
+      "seconds": 0.75,
+      "media": null,
+      "status": "fail",
+      "error": "api:gemini: quota: API HTTP 402 RESOURCE_EXHAUSTED/402: Your prepayment credits are depleted. Please go to AI Studio at [url] to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at [url] For billing questions, contact Cloud Billing support. Learn more at [url]; request was not retried"
+    },
+    {
+      "take": 2,
+      "exit_code": 1,
+      "seconds": 0.625,
+      "media": null,
+      "status": "fail",
+      "error": "api:gemini: quota: API HTTP 402 RESOURCE_EXHAUSTED/402: Your prepayment credits are depleted. Please go to AI Studio at [url] to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at [url] For billing questions, contact Cloud Billing support. Learn more at [url]; request was not retried"
+    },
+    {
+      "take": 3,
+      "exit_code": 1,
+      "seconds": 0.688,
+      "media": null,
+      "status": "fail",
+      "error": "api:gemini: quota: API HTTP 402 RESOURCE_EXHAUSTED/402: Your prepayment credits are depleted. Please go to AI Studio at [url] to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at [url] For billing questions, contact Cloud Billing support. Learn more at [url]; request was not retried"
+    }
+  ],
+  "status": "fail",
+  "warnings": []
+}

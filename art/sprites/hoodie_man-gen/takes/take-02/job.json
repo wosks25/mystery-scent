@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 2,
+  "provider": "gemini",
+  "kind": "image",
+  "route": "rest",
+  "apiBase": "https://generativelanguage.googleapis.com/v1beta",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent",
+  "requestedModel": "gemini-3.1-flash-image",
+  "options": {
+    "model": "gemini-3.1-flash-image",
+    "generationConfig": {
+      "responseModalities": [
+        "IMAGE"
+      ],
+      "imageConfig": {
+        "aspectRatio": "1:1",
+        "imageSize": "1K"
+      }
+    }
+  },
+  "promptSha256": "f2b90841f042f868ce48b849a481cfc935c0f868c6f8d19abf17fd7c8cc155b8",
+  "references": [],
+  "lastFrame": null,
+  "keyEnv": "GOOGLE_API_KEY or GEMINI_API_KEY",
+  "paidRequests": 1,
+  "automaticPostRetries": 0,
+  "outDir": "C:\\Mystery Game Scent\\art\\sprites\\.hoodie_man-gen.stage-2e25237d\\takes\\take-02",
+  "execution": "execute",
+  "capability": {
+    "verifiedAt": "2026-10-06",
+    "docs": [
+      "https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-image"
+    ],
+    "async": false
+  },
+  "pricing": {
+    "unit": "output_image",
+    "quantity": 1,
+    "qualifiers": {
+      "resolution": "1K"
+    },
+    "inputs": null,
+    "note": "thinking and text tokens are not included; input image tokens are not included"
+  },
+  "fingerprint": "b4e0b5ff82d9014ec9e3f4ed3a04ad81170f935b93c74f7175c97a349ca13d55",
+  "estimate": {
+    "usd": 0.067,
+    "currency": "USD",
+    "basis": "1 output_image x 0.067 = 0.067 USD list price (verified 2026-10-06); excludes tax and rejected attempts; thinking and text tokens are not included; input image tokens are not included",
+    "pricesVersion": "2026-12-27",
+    "items": [
+      {
+        "unit": "output_image",
+        "quantity": 1,
+        "usdEach": 0.067,
+        "usd": 0.067,
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "verifiedAt": "2026-10-06",
+        "resolution": "1K"
+      }
+    ]
+  },
+  "consent": {
+    "provider": "gemini",
+    "model": "gemini-3.1-flash-image",
+    "calls": 1,
+    "estimateUsd": 0.067,
+    "apiHost": "generativelanguage.googleapis.com"
+  },
+  "status": "failed",
+  "clientRequestId": "e8f13983db3947678cd7f36740bdaf18",
+  "receipt": {
+    "startedAt": "2026-12-30T16:21:22.996Z",
+    "submittedAt": "2026-12-30T16:21:23.004Z",
+    "completedAt": "2026-12-30T16:21:23.224Z",
+    "wallMs": 229,
+    "providerMs": 234,
+    "attempt": 2,
+    "purpose": "route_media image",
+    "toolVersion": "generate_media/1.2.1",
+    "outcomeCode": "quota"
+  },
+  "ledger": {
+    "projectDir": "C:\\Mystery Game Scent",
+    "reservationId": "cf5facb2abe7440e8f4704950e624e88",
+    "status": "failed"
+  },
+  "error": {
+    "httpStatus": 402,
+    "code": "402",
+    "type": "RESOURCE_EXHAUSTED",
+    "message": "Your prepayment credits are depleted. Please go to AI Studio at [url] to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at [url] For billing questions, contact Cloud Billing support. Learn more at [url]"
+  },
+  "errorType": "MediaError"
+}

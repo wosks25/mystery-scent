@@ -1,6 +1,7 @@
-import { mapOfFloor, type FloorId, type SoundMessage } from "@mystery/shared";
+import { mapOfFloor, type ColdView, type FloorId, type SoundMessage } from "@mystery/shared";
 import Phaser from "phaser";
 import { loadGraphicsQuality, type GraphicsQuality } from "../bridge/graphicsPref";
+import { ColdFog } from "./ColdFog";
 import { FxParticles } from "./FxParticles";
 import { ensureFxTextures } from "./FxTextures";
 import { buildGroundShadows } from "./GroundShadows";
@@ -31,6 +32,7 @@ export class SceneFx {
   private readonly visual: VisualEffects;
   private readonly lights: LightFx;
   private readonly particles: FxParticles;
+  private readonly coldFog: ColdFog;
   private shadows: Phaser.GameObjects.RenderTexture | null = null;
   private quality: GraphicsQuality;
 
@@ -39,6 +41,7 @@ export class SceneFx {
     this.visual = new VisualEffects(scene);
     this.lights = new LightFx(scene);
     this.particles = new FxParticles(scene);
+    this.coldFog = new ColdFog(scene);
     this.quality = loadGraphicsQuality();
     this.setQuality(this.quality);
   }
@@ -53,6 +56,7 @@ export class SceneFx {
     this.visual.setEnabled(on);
     this.lights.setEnabled(on);
     this.particles.setEnabled(on);
+    this.coldFog.setEnabled(on);
   }
 
   /** 층을 새로 그린 직후 */
@@ -61,6 +65,12 @@ export class SceneFx {
     this.shadows = buildGroundShadows(this.scene, floor);
     this.lights.setWorld(floor, nodes);
     this.particles.setWorld(floor);
+    this.coldFog.clear();
+  }
+
+  /** 드라이아이스 냉기 안개 (모두에게 공개된 자리) */
+  syncColds(colds: ColdView[], floor: FloorId, now: number): void {
+    this.coldFog.sync(colds, floor, now);
   }
 
   update(frame: FxFrame): void {
@@ -94,5 +104,6 @@ export class SceneFx {
     this.visual.destroy();
     this.lights.destroy();
     this.particles.destroy();
+    this.coldFog.clear();
   }
 }

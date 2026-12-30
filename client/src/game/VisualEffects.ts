@@ -21,15 +21,16 @@ interface Tone {
 
 /** 맵 기본 톤 */
 const MAP_TONES: Record<MapTone, Tone> = {
-  // 맨션: 차분한 저채도 다크 누아르
-  MANSION: { sat: -0.3, bright: 0.86, contrast: 0.1, r: 0.97, g: 0.95, b: 0.98, vigRadius: 0.62, vigStrength: 0.36 },
-  // 향수(펜션·해변·여객선): 서늘한 청회색 야간
-  HYANGSU: { sat: -0.2, bright: 0.86, contrast: 0.07, r: 0.88, g: 0.96, b: 1.07, vigRadius: 0.64, vigStrength: 0.34 },
+  // 색이 단서다 (피·흙·물 발자국, 플레이어 옷 색, 피 얼룩). 채도는 아주 조금만 빼고 톤만 살짝 입힌다.
+  // 맨션: 차분한 누아르
+  MANSION: { sat: -0.08, bright: 0.95, contrast: 0.05, r: 1, g: 0.98, b: 0.97, vigRadius: 0.7, vigStrength: 0.22 },
+  // 향수(펜션·해변·여객선): 서늘한 청회색 밤
+  HYANGSU: { sat: -0.05, bright: 0.95, contrast: 0.04, r: 0.95, g: 0.99, b: 1.04, vigRadius: 0.7, vigStrength: 0.22 },
   // 사죄(학교): 낡은 형광등의 차가운 녹회색
-  SAJOE: { sat: -0.24, bright: 0.9, contrast: 0.05, r: 0.9, g: 1.03, b: 0.93, vigRadius: 0.64, vigStrength: 0.32 },
+  SAJOE: { sat: -0.06, bright: 0.96, contrast: 0.03, r: 0.96, g: 1.02, b: 0.97, vigRadius: 0.7, vigStrength: 0.2 },
 };
 
-const GRAIN_ALPHA = 0.045;
+const GRAIN_ALPHA = 0.03;
 const TWEEN_MS = 700;
 
 export class VisualEffects {
@@ -82,16 +83,16 @@ export class VisualEffects {
     const target: Tone = { ...base };
     if (blackout) {
       // 정전: 채도 더 빼고 비네팅을 강하게 (가운데 80px 시야는 가리지 않을 만큼)
-      target.sat -= 0.25;
-      target.bright *= 0.92;
-      target.vigRadius = 0.5;
-      target.vigStrength = 0.58;
+      target.sat -= 0.1;
+      target.bright *= 0.95;
+      target.vigRadius = 0.6;
+      target.vigStrength = 0.4;
     }
     if (stealth) {
       // 은신: 살짝 바랜 색과 어두운 테두리로 "지금 숨어 있다"를 알린다
-      target.sat -= 0.22;
-      target.vigRadius -= 0.06;
-      target.vigStrength += 0.16;
+      target.sat -= 0.12;
+      target.vigRadius -= 0.05;
+      target.vigStrength += 0.14;
     }
     this.tween?.stop();
     if (first) {

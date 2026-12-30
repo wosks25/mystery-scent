@@ -372,6 +372,7 @@ export class MainScene extends Phaser.Scene {
     this.updateVision(me);
 
     this.syncScorches(view, floor, me);
+    this.fx?.syncColds(view.colds, floor, Date.now());
     this.syncBombRooms(view, floor);
     this.syncProps(view, floor);
     this.syncCorpses(view, floor);
@@ -516,9 +517,11 @@ export class MainScene extends Phaser.Scene {
     if (!gfx) return;
     gfx.clear();
     if (this.lastView?.phase !== "PLAYING" && this.lastView?.phase !== "DEDUCTION") return;
-    const COLORS = [0xb91c1c, 0x7c4a1e, 0x7dd3fc] as const;
+    // 피(빨강) · 흙(갈색) · 물(하늘색). 어두운 바닥·잔디에서도 보이게 크게, 테두리를 둘러 그린다
+    const COLORS = [0xdc2626, 0xa0622d, 0x93c5fd] as const;
+    const EDGES = [0x450a0a, 0x2b1606, 0x1e3a5f] as const;
     message.prints.forEach(([x, y, kind, angle, faded], i) => {
-      const alpha = (kind === 2 ? 0.45 : 0.8) * (1 - faded / 110);
+      const alpha = (kind === 2 ? 0.6 : 0.9) * (1 - faded / 110);
       const rad = (angle * Math.PI) / 180;
       const side = i % 2 === 0 ? 1 : -1;
       const fx = x + Math.cos(rad + Math.PI / 2) * 4 * side;
@@ -526,9 +529,12 @@ export class MainScene extends Phaser.Scene {
       gfx.save();
       gfx.translateCanvas(fx, fy);
       gfx.rotateCanvas(rad);
+      gfx.fillStyle(EDGES[kind], alpha * 0.7);
+      gfx.fillEllipse(1, 0, 14, 8);
+      gfx.fillEllipse(-7, 0, 6.5, 6.5);
       gfx.fillStyle(COLORS[kind], alpha);
-      gfx.fillEllipse(1, 0, 9, 5);
-      gfx.fillEllipse(-5, 0, 3.5, 3.5);
+      gfx.fillEllipse(1, 0, 12, 6.5);
+      gfx.fillEllipse(-7, 0, 5, 5);
       gfx.restore();
     });
   }

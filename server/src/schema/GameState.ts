@@ -119,6 +119,16 @@ export const ScorchState = schema({
 }, "ScorchState");
 export type ScorchState = SchemaType<typeof ScorchState>;
 
+/** 드라이아이스가 터진 자리 (모두에게 공개: 한동안 바닥에 냉기 안개가 깔린다). 판이 끝나면 지워진다. */
+export const ColdState = schema({
+  id: t.string().default(""),
+  floor: t.string().default("FLOOR_1"),
+  x: t.number().default(0),
+  y: t.number().default(0),
+  at: t.number().default(0),
+}, "ColdState");
+export type ColdState = SchemaType<typeof ColdState>;
+
 /** 모두의 지도에 공개된 시체 위치 (신고 또는 사망 60초 뒤) */
 export const CorpsePinState = schema({
   id: t.string().default(""),
@@ -186,6 +196,7 @@ export const GameState = schema({
   bombs: t.map(BombState),
   doors: t.map(DoorState),
   scorches: t.map(ScorchState),
+  colds: t.map(ColdState),
   bombRooms: t.map(BombRoomState),
   corpsePins: t.map(CorpsePinState),
 }, "GameState");

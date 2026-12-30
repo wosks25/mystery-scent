@@ -6,7 +6,7 @@ export type GraphicsQuality = "high" | "low";
 
 const KEY = "mystery-scent:graphics";
 
-/** 저장값이 없으면 PC 는 고급, 휴대폰(터치 위주 화면)은 가볍게 */
+/** 저장값이 없으면 모두 고급. 느린 기기는 설정 창에서 끈다. */
 export function loadGraphicsQuality(): GraphicsQuality {
   try {
     const saved = window.localStorage.getItem(KEY);
@@ -14,8 +14,7 @@ export function loadGraphicsQuality(): GraphicsQuality {
   } catch {
     // 저장소를 못 쓰는 환경이면 기본값
   }
-  const touch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-  return touch ? "low" : "high";
+  return "high";
 }
 
 export function saveGraphicsQuality(quality: GraphicsQuality): void {

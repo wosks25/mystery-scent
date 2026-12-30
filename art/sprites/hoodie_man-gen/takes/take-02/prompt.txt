@@ -1,0 +1,11 @@
+Create exactly ONE square image (1024x1024).
+
+Style: premium 16-bit pixel art (SNES era) for for a top-down 2D mystery game, crisp visible chunky pixels, limited palette, strong dark outline, 3-tone cel shading, no smooth gradients, no blur. No text, no letters, no numbers, no logo, no watermark, no signature, no UI, no border, no frame, no grid, no logos, no weapons, no resemblance to any famous character or real person.
+
+Subject: an ordinary young man in his twenties wearing a plain grey hoodie, full body, small game character, top-down three-quarter view from slightly above, as in a top-down 2D game, front-facing toward the viewer, clearly FACING THE VIEWER: his face, gaze and chest turn straight toward the viewer; forward is out of the picture and his back is never visible. An original, generic young adult man in his mid twenties, not resembling any existing character or real person. Drawn as a compact simple game figure about three heads tall. Short messy dark brown hair, plain friendly face with small dot eyes and a neutral expression, light skin. Wears a plain solid medium-grey pullover hoodie with the hood down, a front kangaroo pocket and two thin drawstrings, no logo or print. Dark navy jeans and simple dark grey sneakers. Arms relaxed at the sides, hands empty. Standing still. Standing upright, relaxed idle stance, feet slightly apart.
+
+Size and position: one single figure, the top of the figure (including hair, headgear, raised weapons and effects) about 14 percent below the top edge of the canvas and its lowest point about 14 percent above the bottom edge (the figure about 72 percent of the canvas height), centred horizontally, generous empty magenta margin on every side, nothing touching or crossing the edges. The whole figure is drawn with solid, fully opaque pixels: no transparency, no semi-transparent glow, no soft aura, nothing blended with the background.
+
+Simple clean pixel-art style with few colours, clear dark outline and flat shading. Original design.
+
+Background: solid flat pure magenta #FF00FF everywhere outside the character, no shadow, no ground, no glow on the background.

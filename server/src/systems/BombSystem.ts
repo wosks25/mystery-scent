@@ -1,5 +1,5 @@
 import { BLAST_RADIUS, walledRoomAt, type FloorId, type ItemId, type MyBombMessage, type PlayerKillMode } from "@mystery/shared";
-import { BombRoomState, BombState, ScorchState, type GameState, type PlayerState } from "../schema/GameState";
+import { BombRoomState, BombState, ColdState, ScorchState, type GameState, type PlayerState } from "../schema/GameState";
 import { killEntity, nextEntityId } from "./CorpseSystem";
 import { evaluatePlayerKill } from "./KillRuleSystem";
 import type { SoundAlert } from "./WeaponSystem";
@@ -109,6 +109,7 @@ function blast(state: GameState, spot: Spot, kind: ItemId, ownerId: string, blee
       : Math.hypot(x - spot.x, y - spot.y) <= BLAST_RADIUS);
   // 폭발(드라이아이스 제외)이면 방이 그을린다: 바닥·벽지·가구가 검게 탄다.
   if (room && kind !== "dry_ice") markScorched(state, spot.floor, room.name, now);
+  if (kind === "dry_ice") markChilled(state, spot, now);
   let hits = 0;
   for (const npc of state.npcs.values()) {
     if (!npc.isAlive || !hit(npc.floor, npc.x, npc.y)) continue;
@@ -123,6 +124,17 @@ function blast(state: GameState, spot: Spot, kind: ItemId, ownerId: string, blee
     hits += 1;
   }
   return hits;
+}
+
+/** 드라이아이스 자리: 모두가 볼 수 있는 냉기 안개 (시야 안에서만 보인다) */
+function markChilled(state: GameState, spot: Spot, now: number): void {
+  const cold = new ColdState();
+  cold.id = `${spot.floor}:${Math.round(spot.x)}:${Math.round(spot.y)}:${now}`;
+  cold.floor = spot.floor;
+  cold.x = Math.round(spot.x);
+  cold.y = Math.round(spot.y);
+  cold.at = now;
+  state.colds.set(cold.id, cold);
 }
 
 function markScorched(state: GameState, floor: FloorId, roomName: string, now: number): void {

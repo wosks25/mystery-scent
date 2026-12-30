@@ -17,6 +17,7 @@ import {
   type PlayerView,
   type RoomView,
   type ScorchView,
+  type ColdView,
   type BombRoomView,
   type CorpsePinView,
   type TrashBinView,
@@ -134,6 +135,7 @@ interface RawState {
   corpses?: { forEach: (fn: (corpse: RawCorpse, id: string) => void) => void };
   bombs?: { forEach: (fn: (bomb: RawBomb, id: string) => void) => void };
   doors?: { forEach: (fn: (door: { id: string; open: boolean }, id: string) => void) => void };
+  colds?: { forEach: (fn: (cold: { id: string; floor: string; x: number; y: number; at: number }, id: string) => void) => void };
   scorches?: { forEach: (fn: (scorch: { id: string; floor: string; room: string; at: number }, id: string) => void) => void };
   corpsePins?: { forEach: (fn: (c: { id: string; floor: string; x: number; y: number; place: string; name: string; reason: string; at: number }, id: string) => void) => void };
   bombRooms?: { forEach: (fn: (b: { id: string; floor: string; room: string; x: number; y: number; w: number; h: number; detonateAt: number }, id: string) => void) => void };
@@ -166,6 +168,7 @@ export const EMPTY_ROOM: RoomView = {
   bombs: [],
   doors: [],
   scorches: [],
+  colds: [],
   bombRooms: [],
   corpsePins: [],
 };
@@ -275,6 +278,10 @@ export function toRoomView(state: RawState | undefined): RoomView {
   state.bombRooms?.forEach((b, id) => {
     bombRooms.push({ id: b.id || id, floor: asFloor(b.floor), room: b.room, x: b.x, y: b.y, w: b.w, h: b.h, detonateAt: b.detonateAt });
   });
+  const colds: ColdView[] = [];
+  state.colds?.forEach((cold, id) => {
+    colds.push({ id: cold.id || id, floor: asFloor(cold.floor), x: cold.x, y: cold.y, at: cold.at });
+  });
   const scorches: ScorchView[] = [];
   state.scorches?.forEach((scorch, id) => {
     scorches.push({ id: scorch.id || id, floor: asFloor(scorch.floor), room: scorch.room, at: scorch.at });
@@ -349,6 +356,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
     bombs,
     doors,
     scorches,
+    colds,
     bombRooms,
     corpsePins,
   };

@@ -176,6 +176,16 @@ export interface BombRoomView {
   detonateAt: number;
 }
 
+/** 드라이아이스가 터진 자리 (냉기 안개 연출) */
+export interface ColdView {
+  id: string;
+  floor: FloorId;
+  x: number;
+  y: number;
+  /** 터진 시각 (ms) */
+  at: number;
+}
+
 export interface ScorchView {
   id: string;
   floor: FloorId;
@@ -234,6 +244,7 @@ export interface RoomView {
   corpses: CorpseView[];
   bombs: BombView[];
   scorches: ScorchView[];
+  colds: ColdView[];
   bombRooms: BombRoomView[];
   corpsePins: CorpsePinView[];
   doors: DoorView[];
