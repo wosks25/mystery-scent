@@ -15,6 +15,8 @@ export function bootGame(): void {
       height: 640,
     },
     scene: [MainScene],
+    // 동적 조명은 손전등 원뿔만 쓰므로 적게 (모바일 성능)
+    render: { maxLights: 6 },
     input: { keyboard: true },
   });
   watchViewport();

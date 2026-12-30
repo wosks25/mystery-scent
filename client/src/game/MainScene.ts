@@ -34,7 +34,7 @@ import Phaser from "phaser";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
 import { ActorSprite } from "./ActorSprite";
 import { LocalPrediction } from "./Prediction";
-import { applyAtmosphere } from "./Atmosphere";
+import { SceneFx } from "./SceneFx";
 import { ScorchLayer } from "./ScorchLayer";
 import { SoundFx, loadSfx } from "./SoundFx";
 import { applyPixelFilters, createAnimations, createFireAnimation, preloadAssets } from "./assets";
@@ -74,6 +74,12 @@ export class MainScene extends Phaser.Scene {
   private doorKey = "";
   private isKiller = false;
   private stealthUntil = 0;
+  /** 그래픽 연출 (색보정·접지 음영·조명·파티클) */
+  private fx?: SceneFx;
+  /** 마지막으로 움직인 방향 (손전등 원뿔 방향, 라디안) */
+  private faceAngle = Math.PI / 2;
+  /** 지금까지 목록에서 본 시체 id (새로 생긴 시체에만 핏방울을 튀긴다) */
+  private knownCorpses = new Set<string>();
   private flashlightUntil = 0;
   private blackout = false;
   private myBomb: MyBombMessage["bomb"] = null;
@@ -160,7 +166,8 @@ export class MainScene extends Phaser.Scene {
       });
     }
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
-    applyAtmosphere(this.cameras.main);
+    this.fx = new SceneFx(this);
+    this.unsubscribe.push(eventBus.on("graphics:setQuality", (quality) => this.fx?.setQuality(quality)));
     this.scale.on("resize", () => this.fitZoom());
     this.fitZoom();
     // 시야 밖 어둠: 월드 크기 렌더텍스처를 검게 채운 뒤 시야 다각형만큼 지운다.
@@ -174,6 +181,7 @@ export class MainScene extends Phaser.Scene {
     this.unsubscribe.push(eventBus.on("sound", (message) => {
       this.sfx?.onNetSound(message);
       this.compass?.add(message);
+      if (this.drawnFloor) this.fx?.onSound(message, this.drawnFloor as FloorId);
     }));
     this.unsubscribe.push(eventBus.on("sfx", (message) => this.sfx?.onCue(message.cue)));
     this.unsubscribe.push(eventBus.on("clue", (message) => { if (!message.silent) this.sfx?.onCue("RESULT"); }));
@@ -208,6 +216,8 @@ export class MainScene extends Phaser.Scene {
     }));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       for (const off of this.unsubscribe) off();
+      this.fx?.destroy();
+      this.fx = undefined;
     });
     eventBus.emit("game:ready", null);
   }
@@ -231,6 +241,26 @@ export class MainScene extends Phaser.Scene {
     }
     this.publishAxis(x, y);
     this.stepPrediction();
+    this.updateFx();
+  }
+
+  /** 그래픽 연출에 이번 프레임 상태를 넘긴다 (규칙과 무관한 순수 연출) */
+  private updateFx() {
+    if (!this.fx || !this.drawnFloor) return;
+    const floor = this.drawnFloor as FloorId;
+    const me = this.me;
+    const now = Date.now();
+    const alive = Boolean(me && me.isAlive && this.prediction.floor === floor && !this.spectateId);
+    const flashlight = alive && this.flashlightUntil > now;
+    this.fx.update({
+      floor,
+      me: alive ? { x: this.prediction.x, y: this.prediction.y } : null,
+      flashlight,
+      angle: this.faceAngle,
+      blackout: this.blackout && BLACKOUT_FLOORS.includes(floor),
+      dark: alive && this.blackout && BLACKOUT_FLOORS.includes(floor) && !this.isKiller && !flashlight,
+      stealth: alive && this.stealthUntil > now,
+    });
   }
 
   /** 내 캐릭터를 입력 즉시 움직이고(예측), 시야도 예측 위치 기준으로 다시 그린다. */
@@ -291,6 +321,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   private publishAxis(x: number, y: number) {
+    if (x !== 0 || y !== 0) this.faceAngle = Math.atan2(y, x);
     if (x !== 0 || y !== 0 || this.axisX !== 0 || this.axisY !== 0) this.lastMoveAt = performance.now();
     this.axisX = x;
     this.axisY = y;
@@ -312,6 +343,7 @@ export class MainScene extends Phaser.Scene {
     this.scorchLayer?.clear();
     this.mapNodes = drawFloorScene(this, floor);
     this.drawnFloor = floor;
+    this.fx?.onFloor(floor, this.mapNodes);
   }
 
   private apply(view: RoomView) {
@@ -320,6 +352,7 @@ export class MainScene extends Phaser.Scene {
     if (view.phase === "LOBBY") {
       this.isKiller = false;
       this.flashlightUntil = 0;
+      this.knownCorpses.clear();
     }
     const serverMe = view.players.find((player) => player.sessionId === this.sessionId);
     this.me = serverMe;
@@ -468,6 +501,7 @@ export class MainScene extends Phaser.Scene {
   /** 폭발로 그을린 방. 방금 터졌고 내가 그 방 안이나 가까이 있으면 화면이 흔들린다. */
   private syncScorches(view: RoomView, floor: FloorId, me: RoomView["players"][number] | undefined) {
     const fresh = this.scorchLayer?.sync(view.scorches, floor, Date.now()) ?? [];
+    for (const room of fresh) this.fx?.onExplosion(room.x + room.w / 2, room.y + room.h / 2);
     if (!me) return;
     for (const room of fresh) {
       const dx = Math.max(room.x - me.x, 0, me.x - (room.x + room.w));
@@ -558,6 +592,13 @@ export class MainScene extends Phaser.Scene {
   private syncCorpses(view: RoomView, floor: FloorId) {
     const seen = new Set<string>();
     for (const corpse of view.corpses) {
+      // 처음 목록에 나타난 시체가 지금 눈앞에 있고 피웅덩이가 있으면 짧게 핏방울을 튀긴다
+      if (!this.knownCorpses.has(corpse.id)) {
+        this.knownCorpses.add(corpse.id);
+        if (corpse.inSight && corpse.floor === floor && corpse.hasBloodPuddle && this.canSee(corpse.x, corpse.y)) {
+          this.fx?.onFreshCorpse(corpse.x, corpse.y);
+        }
+      }
       if (!corpse.inSight || corpse.floor !== floor) continue;
       seen.add(corpse.id);
       let node = this.corpses.get(corpse.id);
@@ -571,7 +612,10 @@ export class MainScene extends Phaser.Scene {
         const look = corpse.isNpc
           ? npcLook({ name: corpse.name, gender: corpse.gender })
           : playerLook(view.players, corpse.victimId, victim?.gender ?? corpse.gender, victim?.ageBand ?? -1);
-        const parts: Phaser.GameObjects.Image[] = [this.add.image(0, 2, "people_corpse", look.index).setTint(0xd9d4dc)];
+        const parts: Phaser.GameObjects.Image[] = [];
+        // 눕힌 몸 아래 넓적한 그림자 (떠 보이지 않게)
+        if (this.textures.exists("fx_softshadow")) parts.push(this.add.image(1, 9, "fx_softshadow").setDisplaySize(46, 14).setAlpha(0.8));
+        parts.push(this.add.image(0, 2, "people_corpse", look.index).setTint(0xd9d4dc));
         if (look.cloth) parts.push(this.add.image(0, 2, "people_corpse_cloth", look.index).setTint(blendPale(hexColor(victim?.color ?? "#94a3b8"))));
         const body = this.add.container(corpse.x, corpse.y, parts).setDepth(4);
         const dropped = corpse.droppedWeapon && isItemId(corpse.droppedWeapon) ? `\n옆에 버려진 ${ITEMS[corpse.droppedWeapon].name}` : "";

@@ -33,7 +33,10 @@ export class ActorSprite {
     this.targetX = x;
     this.targetY = y;
     this.ring = scene.add.ellipse(0, 14, 34, 14).setStrokeStyle(3, 0xf43f5e, 1).setVisible(false);
-    const shadow = scene.add.ellipse(0, 14, 22, 7, 0x000000, 0.35);
+    // 발밑 그림자: 부드러운 타원 텍스처 (없으면 단색 타원). 컨테이너와 함께 은신 반투명·유령 투명도를 따른다.
+    const shadow = scene.textures.exists("fx_softshadow")
+      ? scene.add.image(0, 15, "fx_softshadow").setDisplaySize(28, 10).setAlpha(0.85)
+      : scene.add.ellipse(0, 14, 22, 7, 0x000000, 0.35);
     this.base = scene.add.sprite(0, SPRITE_Y, "people_base", 0).setScale(SCALE);
     this.cloth = scene.add.sprite(0, SPRITE_Y, "people_cloth", 0).setScale(SCALE).setTint(clothColor);
     this.blood = scene.add.graphics().setVisible(false);

@@ -1,3 +1,4 @@
+import { loadGraphicsQuality, saveGraphicsQuality } from "../bridge/graphicsPref";
 import { LANDMARKS, MAPS, killModeLabel, zoneLabel, type MapId, type PlayerView, type RoomView } from "@mystery/shared";
 import { useCallback, useEffect, useState } from "react";
 import { eventBus } from "../bridge/EventBus";
@@ -170,8 +171,9 @@ function breakerName(mapId: MapId | undefined): string {
   return LANDMARKS.find((mark) => mark.kind === "breaker" && floors.includes(mark.floor))?.label ?? "차단기";
 }
 
-/** 소리 설정: 누르면 음량 조절 창이 열린다. 설정은 이 브라우저에 저장된다. */
+/** 소리·그래픽 설정: 누르면 음량·그래픽 효과 창이 열린다. 설정은 이 브라우저에 저장된다. */
 function SoundToggle({ compact = false }: { compact?: boolean }) {
+  const [graphics, setGraphics] = useState(loadGraphicsQuality);
   const [muted, setMuted] = useState(isMuted);
   const [volume, setVolume] = useState(loadVolume);
   const [open, setOpen] = useState(false);
@@ -181,7 +183,7 @@ function SoundToggle({ compact = false }: { compact?: boolean }) {
     <div className="relative shrink-0">
       <button
         type="button"
-        title="소리 설정"
+        title="소리·그래픽 설정"
         onClick={() => setOpen((v) => !v)}
         className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200"
       >
@@ -221,6 +223,25 @@ function SoundToggle({ compact = false }: { compact?: boolean }) {
               />
               소리 끄기
             </label>
+            <div className="mt-3 border-t border-slate-700 pt-2">
+              <label className="flex cursor-pointer items-start gap-2 text-[11px] font-bold text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={graphics === "high"}
+                  onChange={(event) => {
+                    const next = event.target.checked ? "high" : "low";
+                    setGraphics(next);
+                    saveGraphicsQuality(next);
+                    eventBus.emit("graphics:setQuality", next);
+                  }}
+                  className="mt-0.5 accent-amber-400"
+                />
+                <span>
+                  고급 그래픽 효과 (조명·필터·파티클)
+                  <span className="block text-[10px] font-normal text-slate-500">휴대폰이 느리면 끄세요.</span>
+                </span>
+              </label>
+            </div>
           </div>
         </>
       )}

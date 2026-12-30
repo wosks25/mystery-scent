@@ -1,3 +1,4 @@
+import type { GraphicsQuality } from "./graphicsPref";
 import type {
   CctvFeed,
   FootprintMessage,
@@ -64,6 +65,8 @@ export interface BusEvents {
   "ui:muted": boolean;
   /** 전체 음량 0~1 */
   "ui:volume": number;
+  /** 그래픽 품질 (high: 색보정·조명·파티클 켬 / low: 끔) */
+  "graphics:setQuality": GraphicsQuality;
   "net:status": { status: "idle" | "connecting" | "inroom" | "error"; error?: string; detail?: string };
   /** 내 예측 위치 → 서버 검증 (warp: 서버 강제 이동 번호) */
   pos: { x: number; y: number; floor: string; warp: number };
