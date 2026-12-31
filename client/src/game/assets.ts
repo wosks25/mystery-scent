@@ -113,7 +113,6 @@ export function roomTexture(room: Room): string {
   if (n.includes("도서실") || n.includes("교장실")) return "floor_wood_dark";
   if (n.includes("양호실") || n.includes("생물실") || n.includes("물상실") || n.includes("가사실") || n.includes("매점")) return "floor_tile";
   if (n.includes("설비실") || n.includes("화물칸")) return "floor_concrete";
-  if (/^\d-\d$/.test(n) || n.endsWith("실") || n.includes("동아리방")) return "floor_linoleum";
   if (n.includes("주차장")) return "floor_asphalt";
   if (n.includes("광장")) return "floor_cobble";
   if (n.includes("화장실") || n.includes("세탁실")) return "floor_tile_mint";
@@ -121,6 +120,8 @@ export function roomTexture(room: Room): string {
   if (n.includes("창고") || n.includes("배전반") || n.includes("경비실")) return "floor_concrete";
   if (n.includes("커피숍") || n.includes("자료실")) return "floor_wood_dark";
   if (n.includes("관리실")) return "floor_carpet_purple";
+  // 그 밖의 교실·사무실. 위에서 용도별로 고른 뒤에 본다 (화장실·세탁실도 '실'로 끝난다)
+  if (/^\d-\d$/.test(n) || n.endsWith("실") || n.includes("동아리방")) return "floor_linoleum";
   const num = Number.parseInt(n, 10);
   return Number.isFinite(num) ? CARPETS[num % CARPETS.length] : "floor_wood";
 }

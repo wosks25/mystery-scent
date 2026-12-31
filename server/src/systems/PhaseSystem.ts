@@ -39,6 +39,11 @@ export function finish(ctx: RoomContext, winner: "CITIZEN" | "KILLER", reason: s
   ctx.announcements.push(`[게임 종료] ${winner === "CITIZEN" ? "시민 승리" : "살인마 승리"} — ${reason} 살인마는 ${state.killerName}였습니다.`);
 }
 
+/** 이미 넣은 독이나 시간이 흐르는 폭탄·드라이아이스가 남아 있는지 (원격폭탄은 언제까지나 미룰 수 있으므로 빼고) */
+function deathPending(ctx: RoomContext): boolean {
+  return ctx.poisons.size > 0 || ctx.bombs.timeOwners.size > 0 || ctx.bombs.dryIce.length > 0;
+}
+
 /** 매 틱 승패 판정. RESULT 로 넘어가면 true. */
 export function checkWin(ctx: RoomContext, now: number): boolean {
   const state = ctx.state;
@@ -74,7 +79,7 @@ export function checkWin(ctx: RoomContext, now: number): boolean {
   }
   if (state.phase === "PLAYING") {
     if (state.corpses.size > 0) state.phaseEndsAt = 0;
-    else if (state.phaseEndsAt > 0 && now >= state.phaseEndsAt) {
+    else if (state.phaseEndsAt > 0 && now >= state.phaseEndsAt && !deathPending(ctx)) {
       finish(ctx, "CITIZEN", "살인마가 5분 안에 첫 살인을 하지 못했습니다.", now);
       return true;
     }

@@ -279,7 +279,7 @@ export const MAPS: Record<MapId, MapDef> = {
     floors: ["OUTDOOR", "FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP"],
     stack: ["FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP"],
     elevator: ["FLOOR_1", "FLOOR_2", "FLOOR_3", "FLOOR_4", "ROOFTOP"],
-    lobby: (index) => ({ floor: "FLOOR_1", x: 860 + (index % 6) * 80, y: 760 }),
+    lobby: (index) => ({ floor: "FLOOR_1", x: 860 + (index % 6) * 80, y: 760 + Math.floor(index / 6) * 60 }),
     spawns: START_SPAWNS,
     deduction: "deduction",
   },

@@ -96,6 +96,13 @@ export function hasPlantedBomb(ledger: BombLedger, ownerId: string): boolean {
     || ledger.dryIce.some((ice) => ice.ownerId === ownerId);
 }
 
+/** 리모컨(원격폭탄 아이템)을 버리거나 넘긴 사람의 폭탄은 해제한다. 해제된 주인들을 돌려준다. */
+export function disarmDroppedRemotes(state: GameState, ledger: BombLedger): string[] {
+  const dropped = [...ledger.remote.keys()].filter((id) => !state.players.get(id)?.inventory.some((slot) => slot.itemId === "remote_bomb"));
+  for (const id of dropped) ledger.remote.delete(id);
+  return dropped;
+}
+
 export function forgetBombOwner(ledger: BombLedger, ownerId: string): void {
   ledger.remote.delete(ownerId);
 }

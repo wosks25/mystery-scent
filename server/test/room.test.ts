@@ -5,6 +5,7 @@ import { Server, matchMaker } from "colyseus";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { makeRoomCode } from "@mystery/shared";
 import { GameRoom, RECONNECT_GRACE_SEC } from "../src/rooms/GameRoom";
+import { give, insideRoom } from "./helpers";
 
 /** 실제 서버를 띄우고 SDK 로 접속하는 통합 테스트 */
 const PORT = 21000 + Math.floor(Math.random() * 20000);
@@ -211,4 +212,61 @@ test("재접속이 끝나기 전에 또 끊겨도 자리를 지킨다", async ()
   assert.equal(local.state.phase, "PLAYING");
   await back.leave();
   await closeAll([seats[0]!, seats[2]!]);
+});
+
+test("로비에서 묻은 흙·먼지는 게임을 시작할 때 지워진다", async () => {
+  const { seats, local } = await openRoom(2);
+  const me = local.state.players.get(seats[1]!.room.sessionId)!;
+  me.floor = "OUTDOOR";
+  await until(() => me.hasMud, "흙 묻기");
+  me.floor = "FLOOR_1";
+  me.hasDust = true;
+  let atStart: boolean[] | null = null;
+  const lock = local.lock.bind(local);
+  // 시작 처리가 끝나는 순간의 상태를 본다 (야외에서 시작하면 바로 다시 묻는 것이 정상)
+  local.lock = () => {
+    atStart = [me.hasMud, me.hasDust];
+    return lock();
+  };
+  seats[0]!.room.send("start");
+  await until(() => atStart !== null, "시작");
+  assert.deepEqual(atStart, [false, false]);
+  await closeAll(seats);
+});
+
+test("누가 나간 뒤 들어온 사람은 남은 사람과 색도 자리도 겹치지 않는다", async () => {
+  const { seats, local } = await openRoom(3);
+  await seats[0]!.room.leave();
+  await until(() => local.state.players.size === 2, "퇴장");
+  const late = await new Client(`http://127.0.0.1:${PORT}`).join("game", { code: local.state.roomCode, nickname: "늦은이" });
+  await until(() => local.state.players.size === 3, "입장");
+  const all = [...local.state.players.values()];
+  assert.equal(new Set(all.map((p) => p.color)).size, 3);
+  assert.equal(new Set(all.map((p) => `${p.x},${p.y}`)).size, 3);
+  await late.leave();
+  await closeAll(seats.slice(1));
+});
+
+test("원격폭탄 리모컨을 버리면 폭탄이 해제되고 방 경고가 사라진다", async () => {
+  const { seats, local } = await openRoom(3);
+  seats[0]!.room.send("start");
+  await until(() => seats.some((s) => s.got.some((m) => m.type === "identity" && m.data.isKiller)), "역할 통보", 6000);
+  const killer = seats.find((s) => s.got.some((m) => m.type === "identity" && m.data.isKiller))!;
+  const me = local.state.players.get(killer.room.sessionId)!;
+  Object.assign(me, { floor: "FLOOR_1" }, insideRoom("FLOOR_1"));
+  me.inventory.clear();
+  const slot = give(me, "remote_bomb");
+  killer.room.send("useItem", { slotUid: slot.uid, targetType: "none", targetId: "" });
+  await until(() => local.state.bombRooms.size === 1, "설치");
+  await wait(150);
+  assert.equal(local.state.bombRooms.size, 1, "리모컨을 들고 있으면 그대로다");
+  const bin = [...local.state.trashBins.values()].find((b) => b.floor === "FLOOR_1")!;
+  me.x = bin.x;
+  me.y = bin.y;
+  killer.got.length = 0;
+  killer.room.send("trashDrop", { binId: bin.id, slotUid: slot.uid });
+  await until(() => me.inventory.length === 0, "버리기");
+  await until(() => local.state.bombRooms.size === 0, "경고 해제", 1500);
+  await until(() => killer.got.some((m) => m.type === "myBomb" && m.data.bomb === null), "살인마에게 알림", 1500);
+  await closeAll(seats);
 });

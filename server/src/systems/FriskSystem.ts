@@ -55,6 +55,13 @@ export function replyCoop(ctx: RoomContext, target: PlayerState, accept: unknown
   const police = ctx.state.players.get(req.policeId);
   const slot = police?.inventory.find((item) => item.uid === req.slotUid && item.itemId === "frisk");
   if (!police || !police.isAlive || !slot) return result("협조요청이 취소되었습니다.");
+  // 요청한 뒤 상대가 죽거나 둘이 멀어졌으면 수색할 수 없다 (일반 몸수색과 같은 조건)
+  const reach = reachPlayer(ctx, police, target.sessionId);
+  if (accept === true && typeof reach === "string") {
+    return result("경찰과 떨어져 있어 협조요청이 취소되었습니다.", [
+      { to: police.sessionId, type: "notice", payload: { text: `${displayName(target)}님에게 닿지 않아 몸수색 협조요청이 취소되었습니다. 도구는 그대로 남아 있습니다.` } },
+    ]);
+  }
   if (accept !== true) {
     return result("협조요청을 거절했습니다.", [
       { to: police.sessionId, type: "notice", payload: { text: `${displayName(target)}님이 몸수색 협조요청을 거절했습니다.` } },

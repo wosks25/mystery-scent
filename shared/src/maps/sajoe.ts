@@ -311,5 +311,5 @@ export const SAJOE_SPAWNS: SpawnPoint[] = [
 ];
 
 export function sajoeLobbySpot(index: number): SpawnPoint {
-  return { floor: "S_F1", x: 860 + (index % 6) * 80, y: 760 };
+  return { floor: "S_F1", x: 860 + (index % 6) * 80, y: 760 + Math.floor(index / 6) * 60 };
 }

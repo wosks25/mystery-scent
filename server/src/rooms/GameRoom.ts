@@ -4,7 +4,6 @@ import {
   NPCS,
   isMapId,
   MAX_PLAYERS,
-  PLAYER_COLORS,
   drawSpawns,
   isPlayerKillMode,
   killModeLabel,
@@ -21,12 +20,13 @@ import { Room, type Client } from "colyseus";
 import { GameState, NpcState, PlayerState } from "../schema/GameState";
 import { dispatchItemUse, inspectCorpseBasic } from "../systems/ActionSystem";
 import { stepBloodPuddles } from "../systems/BloodSystem";
-import { createBombLedger, forgetBombOwner, myBombView } from "../systems/BombSystem";
+import { createBombLedger, disarmDroppedRemotes, forgetBombOwner, myBombView } from "../systems/BombSystem";
 import { WHISPER_RANGE, canReceive, channelFor, parseChatText } from "../systems/ChatSystem";
 import { forgetClues } from "../systems/CorpseSystem";
 import { initDoors, moveBlockers, openDoorsNear, sightBlockers, stepAutoDoors } from "../systems/DoorSystem";
 import { useBreaker, useFuse, useSink, useWasher } from "../systems/FacilitySystem";
 import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
+import { freeColor, freeLobbySpot } from "../systems/LobbySystem";
 import { stepRadar } from "../systems/RadarSystem";
 import { startCctv, stepCctv, type CctvWatchers } from "../systems/CctvSystem";
 import { createFootprintLog, footprintsToSend, stepFootprints, type FootprintLog } from "../systems/FootprintSystem";
@@ -238,14 +238,14 @@ export class GameRoom extends Room<{ state: GameState }> {
   onJoin(client: Client, options: JoinOptions) {
     if (this.state.phase !== "LOBBY") throw new Error("이미 시작된 방입니다.");
     if (this.kicked.has(sanitizeNickname(options.nickname))) throw new Error("방장이 내보낸 이름으로는 이 방에 다시 들어올 수 없습니다.");
-    const spot = lobbySpot(this.state.players.size, this.mapId());
+    const spot = freeLobbySpot(this.state.players.values(), this.mapId());
     const player = new PlayerState();
     player.sessionId = client.sessionId;
     player.nickname = sanitizeNickname(options.nickname);
     player.floor = spot.floor;
     player.x = spot.x;
     player.y = spot.y;
-    player.color = PLAYER_COLORS[this.state.players.size % PLAYER_COLORS.length];
+    player.color = freeColor(this.state.players.values());
     player.isAlive = true;
     player.isHost = this.hostId === null;
     if (player.isHost) this.hostId = client.sessionId;
@@ -348,6 +348,10 @@ export class GameRoom extends Room<{ state: GameState }> {
       if (note.cue) this.sockets.get(note.sessionId)?.send("sfx", { cue: note.cue });
     }
     for (const alert of stepHazards({ state: this.state, now, poisons: ctx.poisons, bombs: ctx.bombs })) this.broadcastSound(alert);
+    for (const id of disarmDroppedRemotes(this.state, ctx.bombs)) {
+      this.sockets.get(id)?.send("myBomb", { bomb: null });
+      this.sockets.get(id)?.send("notice", { text: "리모컨이 가방에 없어 설치한 원격폭탄이 해제되었습니다." });
+    }
     syncBombRooms(this.state, ctx.bombs);
     for (const note of stepBloodPuddles(this.state.players.values(), this.state.corpses.values(), ctx.hadBloodEver, ctx.bloodGrace, now)) {
       this.sockets.get(note.sessionId)?.send("notice", { text: note.text });
@@ -615,6 +619,9 @@ export class GameRoom extends Room<{ state: GameState }> {
       player.gender = profile.gender;
       player.job = profile.job;
       player.profileReady = true;
+      // 로비에서 돌아다니다 묻은 것은 단서가 되지 않게 지운다
+      player.hasMud = false;
+      player.hasDust = false;
       grantStartingItems(player);
     }
     // 기획 1-1: 도구 지급·프로필 배정 후 "잠시 뒤" 살인마를 정해 본인에게만 통보

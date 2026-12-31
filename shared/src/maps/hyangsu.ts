@@ -268,5 +268,5 @@ export const HYANGSU_SPAWNS: SpawnPoint[] = [
 ];
 
 export function hyangsuLobbySpot(index: number): SpawnPoint {
-  return { floor: "H_F1", x: 860 + (index % 6) * 80, y: 760 };
+  return { floor: "H_F1", x: 860 + (index % 6) * 80, y: 760 + Math.floor(index / 6) * 60 };
 }
