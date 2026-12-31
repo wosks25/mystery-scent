@@ -1,8 +1,9 @@
 """
 추리게임: 향수 — 효과음 생성기 (외부 음원 없이 수식으로 합성)
-실행: python tools/gen_sounds.py   (numpy, scipy 필요)
+실행: python tools/gen_sounds.py [이름 ...]   (numpy, scipy 필요. 이름을 주면 그 소리만 다시 만든다)
 출력: client/public/assets/sfx_<이름>.wav (22.05kHz, 16bit, 모노)
 """
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -76,12 +77,11 @@ def reverb(x, size=0.25, wet=0.35, _unused=None):
     return out * (1 - wet) + tail * wet * 2
 
 
-# tools/import_sfx.py 가 녹음 소리로 대신하는 이름 (여기서는 만들지 않는다)
-IMPORTED = {"gunshot", "blood"}
+ONLY = set(sys.argv[1:])
 
 
 def save(name, x, gain=0.9):
-    if name in IMPORTED:
+    if ONLY and name not in ONLY:
         return
     x = x / (np.max(np.abs(x)) + 1e-9) * gain
     fade = min(len(x), int(SR * 0.01))
@@ -117,12 +117,6 @@ thud += lp(noise(0.4), 500) * env(len(tt), 0.001, 0.04) * 0.8
 latch = hp(noise(0.03), 1800) * env(int(SR * 0.03), 0.0005, 0.006)
 save("door_close", reverb(mix(thud, at(latch, 0.05, 0.4)), 0.12, 0.2), 0.75)
 
-# ───── 총성: 날카로운 파열 + 낮은 붐 + 복도 울림 ─────
-crack = hp(noise(0.08), 900) * env(int(SR * 0.08), 0.0003, 0.012)
-tt = t(0.35)
-boom = (np.sin(2 * np.pi * 60 * tt) + lp(noise(0.35), 300)) * env(len(tt), 0.001, 0.07)
-save("gunshot", reverb(mix(crack * 1.4, boom), 0.45, 0.35), 0.95)
-
 # ───── 폭발: 크게 터진 뒤 긴 저음 우르릉 ─────
 tt = t(2.4)
 rumble = lp(noise(2.4), 160, 3) * env(len(tt), 0.01, 0.7) * 3
@@ -152,5 +146,29 @@ tt = t(0.9)
 bell = lambda f: (np.sin(2 * np.pi * f * tt) + 0.3 * np.sin(2 * np.pi * 2.76 * f * tt)) * env(len(tt), 0.003, 0.35)
 second = bell(784)[: int(SR * 0.7)] * np.linspace(1, 0, int(SR * 0.7)) ** 0.5
 save("elevator", mix(bell(988) * np.linspace(1, 0, len(tt)) ** 0.5, at(second, 0.28, 0.98)), 0.6)
+
+
+# ───── 피: 둔탁한 타격 + 질척하게 터지는 소리 + 흩어지는 방울 ─────
+def blood():
+    r = np.random.default_rng(23)  # 다른 소리와 난수를 나눠 쓰지 않는다
+    dur = 0.6
+    tt = t(dur)
+    # 몸에 부딪히는 낮은 쿵: 음높이가 빠르게 떨어진다
+    thump = np.sin(2 * np.pi * np.cumsum(55 + 90 * np.exp(-tt / 0.03)) / SR) * env(len(tt), 0.002, 0.06)
+    # 젖은 파열음: 밝은 잡음에서 어두운 잡음으로 넘어가며 잘게 떨린다
+    raw = r.uniform(-1, 1, len(tt))
+    flutter = 0.55 + 0.45 * np.interp(tt, np.linspace(0, dur, 40), r.random(40))
+    splat = (bp(raw, 1200, 7000) * env(len(tt), 0.003, 0.05) * 1.3 + bp(raw, 250, 1300) * env(len(tt), 0.008, 0.13) * 1.8) * flutter
+    # 방울: 음높이가 살짝 올라가는 짧은 물소리
+    drops = np.zeros(len(tt))
+    for _ in range(16):
+        d = np.arange(int(SR * r.uniform(0.012, 0.035))) / SR
+        f = r.uniform(380, 1500)
+        drop = np.sin(2 * np.pi * f * (d + 9 * d * d)) * np.exp(-d / 0.008) * np.clip(d / 0.001, 0, 1)
+        drops += at(drop * r.uniform(0.2, 0.7), 0.05 + 0.4 * r.random() ** 1.6, dur)
+    return np.tanh(mix(thump * 1.1, splat * 1.9, drops * 0.6) * 1.8)  # 살짝 눌러 작은 스피커에서도 들리게
+
+
+save("blood", blood(), 0.5)
 
 print("sounds ->", OUT)

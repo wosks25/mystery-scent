@@ -38,9 +38,8 @@
 
 | 파일 | 출처 | 만든 도구 | 상태 |
 | --- | --- | --- | --- |
-| `assets/sfx_gunshot.wav` | 서비스가 끝난 게임 '와쳐의 시드'의 소리 `gun01.ogg`. 지금 게임에서는 쓰지 않음 | `tools/import_sfx.py` | ⚠️ 남의 게임 소리. 서비스가 끝나도 저작권은 남는다. 교체 필요 |
-| `assets/sfx_blood.wav` | 서비스가 끝난 게임 '와쳐의 시드'의 소리 `blood.ogg` | `tools/import_sfx.py` | ⚠️ 위와 같음. **게임에서 쓰는 중** |
-| `assets/sfx_footstep_*` | '향수 효과음 팩 v4': 스타크래프트 유즈맵의 음성 파일을 참고해 AI 로 새로 만듦 | AI (도구 이름 기록 없음) | ⚠️ 원본과 얼마나 비슷한지, 원본을 AI 에 직접 넣어 변환했는지 확인 필요 |
+| `assets/sfx_blood.wav` | 코드로 합성 (2026-12-31 받아 온 녹음을 대신해 새로 만듦) | `tools/gen_sounds.py` | ✅ |
+| `assets/sfx_footstep_*` | '향수 효과음 팩 v4': 스타크래프트 유즈맵의 음성 파일을 AI 에 직접 넣어 변환 | AI (도구 이름 기록 없음) | ⚠️ 원본 소리의 권리가 남을 수 있음. 교체 권장. **게임에서 쓰는 중** |
 | `assets/sfx_door_wood_*` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
 | `assets/sfx_gun_*` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
 | `assets/sfx_explosion_bomb.wav` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
@@ -58,6 +57,7 @@
 ## 그 밖
 
 - 2026-12-31 까지 쓰던 구매 팩 'Modern House Tile Set - With a horror twist'(ManicPixelDreamGirl)와 같은 제작자의 캐릭터 그림은 모두 지웠다. 원본 재배포가 금지된 팩이라 다시 넣지 않는다. 예전 커밋에는 아직 남아 있다.
+- 서비스가 끝난 게임 '와쳐의 시드'에서 가져온 소리 `gun01.ogg`·`blood.ogg` 도 2026-12-31 에 지웠다. 예전 커밋에는 남아 있다.
 - `client/public/manifest.webmanifest`: 앱 이름·아이콘 설정 파일. 직접 작성.
 - 그림·소리 파일 대부분에 든 콘텐츠 증명(C2PA)은 "Claude 가 전달한 파일이며 원래 출처는 알 수 없음"이라는 뜻이다. 원작자나 이용 허락의 증거가 아니다.
 - `art/sprites/hoodie_man-gen/`: Gemini 캐릭터 생성 시도 기록. 3번 모두 결제 오류(402)로 실패해 게임에 쓰이지 않는다.

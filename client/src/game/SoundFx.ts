@@ -4,7 +4,7 @@ import type Phaser from "phaser";
 /**
  * 효과음 (client/public/assets/sfx_<파일>.wav).
  * 소리 하나(그룹)에 파일이 여러 개면 날 때마다 무작위로 고른다.
- * 향수 효과음 팩 v4: 발소리·문·총성·폭발·비명. 녹음 소리(피)는 tools/import_sfx.py, 엘리베이터는 tools/gen_sounds.py.
+ * 향수 효과음 팩 v4: 발소리·문·총성·폭발·비명. 피·엘리베이터는 tools/gen_sounds.py.
  */
 export const SFX_GROUPS = {
   step: ["footstep_01"],
