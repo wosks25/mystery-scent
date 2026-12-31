@@ -57,5 +57,5 @@
 - [x] 구매한 호러 팩 그림을 모두 새로 그려 교체: 가구 18종·엘리베이터 문 (`tools/gen_house.py` → `client/public/assets/house/`), 바닥 7종 (`tools/gen_pixelcore_tiles.mjs`)
 - [x] 와쳐의 시드 소리 제거: 피 소리는 새로 합성(`tools/gen_sounds.py`), 안 쓰는 총소리 파일 삭제
 - [x] 효과음 팩 v4 교체: 발소리·문·총·폭발·빈 총·줍기·조사·물 14개를 새로 합성(`tools/gen_sounds.py`)
-- [ ] 비명 2개(`sfx_scream_female`, `sfx_scream_male`) 교체: 직접 녹음하거나 상업 이용이 되는 녹음으로
+- [x] 비명 2개도 새로 합성해 교체 (효과음 팩 v4 는 게임에서 모두 빠짐)
 - [x] 바닥·벽·물·나무·분수 그림 교체 (`tools/gen_pixelcore_tiles.mjs` → `client/public/assets/pc/`)

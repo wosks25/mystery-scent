@@ -354,4 +354,23 @@ def wash():
 
 save_loud("water_wash", wash(), 0.15)
 
+
+def victim(name, base, peak, formants, dur=1.5):
+    """비명: 성대 톱니파를 모음 '아' 공명으로 거르고, 음높이를 끌어올렸다 떨어뜨리며 목이 갈라지게 한다"""
+    r = seeded(name)
+    tt = t(dur)
+    k = tt / dur
+    f0 = np.interp(k, [0, 0.1, 0.35, 0.65, 1], [base, peak * 0.9, peak, peak * 0.88, base * 0.8])
+    f0 = f0 * (1 + np.interp(tt, np.linspace(0, dur, 60), r.normal(0, 0.018, 60)) + 0.02 * np.sin(2 * np.pi * 6.2 * tt) * k)
+    src = (np.cumsum(f0) / SR % 1) * -2 + 1
+    rough = 1 - 0.45 * np.clip((k - 0.3) * 2, 0, 1) * (np.sin(2 * np.pi * np.cumsum(f0 / 2) / SR) > 0)
+    src = src * rough + hiss(r, dur) * (0.25 + 0.3 * k)
+    v = sum(bp(src, c * 0.9, c * 1.1) * g for c, g in formants)
+    v = np.tanh(v / np.abs(v).max() * 2.2) * np.clip(tt / 0.05, 0, 1) * np.clip((dur - tt) / 0.4, 0, 1) ** 1.5
+    return room(v, r, 0.9, 0.25, 4500)
+
+
+save_loud("scream_female", victim("scream_female", 620, 1150, ((1050, 1), (1700, 0.8), (3000, 0.7), (4100, 0.35))), 0.17)
+save_loud("scream_male", victim("scream_male", 300, 560, ((800, 1), (1300, 0.8), (2600, 0.5), (3500, 0.25))), 0.17)
+
 print("sounds ->", OUT)
