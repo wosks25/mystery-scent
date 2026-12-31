@@ -32,6 +32,7 @@ import {
 import { SoundCompass } from "./SoundCompass";
 import Phaser from "phaser";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
+import { serverNow } from "../bridge/serverClock";
 import { ActorSprite } from "./ActorSprite";
 import { LocalPrediction } from "./Prediction";
 import { SceneFx } from "./SceneFx";
@@ -249,7 +250,7 @@ export class MainScene extends Phaser.Scene {
     if (!this.fx || !this.drawnFloor) return;
     const floor = this.drawnFloor as FloorId;
     const me = this.me;
-    const now = Date.now();
+    const now = serverNow();
     const alive = Boolean(me && me.isAlive && this.prediction.floor === floor && !this.spectateId);
     const flashlight = alive && this.flashlightUntil > now;
     this.fx.update({
@@ -372,7 +373,7 @@ export class MainScene extends Phaser.Scene {
     this.updateVision(me);
 
     this.syncScorches(view, floor, me);
-    this.fx?.syncColds(view.colds, floor, Date.now());
+    this.fx?.syncColds(view.colds, floor, serverNow());
     this.syncBombRooms(view, floor);
     this.syncProps(view, floor);
     this.syncCorpses(view, floor);
@@ -383,7 +384,7 @@ export class MainScene extends Phaser.Scene {
 
   private updateVision(me: RoomView["players"][number] | undefined) {
     const limited = Boolean(me && me.isAlive);
-    const now = Date.now();
+    const now = serverNow();
     // 정전: 실내 1~4층만 어두워진다. 살인마는 영향 없음, 손전등 사용 중에도 정상 시야.
     const dark = Boolean(me && this.blackout && BLACKOUT_FLOORS.includes(me.floor) && !this.isKiller && this.flashlightUntil <= now);
     const radius = dark ? BLACKOUT_VISION_RADIUS : VISION_RADIUS;
@@ -501,7 +502,7 @@ export class MainScene extends Phaser.Scene {
 
   /** 폭발로 그을린 방. 방금 터졌고 내가 그 방 안이나 가까이 있으면 화면이 흔들린다. */
   private syncScorches(view: RoomView, floor: FloorId, me: RoomView["players"][number] | undefined) {
-    const fresh = this.scorchLayer?.sync(view.scorches, floor, Date.now()) ?? [];
+    const fresh = this.scorchLayer?.sync(view.scorches, floor, serverNow()) ?? [];
     for (const room of fresh) this.fx?.onExplosion(room.x + room.w / 2, room.y + room.h / 2);
     if (!me) return;
     for (const room of fresh) {
@@ -559,7 +560,7 @@ export class MainScene extends Phaser.Scene {
         label = this.add.text(0, 0, "", { fontFamily: "sans-serif", fontSize: "22px", fontStyle: "bold", color: "#ffffff", backgroundColor: "#be123cdd", padding: { x: 8, y: 4 } }).setOrigin(0.5).setDepth(22);
         this.bombRoomLabels.push(label);
       }
-      const left = b.detonateAt > 0 ? ` ${Math.max(0, Math.ceil((b.detonateAt - Date.now()) / 1000))}초` : "";
+      const left = b.detonateAt > 0 ? ` ${Math.max(0, Math.ceil((b.detonateAt - serverNow()) / 1000))}초` : "";
       label.setText(`⚠ 폭탄${left}`).setPosition(b.x + b.w / 2, b.y + b.h / 2).setAlpha(0.7 + 0.3 * pulse);
     });
   }
@@ -703,11 +704,11 @@ export class MainScene extends Phaser.Scene {
       actor.setLook(playerLook(view.players, player.sessionId, player.gender, player.ageBand));
       actor.setBloody(player.isAlive && (mine ? player.hasBlood : player.bloody));
       actor.setStunned(player.isAlive && (player.stunned || (mine && performance.now() < this.frozenUntil)));
-      actor.setAlpha(!player.isAlive ? 0.45 : mine && this.stealthUntil > Date.now() ? 0.5 : 1);
+      actor.setAlpha(!player.isAlive ? 0.45 : mine && this.stealthUntil > serverNow() ? 0.5 : 1);
       actor.setMine(mine);
       actor.setSelected(this.selected?.type === "player" && this.selected.id === player.sessionId);
       const caption = player.profileReady ? `${player.nickname}\n${player.characterName}` : player.nickname;
-      actor.setText(player.isAlive ? caption : `${caption}\n(유령)`);
+      actor.setText(`${caption}${player.isAlive ? "" : "\n(유령)"}${player.connected ? "" : "\n(연결 끊김)"}`);
       if (this.spectateId ? player.sessionId === this.spectateId : mine) this.follow(actor.container);
     }
     for (const npc of view.npcs) {

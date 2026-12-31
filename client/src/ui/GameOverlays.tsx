@@ -13,19 +13,20 @@ import {
   type SurveillanceMessage,
 } from "@mystery/shared";
 import { eventBus } from "../bridge/EventBus";
+import { serverNow } from "../bridge/serverClock";
 
 /**
  * 0.25초마다 다시 그려 남은 시간을 갱신한다.
  * 타이머가 멈춘 뒤(active=false)에도 마지막 값에 갇히지 않도록 항상 실제 현재 시각 이상을 돌려준다.
  */
 export function useNow(active: boolean): number {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow());
   useEffect(() => {
     if (!active) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    const timer = window.setInterval(() => setNow(serverNow()), 250);
     return () => window.clearInterval(timer);
   }, [active]);
-  return Math.max(now, Date.now());
+  return Math.max(now, serverNow());
 }
 
 function secondsLeft(until: number, now: number): number {

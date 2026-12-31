@@ -38,6 +38,8 @@ export const PlayerState = schema({
   farmingUntil: t.number().default(0).view(OWNER_TAG),
   isAlive: t.boolean().default(true),
   isHost: t.boolean().default(false),
+  /** 접속 중인지. 끊기면 false 가 되고 30초 안에 돌아오지 않으면 나간 것으로 처리한다 */
+  connected: t.boolean().default(true),
   characterName: t.string().default(""),
   age: t.number().default(0).view(OWNER_TAG),
   /** 겉모습용 나이대 (공개): -1 로비, 0=26세 이하, 1=27~36, 2=37~46, 3=47세 이상 */

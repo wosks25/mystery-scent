@@ -36,12 +36,12 @@ import { syncBombRooms } from "../systems/BombSystem";
 import { isSprinting, stepSprint, useJobSkill, type JobSkillState } from "../systems/JobSkillSystem";
 import { stepWitness, talkToNpc, type WitnessLog } from "../systems/NpcWitnessSystem";
 import { passiveBodyCheck } from "../systems/InvestigationSystem";
-import { giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
+import { forfeitBlock, giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
 import { replyCoop } from "../systems/FriskSystem";
 import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
 import { applyClientPosition, warpPlayer, type MoveBudget } from "../systems/PositionSystem";
 import { registerSelf, updateViews } from "../systems/VisionSystem";
-import { NO_KILL_LIMIT_MS, callDeduction, castVote, checkWin, finish, killWinDeathsFor, totalDeaths } from "../systems/PhaseSystem";
+import { NO_KILL_LIMIT_MS, callDeduction, castVote, checkWin, finish, killWinDeathsFor } from "../systems/PhaseSystem";
 import { pickKillerIndex, assignProfiles } from "../systems/ProfileSystem";
 import type { ActionResult, RoomContext } from "../systems/RoomContext";
 import { playersNearElevator, stepSimulation } from "../systems/SimulationSystem";
@@ -49,7 +49,11 @@ import { applyClientTravel, elevatorLanding, type Ride } from "../systems/Travel
 import { formatAlert, stepHazards } from "../systems/HazardSystem";
 import { stepIce } from "../systems/IceFuseSystem";
 import type { SoundAlert } from "../systems/WeaponSystem";
+import { RateLimiter } from "../systems/RateLimitSystem";
+import { KICK_CODE, Mailbox, RECONNECT_GRACE_SEC, deservesGrace, privateSnapshot } from "../systems/ReconnectSystem";
 import { releaseCode, reserveCode } from "./roomCodes";
+
+export { RECONNECT_GRACE_SEC };
 
 /** 프로필·도구 지급 뒤 살인마를 통보하기까지의 지연 */
 const KILLER_REVEAL_DELAY_MS = 3000;
@@ -70,7 +74,14 @@ export class GameRoom extends Room<{ state: GameState }> {
   maxClients = MAX_PLAYERS;
 
   private hostId: string | null = null;
-  private readonly sockets = new Map<string, Client>();
+  /** 접속 중이면 소켓, 끊겨서 기다리는 중이면 우편함 */
+  private readonly sockets = new Map<string, { send: (type: string, payload?: unknown) => void }>();
+  /** 끊긴 사람 → 유예를 바로 끝내는 함수 */
+  private readonly dropped = new Map<string, () => void>();
+  private readonly limiter = new RateLimiter();
+  reconnectGraceSec = RECONNECT_GRACE_SEC;
+  /** 악의적 폭주를 끊는 한도. 평소 도배는 RateLimitSystem 이 메시지만 버린다. */
+  maxMessagesPerSecond = 400;
   /** 플레이어별 이동 예산 (클라이언트 위치 검증용) */
   private readonly moveBudgets = new Map<string, MoveBudget>();
   private readonly rides = new Map<string, Ride>();
@@ -110,6 +121,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.state = state;
     this.ctx = {
       state,
+      startPlayers: 0,
       killers: new Map(),
       hadBloodEver: new Set(),
       bloodGrace: new Map(),
@@ -134,36 +146,36 @@ export class GameRoom extends Room<{ state: GameState }> {
     };
     this.resetWorld();
 
-    this.onMessage("pos", (c, m: Msg) => this.handlePosition(c, m));
-    this.onMessage("setMap", (c, m: Msg) => this.handleSetMap(c, m?.mapId));
-    this.onMessage("setKillMode", (c, m: Msg) => this.handleSetKillMode(c, m?.mode));
-    this.onMessage("start", (c) => this.handleStart(c));
-    this.onMessage("chat", (c, m: Msg) => this.handleChat(c, m?.text, (m as { whisper?: unknown } | null)?.whisper === true));
+    this.on("pos", (c, m: Msg) => this.handlePosition(c, m));
+    this.on("setMap", (c, m: Msg) => this.handleSetMap(c, m?.mapId));
+    this.on("setKillMode", (c, m: Msg) => this.handleSetKillMode(c, m?.mode));
+    this.on("start", (c) => this.handleStart(c));
+    this.on("chat", (c, m: Msg) => this.handleChat(c, m?.text, (m as { whisper?: unknown } | null)?.whisper === true));
     // 살인마 지도: 열면 NPC 실시간 위치를 받는다 (살인마인지는 stepRadar가 확인)
-    this.onMessage("radar", (c, m: Msg) => {
+    this.on("radar", (c, m: Msg) => {
       if ((m as { on?: unknown } | null)?.on === true) this.radarWatchers.add(c.sessionId);
       else this.radarWatchers.delete(c.sessionId);
     });
-    this.onMessage("rename", (c, m: Msg) => this.handleRename(c, m?.nickname));
-    this.onMessage("debugSetAlive", (c, m: Msg) => this.handleDebugAlive(c, m?.alive));
-    this.onMessage("travel", (c, m: Msg) => this.handleTravel(c, m?.portalId, m?.destFloor));
-    this.onMessage("farm", (c, m: Msg) => this.handleFarm(c, m?.spotId));
-    this.onMessage("trashDrop", (c, m: Msg) => this.handleTrash(c, "drop", m?.binId, m?.slotUid));
-    this.onMessage("trashTake", (c, m: Msg) => this.handleTrash(c, "take", m?.binId, m?.slotUid));
-    this.onMessage("useItem", (c, m: Msg) => this.withPlayer(c, (p) => {
+    this.on("rename", (c, m: Msg) => this.handleRename(c, m?.nickname));
+    this.on("debugSetAlive", (c, m: Msg) => this.handleDebugAlive(c, m?.alive));
+    this.on("travel", (c, m: Msg) => this.handleTravel(c, m?.portalId, m?.destFloor));
+    this.on("farm", (c, m: Msg) => this.handleFarm(c, m?.spotId));
+    this.on("trashDrop", (c, m: Msg) => this.handleTrash(c, "drop", m?.binId, m?.slotUid));
+    this.on("trashTake", (c, m: Msg) => this.handleTrash(c, "take", m?.binId, m?.slotUid));
+    this.on("useItem", (c, m: Msg) => this.withPlayer(c, (p) => {
       if (typeof m?.slotUid !== "string") return null;
       const res = dispatchItemUse({ ctx: this.ctx, player: p, slotUid: m.slotUid, targetType: m.targetType, targetId: m.targetId, now: Date.now() });
       c.send("myBomb", myBombView(this.ctx.bombs, c.sessionId));
       return res;
     }));
-    this.onMessage("inspectCorpse", (c, m: Msg) => this.withPlayer(c, (p) => (typeof m?.corpseId === "string" ? inspectCorpseBasic(this.ctx, p, m.corpseId) : null)));
-    this.onMessage("wash", (c) => this.withPlayer(c, (p) => useWasher(this.ctx, p, Date.now())));
-    this.onMessage("fuse", (c) => this.withPlayer(c, (p) => useFuse(this.ctx, p, Date.now())));
-    this.onMessage("breaker", (c) => this.withPlayer(c, (p) => useBreaker(this.ctx, p)));
-    this.onMessage("sink", (c) => this.withPlayer(c, (p) => useSink(this.ctx, p)));
-    this.onMessage("give", (c, m: Msg) => this.withPlayer(c, (p) => giveItem(this.ctx, p, m?.targetId, m?.slotUid, Date.now())));
+    this.on("inspectCorpse", (c, m: Msg) => this.withPlayer(c, (p) => (typeof m?.corpseId === "string" ? inspectCorpseBasic(this.ctx, p, m.corpseId) : null)));
+    this.on("wash", (c) => this.withPlayer(c, (p) => useWasher(this.ctx, p, Date.now())));
+    this.on("fuse", (c) => this.withPlayer(c, (p) => useFuse(this.ctx, p, Date.now())));
+    this.on("breaker", (c) => this.withPlayer(c, (p) => useBreaker(this.ctx, p)));
+    this.on("sink", (c) => this.withPlayer(c, (p) => useSink(this.ctx, p)));
+    this.on("give", (c, m: Msg) => this.withPlayer(c, (p) => giveItem(this.ctx, p, m?.targetId, m?.slotUid, Date.now())));
     // CCTV: { floor } 으로 보기 시작·층 바꾸기, { off: true } 로 끄기
-    this.onMessage("cctv", (c, m: Msg) => {
+    this.on("cctv", (c, m: Msg) => {
       const msg = m as { floor?: unknown; off?: unknown } | null;
       if (msg?.off === true) {
         this.cctvWatchers.delete(c.sessionId);
@@ -176,32 +188,49 @@ export class GameRoom extends Room<{ state: GameState }> {
       });
     });
     // 방장: 로비에서 사람 내보내기. 같은 닉네임은 이 방에 다시 못 들어온다.
-    this.onMessage("kick", (c, m: Msg) => {
+    this.on("kick", (c, m: Msg) => {
       const host = this.state.players.get(c.sessionId);
       const targetId = (m as { sessionId?: unknown } | null)?.sessionId;
       if (!host?.isHost || this.state.phase !== "LOBBY" || typeof targetId !== "string" || targetId === c.sessionId) return;
       const target = this.state.players.get(targetId);
-      const socket = this.sockets.get(targetId);
-      if (!target || !socket) return;
+      if (!target) return;
       this.kicked.add(target.nickname);
-      socket.send("notice", { text: "방장이 방에서 내보냈습니다." });
+      this.sockets.get(targetId)?.send("notice", { text: "방장이 방에서 내보냈습니다." });
       this.sendSystem(`${target.nickname}님이 방에서 나갔습니다 (방장이 내보냄).`);
-      socket.leave(4001);
+      const giveUp = this.dropped.get(targetId);
+      if (giveUp) giveUp();
+      else this.clients.getById(targetId)?.leave(KICK_CODE);
     });
-    this.onMessage("forfeitKiller", (c) => this.withPlayer(c, (p) => this.forfeitKiller(p)));
-    this.onMessage("jobSkill", (c) => this.withPlayer(c, (p) => useJobSkill(this.ctx, this.jobSkill, p, Date.now())));
-    this.onMessage("talkNpc", (c, m: Msg) => this.withPlayer(c, (p) => talkToNpc(this.ctx, this.witnessLog, p, m?.npcId, Date.now())));
-    this.onMessage("bodyCheck", (c, m: Msg) => this.withPlayer(c, (p) => passiveBodyCheck(this.ctx, p, m?.targetId, Date.now())));
-    this.onMessage("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
-    this.onMessage("stealth", (c) => this.withPlayer(c, (p) => toggleStealth(this.ctx, p, Date.now())));
-    this.onMessage("setDeductionMin", (c, m: Msg) => this.handleSetDeductionMin(c, m?.value));
-    this.onMessage("setSoundDirection", (c, m: Msg) => this.handleSetSoundDirection(c, m?.value));
-    this.onMessage("coopReply", (c, m: Msg) => this.withPlayer(c, (p) => replyCoop(this.ctx, p, m?.accept, Date.now())));
-    this.onMessage("callDeduction", (c) => this.withPlayer(c, (p) => callDeduction(this.ctx, p, Date.now())));
-    this.onMessage("vote", (c, m: Msg) => this.withPlayer(c, (p) => castVote(this.ctx, p, m?.targetId, Date.now())));
+    this.on("forfeitKiller", (c) => this.withPlayer(c, (p) => this.forfeitKiller(p)));
+    this.on("jobSkill", (c) => this.withPlayer(c, (p) => useJobSkill(this.ctx, this.jobSkill, p, Date.now())));
+    this.on("talkNpc", (c, m: Msg) => this.withPlayer(c, (p) => talkToNpc(this.ctx, this.witnessLog, p, m?.npcId, Date.now())));
+    this.on("bodyCheck", (c, m: Msg) => this.withPlayer(c, (p) => passiveBodyCheck(this.ctx, p, m?.targetId, Date.now())));
+    this.on("steal", (c, m: Msg) => this.withPlayer(c, (p) => stealItem(this.ctx, p, m?.targetId, Date.now())));
+    this.on("stealth", (c) => this.withPlayer(c, (p) => toggleStealth(this.ctx, p, Date.now())));
+    this.on("setDeductionMin", (c, m: Msg) => this.handleSetDeductionMin(c, m?.value));
+    this.on("setSoundDirection", (c, m: Msg) => this.handleSetSoundDirection(c, m?.value));
+    this.on("coopReply", (c, m: Msg) => this.withPlayer(c, (p) => replyCoop(this.ctx, p, m?.accept, Date.now())));
+    this.on("callDeduction", (c) => this.withPlayer(c, (p) => callDeduction(this.ctx, p, Date.now())));
+    this.on("vote", (c, m: Msg) => this.withPlayer(c, (p) => castVote(this.ctx, p, m?.targetId, Date.now())));
+
+    // 기기 시계가 틀려도 남은 시간이 맞게 보이도록 서버 시각을 알려 준다
+    this.on("clock", (c, m: Msg) => c.send("clock", { sentAt: Number(m?.sentAt), serverAt: Date.now() }));
 
     // 두 번째 인자는 초당 틱 수(20 = 50ms 간격), tick.dt 는 초 단위
     this.setFixedTimestep((tick) => this.tick(tick.dt, Date.now()), 20);
+  }
+
+  /** 메시지 받기: 도배를 거른 뒤 처리한다 */
+  private on(type: string, handler: (client: Client, message: any) => void) {
+    this.onMessage(type, (client: Client, message: unknown) => {
+      const now = Date.now();
+      if (this.limiter.allow(client.sessionId, type, now)) {
+        handler(client, message);
+        return;
+      }
+      if (type === "pos" || type === "clock" || !this.limiter.shouldWarn(client.sessionId, now)) return;
+      client.send("notice", { text: "너무 빨리 보내고 있습니다. 잠시 뒤에 다시 해 주세요." });
+    });
   }
 
   onJoin(client: Client, options: JoinOptions) {
@@ -227,11 +256,41 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.views.set(client.sessionId, view);
   }
 
+  /** 연결이 끊김: 30초 동안 자리를 지킨다. 캐릭터는 그 자리에 서 있다. 시간이 지나면 onLeave 가 불린다. */
+  onDrop(client: Client, code?: number) {
+    const player = this.state.players.get(client.sessionId);
+    if (!player || !deservesGrace(code)) return;
+    const seat = this.allowReconnection(client, this.reconnectGraceSec);
+    seat.catch(() => undefined);
+    this.dropped.set(client.sessionId, () => seat.reject(false));
+    this.sockets.set(client.sessionId, new Mailbox());
+    this.radarWatchers.delete(client.sessionId);
+    this.cctvWatchers.delete(client.sessionId);
+    player.connected = false;
+  }
+
+  onReconnect(client: Client) {
+    const id = client.sessionId;
+    const player = this.state.players.get(id);
+    if (!player) return;
+    const box = this.sockets.get(id);
+    this.dropped.delete(id);
+    this.sockets.set(id, client);
+    this.moveBudgets.delete(id);
+    player.connected = true;
+    // 끊긴 동안 화면에서 움직인 만큼 어긋나지 않게 서버 위치로 맞춘다
+    player.warp += 1;
+    for (const msg of privateSnapshot(this.ctx, id, Date.now())) client.send(msg.type, msg.payload);
+    if (box instanceof Mailbox) box.flush(client);
+  }
+
   onLeave(client: Client) {
+    this.dropped.delete(client.sessionId);
+    this.limiter.forget(client.sessionId);
     this.radarWatchers.delete(client.sessionId);
     this.cctvWatchers.delete(client.sessionId);
     const id = client.sessionId;
-    // 살인마가 나가거나 연결이 끊기면 그 자리에서 시민 승리
+    // 살인마가 나가거나 30초 안에 재접속하지 못하면 그 자리에서 시민 승리
     const inGame = this.state.phase === "PLAYING" || this.state.phase === "DEDUCTION";
     if (inGame && id === this.assignedKiller) {
       // 이름이 결과 화면에 나오도록 지우기 전에 끝낸다 (통보 전 3초 안이면 직접 표시)
@@ -339,10 +398,9 @@ export class GameRoom extends Room<{ state: GameState }> {
    */
   private forfeitKiller(player: PlayerState): string {
     const ctx = this.ctx;
-    if (this.state.phase !== "PLAYING") return "게임 중에만 할 수 있습니다.";
-    if (ctx.killers.get(player.sessionId) !== true) return "살인마만 할 수 있습니다.";
+    const blocked = forfeitBlock(ctx, player);
+    if (blocked) return blocked;
     if (this.forfeitUsed) return "살인마 포기는 한 판에 한 번만 할 수 있습니다.";
-    if (totalDeaths(ctx) > 0 || [...ctx.poisons.values()].some((p) => p.killerId === player.sessionId)) return "첫 살인을 한 뒤에는 포기할 수 없습니다.";
     const others = [...this.state.players.values()].filter((p) => p.isAlive && p.sessionId !== player.sessionId);
     if (others.length < 2) return "다른 생존자가 2명 이상일 때만 포기할 수 있습니다.";
     const recent = (id: string) => this.recentKillers.some((k) => k.sessionId === id || k.nickname === this.state.players.get(id)?.nickname);
@@ -529,6 +587,10 @@ export class GameRoom extends Room<{ state: GameState }> {
       client.send("notice", { text: `${MIN_PLAYERS}명 이상 모여야 시작할 수 있습니다. (정식 인원 4~10명)` });
       return;
     }
+    if ([...this.state.players.values()].some((p) => !p.connected)) {
+      client.send("notice", { text: "연결이 끊긴 사람이 있습니다. 돌아오거나 30초가 지난 뒤 시작해 주세요. (명단의 ✕ 로 바로 내보낼 수 있습니다)" });
+      return;
+    }
     this.resetWorld();
     // 최근 3판 살인마(세션 또는 같은 닉네임)는 1% 확률로만 다시 살인마가 된다
     const recent = (id: string) => this.recentKillers.some((k) => k.sessionId === id || k.nickname === this.state.players.get(id)?.nickname);
@@ -566,6 +628,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.state.phase = "PLAYING";
     this.state.phaseEndsAt = Date.now() + NO_KILL_LIMIT_MS;
     this.state.killWinDeaths = killWinDeathsFor(ids.length);
+    this.ctx.startPlayers = ids.length;
     void this.lock();
     this.sendSystem(`게임이 시작되었습니다. 규칙: ${killModeLabel(this.state.playerKillMode as PlayerKillMode)}`);
   }

@@ -30,6 +30,8 @@ export interface SoundAlert {
 /** 방 하나의 서버 전용 데이터 묶음. (클라이언트 동기화 금지) */
 export interface RoomContext {
   state: GameState;
+  /** 이번 판을 시작한 인원 (도중에 나가도 줄지 않는다) */
+  startPlayers: number;
   killers: Map<string, boolean>;
   hadBloodEver: Set<string>;
   bloodGrace: Map<string, number>;

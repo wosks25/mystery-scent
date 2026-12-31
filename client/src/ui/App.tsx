@@ -10,6 +10,7 @@ import type {
 } from "@mystery/shared";
 import { findFurniture } from "@mystery/shared";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
+import { serverNow } from "../bridge/serverClock";
 import { Blueprint } from "./Blueprint";
 import { BodyStatusModal } from "./BodyStatusModal";
 import { FloorNav } from "./FloorNav";
@@ -26,6 +27,7 @@ import { TutorialModal, tutorialSeen, type TutorialRole } from "./TutorialModal"
 import { TouchControls, useTouchDevice } from "./TouchControls";
 import { ProfileModal } from "./ProfileModal";
 import { MurderAlert } from "./MurderAlert";
+import { ReconnectNotice } from "./ReconnectNotice";
 import { QuickBar } from "./QuickBar";
 import { SidePanel } from "./SidePanel";
 import { TrashModal } from "./TrashModal";
@@ -66,7 +68,7 @@ export function App() {
   const [stealth, setStealth] = useState({ offerUntil: 0, stealthUntil: 0 });
   const stealthRef = useRef(stealth);
   stealthRef.current = stealth;
-  const stealthNow = useNow(stealth.offerUntil > Date.now() || stealth.stealthUntil > Date.now());
+  const stealthNow = useNow(stealth.offerUntil > serverNow() || stealth.stealthUntil > serverNow());
   const touch = useTouchDevice();
   const sessionRef = useRef("");
   const nearbyRef = useRef<NearbyTarget | null>(null);
@@ -170,7 +172,7 @@ export function App() {
       if (typing) return;
       if (event.code === "KeyC" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
         // 은신 토글: 살인 직후 선택 기회 중이거나 은신 중일 때만 서버로 보낸다. (한글 입력 상태에서도 동작하도록 code 사용)
-        const now = Date.now();
+        const now = serverNow();
         if (stealthRef.current.offerUntil > now || stealthRef.current.stealthUntil > now) {
           event.preventDefault();
           eventBus.emit("ui:stealth", null);
@@ -206,7 +208,7 @@ export function App() {
 
   useEffect(() => {
     // 지속시간이 끝나 자동 해제될 때 알림. 수동 해제로 stealthUntil 이 0이 되면 타이머가 정리된다.
-    const left = stealth.stealthUntil - Date.now();
+    const left = stealth.stealthUntil - serverNow();
     if (left <= 0) return;
     const timer = window.setTimeout(() => eventBus.emit("notice", { text: "은신이 자동으로 해제되었습니다." }), left);
     return () => window.clearTimeout(timer);
@@ -244,7 +246,7 @@ export function App() {
   const me = room?.players.find((player) => player.sessionId === sessionId) ?? null;
   const inRoom = net.status === "inroom" && Boolean(room);
   const activeBin = trashBinId ? room?.trashBins.find((bin) => bin.id === trashBinId) ?? null : null;
-  const isFarming = Boolean(me && me.farmingUntil > Date.now());
+  const isFarming = Boolean(me && me.farmingUntil > serverNow());
 
   return (
     <div className="relative flex h-full flex-col">
@@ -362,6 +364,7 @@ export function App() {
         />
       )}
       {inRoom && room && room.phase !== "LOBBY" && <MurderAlert deathCount={room.deathCount} phase={room.phase} />}
+      <ReconnectNotice />
       {notice && (
         <div className="pointer-events-none absolute top-14 left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-lg border border-amber-500/70 bg-slate-950/95 px-4 py-2 text-center text-xs font-semibold text-amber-100">
           {notice}

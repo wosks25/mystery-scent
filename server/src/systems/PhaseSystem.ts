@@ -14,16 +14,9 @@ export function killWinDeathsFor(playerCount: number): number {
   return playerCount >= 6 ? 6 : 5;
 }
 
-export function npcDeaths(ctx: RoomContext): number {
-  let count = 0;
-  for (const npc of ctx.state.npcs.values()) if (!npc.isAlive) count += 1;
-  return count;
-}
-
+/** NPC+플레이어 사망 수. 죽을 때마다 시체가 하나씩 남으므로 시체로 센다 (죽은 사람이 나가도 줄지 않는다). */
 export function totalDeaths(ctx: RoomContext): number {
-  let count = npcDeaths(ctx);
-  for (const p of ctx.state.players.values()) if (!p.isAlive) count += 1;
-  return count;
+  return ctx.state.corpses.size;
 }
 
 function killerId(ctx: RoomContext): string | undefined {
@@ -75,7 +68,7 @@ export function checkWin(ctx: RoomContext, now: number): boolean {
     return true;
   }
   // 원작처럼: 시민 1명과 살인마만 남으면 살인마 승리 (3명 이상으로 시작한 판에서만)
-  if (citizensAlive === 1 && state.players.size >= 3) {
+  if (citizensAlive === 1 && ctx.startPlayers >= 3) {
     finish(ctx, "KILLER", "시민 1명과 살인마만 남았습니다.", now);
     return true;
   }
@@ -86,9 +79,10 @@ export function checkWin(ctx: RoomContext, now: number): boolean {
       return true;
     }
   }
-  if (state.phase === "DEDUCTION" && now >= state.phaseEndsAt) {
-    resolveVotes(ctx, now);
-    return true;
+  if (state.phase === "DEDUCTION") {
+    if (now >= state.phaseEndsAt) resolveVotes(ctx, now);
+    else settleVotes(ctx, now);
+    return ctx.state.phase === "RESULT";
   }
   return false;
 }
@@ -129,11 +123,17 @@ export function castVote(ctx: RoomContext, voter: PlayerState, targetId: unknown
   const target = typeof targetId === "string" ? state.players.get(targetId) : undefined;
   if (!target || !target.isAlive || target.sessionId === voter.sessionId) return result("살아 있는 다른 플레이어를 지목하세요.");
   ctx.votes.set(voter.sessionId, target.sessionId);
-  const alive = [...state.players.values()].filter((p) => p.isAlive);
-  for (const id of [...ctx.votes.keys()]) if (!alive.some((p) => p.sessionId === id)) ctx.votes.delete(id);
-  state.votesCast = ctx.votes.size;
-  if (ctx.votes.size >= alive.length) resolveVotes(ctx, now);
+  settleVotes(ctx, now);
   return result(`${displayName(target)}을(를) 지목했습니다.`);
+}
+
+/** 나간 사람의 표와 나간 사람을 지목한 표를 지우고, 남은 전원이 투표했으면 바로 판정한다. */
+function settleVotes(ctx: RoomContext, now: number): void {
+  const state = ctx.state;
+  const alive = new Set([...state.players.values()].filter((p) => p.isAlive).map((p) => p.sessionId));
+  for (const [voter, target] of [...ctx.votes]) if (!alive.has(voter) || !alive.has(target)) ctx.votes.delete(voter);
+  if (state.votesCast !== ctx.votes.size) state.votesCast = ctx.votes.size;
+  if (alive.size > 0 && ctx.votes.size >= alive.size) resolveVotes(ctx, now);
 }
 
 /** 단판 판정: 최다 득표자가 살인마면 시민 승리, 오추리·동점·무투표는 즉시 살인마 승리 */

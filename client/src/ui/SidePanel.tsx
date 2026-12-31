@@ -211,7 +211,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
               <ul className="flex flex-wrap gap-1.5">
                 {room.players.map((player) => (
                   <li key={player.sessionId} className="flex items-center gap-1 rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-200">
-                    {player.isHost ? "방장 " : ""}{player.nickname}{player.profileReady ? ` · ${player.characterName}` : ""}{player.isAlive ? "" : " · 유령"}
+                    {player.isHost ? "방장 " : ""}{player.nickname}{player.profileReady ? ` · ${player.characterName}` : ""}{player.isAlive ? "" : " · 유령"}{player.connected ? "" : " · 재접속 대기"}
                     {me?.isHost && room.phase === "LOBBY" && player.sessionId !== me.sessionId && (
                       <button
                         type="button"

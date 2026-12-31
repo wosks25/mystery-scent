@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "tsx --test --test-reporter=spec test/*.test.ts"
   },
   "dependencies": {
     "@colyseus/sdk": "^0.18.10",

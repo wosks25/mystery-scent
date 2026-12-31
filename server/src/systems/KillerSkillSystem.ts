@@ -10,11 +10,23 @@ import {
   type FloorId,
 } from "@mystery/shared";
 import type { PlayerState } from "../schema/GameState";
+import { hasPlantedBomb } from "./BombSystem";
 import { sightBlockers } from "./DoorSystem";
+import { totalDeaths } from "./PhaseSystem";
 import { displayName, result, type ActionResult, type RoomContext } from "./RoomContext";
 
 function isKiller(ctx: RoomContext, player: PlayerState): boolean {
   return ctx.killers.get(player.sessionId) === true;
+}
+
+/** 살인마 역할을 포기할 수 없는 이유. 포기할 수 있으면 null. 이미 독·폭탄을 썼으면 시민이 된 뒤 사람이 죽으므로 막는다. */
+export function forfeitBlock(ctx: RoomContext, player: PlayerState): string | null {
+  if (ctx.state.phase !== "PLAYING") return "게임 중에만 할 수 있습니다.";
+  if (!isKiller(ctx, player)) return "살인마만 할 수 있습니다.";
+  if (totalDeaths(ctx) > 0) return "첫 살인을 한 뒤에는 포기할 수 없습니다.";
+  const poisoned = [...ctx.poisons.values()].some((p) => p.killerId === player.sessionId);
+  if (poisoned || hasPlantedBomb(ctx.bombs, player.sessionId)) return "독이나 폭탄을 쓴 뒤에는 포기할 수 없습니다.";
+  return null;
 }
 
 /** 주변(같은 층, 반경 320px, 시야 안)에 살인마 본인이 아닌 경찰이 있으면 true. 살인마가 경찰이면 예외. */

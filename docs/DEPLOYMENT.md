@@ -5,14 +5,15 @@
 | --- | --- | --- |
 | 게임 화면(클라이언트) | Cloudflare Workers (정적 파일) | https://mystery-scent.wosks25.workers.dev |
 | 게임 서버 | Render 무료 Web Service (Singapore) | https://mystery-scent.onrender.com (`/health` → `{"ok":true}`) |
-| 코드 저장소 | GitHub (비공개) | wosks25/mystery-scent |
+| 코드 저장소 | GitHub (공개 — 2026-12-31 확인) | wosks25/mystery-scent |
 
-**업데이트 방법:** 코드 수정 → `git add .` → `git commit -m "내용"` → `git push`. GitHub 에 올라가면 Render(서버)와 Cloudflare(화면)가 각각 자동으로 다시 배포합니다.
+**업데이트 방법:** 코드 수정 → `npm test` 와 `npm run typecheck` 통과 확인 → `git add .` → `git commit -m "내용"` → `git push`. GitHub 에 올라가면 Render(서버)와 Cloudflare(화면)가 각각 자동으로 다시 배포합니다.
 
 ### Render (서버) 설정값
 - Root Directory: 비움 / Build Command: `npm install` / Start Command: `npm start` / Instance: Free
 - 환경변수 `NODE_VERSION=22` (루트 `.nvmrc` 도 22)
 - 무료 플랜은 15분 동안 접속·메시지가 없으면 잠들고, 다음 접속 때 깨어나는 데 약 50초 걸림. 게임 중(웹소켓 메시지가 오가는 동안)에는 잠들지 않음.
+- 서버가 다시 배포되면 진행 중인 방은 사라진다(방은 메모리에만 있음). 30초 재접속 유예도 서버 재시작에는 통하지 않으므로 게임이 없을 때 올린다.
 - 서버 주소가 바뀌면 `client/src/net/endpoint.ts` 의 `DEPLOYED_SERVER_URL` 도 바꿔야 함.
 
 ### Cloudflare (화면) 설정값

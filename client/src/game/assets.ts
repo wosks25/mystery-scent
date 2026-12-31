@@ -7,7 +7,7 @@ const TEXTURES = [
   "floor_wood", "floor_wood_dark", "floor_carpet_blue", "floor_carpet_red", "floor_carpet_green", "floor_carpet_purple",
   "floor_tile", "floor_tile_mint", "floor_lobby", "floor_hall", "floor_concrete", "floor_asphalt", "floor_grass", "floor_cobble",
   "floor_sand", "floor_water", "floor_deck", "floor_linoleum", "floor_track",
-  "wall", "door", "blood",
+  "wall_top", "wall_face", "edge_grass", "water_glint", "door", "blood",
   "prop_cabinet", "prop_cabinet_empty", "prop_trash", "prop_washer", "prop_fuse", "prop_breaker", "prop_table",
   "prop_elevator", "prop_stairs", "prop_gate", "prop_timebomb", "prop_remotebomb",
   "mark_search", "mark_empty", "fx_scorch", "fx_burn", "fx_smoke",
@@ -31,24 +31,31 @@ export type Dir = (typeof DIRS)[number];
  */
 const PACK_FLOORS = new Set([
   "floor_wood", "floor_wood_dark", "floor_carpet_red", "floor_carpet_blue", "floor_tile", "floor_tile_mint",
-  "floor_concrete", "floor_hall",
+  "floor_concrete",
 ]);
 export const PACK_FURNITURE = new Set([
   "bed", "sofa", "bookshelf", "tv", "wardrobe", "dresser", "nightstand", "table", "plant", "rug",
   "toilet", "basin", "fridge", "counter", "stove", "washer", "cabinet", "chair",
 ]);
+/** tools/gen_pixelcore_tiles.mjs 가 만든 그림 (assets/pc/). 같은 이름의 예전 그림을 대신한다. */
+const PC_TILES = new Set([
+  "floor_hall", "floor_carpet_green", "floor_carpet_purple", "floor_lobby", "floor_linoleum", "floor_grass", "floor_sand",
+  "floor_asphalt", "floor_track", "floor_cobble", "floor_deck", "floor_water",
+  "wall_top", "wall_face", "edge_grass", "water_glint",
+]);
+const PC_FURNITURE = new Set(["tree", "fountain"]);
 /** 벽 옆(90°·270°)에 놓일 때 쓰는 옆모습이 있는 가구 */
 export const PACK_SIDE = new Set(["sofa", "toilet"]);
 /** 가로로 이어 붙여 길이를 맞추는 가구 */
 export const PACK_TILED = new Set(["bookshelf", "counter"]);
 
 export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
-  for (const key of TEXTURES) load.image(key, PACK_FLOORS.has(key) ? `assets/pack/${key}.png` : `assets/${key}.png`);
+  for (const key of TEXTURES) load.image(key, `assets/${PC_TILES.has(key) ? "pc/" : PACK_FLOORS.has(key) ? "pack/" : ""}${key}.png`);
   for (const kind of PACK_FURNITURE) load.image(`pack_${kind}`, `assets/pack/${kind}.png`);
   for (const kind of PACK_SIDE) load.image(`pack_${kind}_side`, `assets/pack/${kind}_side.png`);
   load.image("pack_elevator", "assets/pack/prop_elevator.png");
   // tools/gen_furniture.py 가 만든 가구 그림 (furn_<종류>.png)
-  for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, `assets/furn_${kind}.png`);
+  for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, PC_FURNITURE.has(kind) ? `assets/pc/${kind}.png` : `assets/furn_${kind}.png`);
   load.spritesheet("fx_fire", "assets/fx_fire.png", { frameWidth: 20, frameHeight: 28 });
   for (const sheet of CHAR_SHEETS) load.spritesheet(sheet, `assets/${sheet}.png`, { frameWidth: PEOPLE_FW, frameHeight: PEOPLE_FH });
   // 시체: 사람마다 눕힌 모습 1칸 (+ 물들일 옷)
@@ -131,6 +138,6 @@ export function applyPixelFilters(textures: Phaser.Textures.TextureManager): voi
   const keys: string[] = [...CHAR_SHEETS, "people_corpse", "people_corpse_cloth", "pack_elevator"];
   for (const kind of PACK_FURNITURE) keys.push(`pack_${kind}`);
   for (const kind of PACK_SIDE) keys.push(`pack_${kind}_side`);
-  for (const key of PACK_FLOORS) keys.push(key);
+  keys.push(...PACK_FLOORS, ...PC_TILES, ...[...PC_FURNITURE].map((kind) => `furn_${kind}`));
   for (const key of keys) if (textures.exists(key)) textures.get(key).setFilter(1 /* Phaser.Textures.FilterMode.NEAREST */);
 }

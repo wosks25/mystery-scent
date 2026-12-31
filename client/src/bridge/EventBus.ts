@@ -68,6 +68,8 @@ export interface BusEvents {
   /** 그래픽 품질 (high: 색보정·조명·파티클 켬 / low: 끔) */
   "graphics:setQuality": GraphicsQuality;
   "net:status": { status: "idle" | "connecting" | "inroom" | "error"; error?: string; detail?: string };
+  /** 연결이 끊겨 다시 연결하는 중인지 */
+  "net:reconnecting": boolean;
   /** 내 예측 위치 → 서버 검증 (warp: 서버 강제 이동 번호) */
   pos: { x: number; y: number; floor: string; warp: number };
   "ui:toggleProfile": null;

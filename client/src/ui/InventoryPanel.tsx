@@ -1,5 +1,6 @@
 import { ITEMS, bagLimit, isItemId, type IdentityMessage, type PlayerView, type RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
+import { serverNow } from "../bridge/serverClock";
 import { useNow } from "./GameOverlays";
 import { PASSIVES, buttonLabel, useSlot } from "./itemActions";
 
@@ -17,7 +18,7 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
   const isKiller = identity?.isKiller === true;
   const playing = room.phase === "PLAYING";
   const inGame = room.phase === "PLAYING" || room.phase === "DEDUCTION";
-  const now = useNow(isKiller && killReadyAt > Date.now());
+  const now = useNow(isKiller && killReadyAt > serverNow());
   const killWait = isKiller ? Math.max(0, Math.ceil((killReadyAt - now) / 1000)) : 0;
   const use = (slotUid: string) => {
     const slot = me.inventory.find((s) => s.uid === slotUid);

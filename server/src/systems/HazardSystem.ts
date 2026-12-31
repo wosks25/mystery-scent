@@ -12,8 +12,10 @@ export function stepHazards(args: {
   bombs: BombLedger;
 }): SoundAlert[] {
   const { state, now, poisons, bombs } = args;
+  // 추리 투표가 시작되면 아무도 죽지 않는다 (투표가 끝나면 판도 끝난다)
+  const deadly = state.phase === "PLAYING";
   for (const [key, item] of [...poisons.entries()]) {
-    if (now < item.killAt) continue;
+    if (!deadly || now < item.killAt) continue;
     poisons.delete(key);
     const killer = state.players.get(item.killerId);
     if (item.targetType === "npc") {

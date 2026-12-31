@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { IdentityMessage, PlayerView, RoomView } from "@mystery/shared";
 import { eventBus, type SelectedActor } from "../bridge/EventBus";
+import { serverNow } from "../bridge/serverClock";
 import { useNow } from "./GameOverlays";
 import { BASE_E } from "./TouchControls";
 import { touchScale, useViewport } from "./useViewport";
@@ -35,19 +36,19 @@ const JOB_SKILL_SHORT: Record<string, string> = { MECHANIC: "퓨즈", STUDENT: "
 
 export function QuickBar({ room, me, identity, selected, hasRemoteBomb, killReadyAt, touch }: QuickBarProps) {
   const isKiller = identity?.isKiller === true;
-  const now = useNow(isKiller && killReadyAt > Date.now());
+  const now = useNow(isKiller && killReadyAt > serverNow());
   const killWait = isKiller ? Math.max(0, Math.ceil((killReadyAt - now) / 1000)) : 0;
   const slots = me.inventory.slice(0, 9);
   const [bodyReadyAt, setBodyReadyAt] = useState(0);
   useEffect(() => eventBus.on("bodyCheckCooldown", ({ until }) => setBodyReadyAt(until)), []);
-  const bodyNow = useNow(bodyReadyAt > Date.now());
+  const bodyNow = useNow(bodyReadyAt > serverNow());
   const bodyWait = Math.max(0, Math.ceil((bodyReadyAt - bodyNow) / 1000));
   const skillName = me.profileReady ? JOB_SKILL_NAME[me.job] : undefined;
   const [skillReadyAt, setSkillReadyAt] = useState(0);
   useEffect(() => eventBus.on("jobSkillCooldown", ({ until }) => setSkillReadyAt(until)), []);
   // 판이 바뀌면(로비로 돌아가면) 쿨타임 표시를 지운다
   useEffect(() => { if (room.phase === "LOBBY") setSkillReadyAt(0); }, [room.phase]);
-  const skillNow = useNow(skillReadyAt > Date.now());
+  const skillNow = useNow(skillReadyAt > serverNow());
   const skillUsedUp = skillReadyAt < 0;
   const skillWait = skillUsedUp ? 0 : Math.max(0, Math.ceil((skillReadyAt - skillNow) / 1000));
   const skillLabel = skillUsedUp ? "사용함" : skillWait >= 60 ? `${Math.ceil(skillWait / 60)}분` : `${skillWait}초`;

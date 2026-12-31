@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { plantDryIce, plantRemoteBomb, plantTimeBomb } from "../src/systems/BombSystem";
+import { killEntity } from "../src/systems/CorpseSystem";
+import { stepHazards } from "../src/systems/HazardSystem";
+import { useOnCorpse } from "../src/systems/InvestigationSystem";
+import { forfeitBlock } from "../src/systems/KillerSkillSystem";
+import { useMurderWeapon } from "../src/systems/WeaponSystem";
+import { NOW, addNpc, give, insideRoom, makeGame } from "./helpers";
+
+function poison(game: ReturnType<typeof makeGame>, killAt: number) {
+  game.ctx.poisons.set("player:p1", { targetType: "player", targetId: "p1", weaponId: "cyanide", killerId: "p0", killAt });
+}
+const step = (game: ReturnType<typeof makeGame>, now: number) => stepHazards({ state: game.state, now, poisons: game.ctx.poisons, bombs: game.ctx.bombs });
+
+test("독은 게임 중에 시간이 되면 발현한다", () => {
+  const game = makeGame(5);
+  poison(game, NOW + 1000);
+  step(game, NOW + 999);
+  assert.equal(game.player(1).isAlive, true);
+  step(game, NOW + 1000);
+  assert.equal(game.player(1).isAlive, false);
+});
+
+test("추리 투표 중에는 독으로 죽지 않는다", () => {
+  const game = makeGame(5);
+  game.state.phase = "DEDUCTION";
+  poison(game, NOW - 1);
+  step(game, NOW);
+  assert.equal(game.player(1).isAlive, true);
+});
+
+test("추리 투표 중에는 폭탄이 터져도 NPC와 플레이어가 죽지 않는다", () => {
+  const game = makeGame(5);
+  const at = insideRoom("FLOOR_1");
+  Object.assign(game.player(0), at);
+  Object.assign(game.player(1), at);
+  const npc = addNpc(game.state, "npc", at.x, at.y);
+  plantTimeBomb(game.state, game.ctx.bombs, game.player(0), NOW - 1);
+  game.state.phase = "DEDUCTION";
+  step(game, NOW);
+  assert.equal(npc.isAlive, true);
+  assert.equal(game.player(1).isAlive, true);
+});
+
+test("아무것도 하지 않은 살인마는 역할을 포기할 수 있다", () => {
+  const game = makeGame(4);
+  assert.equal(forfeitBlock(game.ctx, game.player(0)), null);
+});
+
+for (const [name, plant] of [
+  ["시한폭탄", (g) => plantTimeBomb(g.state, g.ctx.bombs, g.player(0), NOW + 9000)],
+  ["원격폭탄", (g) => plantRemoteBomb(g.ctx.bombs, g.player(0))],
+  ["드라이아이스", (g) => plantDryIce(g.ctx.bombs, g.player(0), NOW + 9000)],
+  ["독", (g) => poison(g, NOW + 9000)],
+] as Array<[string, (g: ReturnType<typeof makeGame>) => unknown]>) {
+  test(`${name}을(를) 쓴 뒤에는 살인마를 포기할 수 없다`, () => {
+    const game = makeGame(4);
+    plant(game);
+    assert.notEqual(forfeitBlock(game.ctx, game.player(0)), null);
+  });
+}
+
+test("시민은 살해도구를 쓸 수 없다", () => {
+  const game = makeGame(4);
+  const slot = give(game.player(1), "knife");
+  const res = useMurderWeapon({ ctx: game.ctx, actor: game.player(1), slotUid: slot.uid, targetType: "player", targetId: "p2", now: NOW });
+  assert.match(res.notice, /시민은/);
+  assert.equal(game.player(2).isAlive, true);
+});
+
+test("군인은 칼·총·독으로 죽지 않는다", () => {
+  for (const id of ["knife", "rifle", "cyanide"] as const) {
+    const game = makeGame(4);
+    game.player(1).job = "SOLDIER";
+    const slot = give(game.player(0), id);
+    useMurderWeapon({ ctx: game.ctx, actor: game.player(0), slotUid: slot.uid, targetType: "player", targetId: "p1", now: NOW, rng: () => 0 });
+    assert.equal(game.player(1).isAlive, true, id);
+    assert.equal(game.ctx.poisons.size, 0, id);
+  }
+});
+
+test("플레이어 살인 금지 방에서는 플레이어를 직접 죽일 수 없다", () => {
+  const game = makeGame(4);
+  game.state.playerKillMode = "FORBIDDEN";
+  const slot = give(game.player(0), "knife");
+  useMurderWeapon({ ctx: game.ctx, actor: game.player(0), slotUid: slot.uid, targetType: "player", targetId: "p1", now: NOW });
+  assert.equal(game.player(1).isAlive, true);
+});
+
+test("증거인멸봉투는 시체상태를 지우지만 독판별 결과는 남긴다 (의도된 규칙)", () => {
+  const game = makeGame(4);
+  const doctor = game.player(2);
+  doctor.job = "DOCTOR";
+  const corpse = killEntity(game.state, { kind: "player", player: game.player(1), name: "피해자" }, "cyanide", false, NOW, game.player(0));
+  doctor.x = corpse.x;
+  doctor.y = corpse.y;
+  useOnCorpse(game.ctx, doctor, give(doctor, "evidence_bag"), corpse.id, NOW);
+  const res = useOnCorpse(game.ctx, doctor, give(doctor, "poison_test"), corpse.id, NOW);
+  assert.match(res.notice, /청산/);
+});
+

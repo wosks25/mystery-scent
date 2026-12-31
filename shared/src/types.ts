@@ -75,6 +75,8 @@ export interface PlayerView {
   color: string;
   isAlive: boolean;
   isHost: boolean;
+  /** 접속 중이면 true. 끊기면 30초 동안 false 로 남아 있다가 사라진다 */
+  connected: boolean;
   characterName: string;
   age: number;
   /** 겉모습 나이대 (공개, -1=로비) */

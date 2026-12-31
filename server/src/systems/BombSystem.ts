@@ -89,6 +89,13 @@ export function myBombView(ledger: BombLedger, ownerId: string): MyBombMessage {
   return { bomb: spot ? { ...spot } : null };
 }
 
+/** 이 사람이 놓은 폭탄·드라이아이스가 아직 남아 있는지 */
+export function hasPlantedBomb(ledger: BombLedger, ownerId: string): boolean {
+  return ledger.remote.has(ownerId)
+    || [...ledger.timeOwners.values()].includes(ownerId)
+    || ledger.dryIce.some((ice) => ice.ownerId === ownerId);
+}
+
 export function forgetBombOwner(ledger: BombLedger, ownerId: string): void {
   ledger.remote.delete(ownerId);
 }
@@ -97,7 +104,7 @@ export function forgetBombOwner(ledger: BombLedger, ownerId: string): void {
  * 방 단위 광역 살해: 벽으로 둘러싸인 방 안이면 그 방 전체, 복도·야외면 반경 BLAST_RADIUS.
  * 원작처럼 설치자(살인마) 본인도 휘말린다. 군인도 피할 수 없다.
  * 폭탄은 플레이어 살인 금지 방에서도 방 안 사람을 죽인다 (방이 빨갛게 경고되고 삐삐 소리가 나므로 피할 수 있다).
- * 드라이아이스는 경고가 없어 방 규칙을 따른다. 추리(DEDUCTION) 중에는 플레이어가 죽지 않는다.
+ * 드라이아이스는 경고가 없어 방 규칙을 따른다. 추리(DEDUCTION) 중에는 터져도 아무도 죽지 않는다.
  */
 function blast(state: GameState, spot: Spot, kind: ItemId, ownerId: string, bleeding: boolean): number {
   const now = Date.now();
@@ -111,13 +118,14 @@ function blast(state: GameState, spot: Spot, kind: ItemId, ownerId: string, blee
   if (room && kind !== "dry_ice") markScorched(state, spot.floor, room.name, now);
   if (kind === "dry_ice") markChilled(state, spot, now);
   let hits = 0;
+  if (state.phase !== "PLAYING") return hits;
   for (const npc of state.npcs.values()) {
     if (!npc.isAlive || !hit(npc.floor, npc.x, npc.y)) continue;
     killEntity(state, { kind: "npc", npc, name: npc.name }, kind, bleeding, now, owner);
     hits += 1;
   }
   const isBomb = kind !== "dry_ice";
-  const playersAllowed = (isBomb || evaluatePlayerKill(state.playerKillMode as PlayerKillMode).ok) && state.phase === "PLAYING";
+  const playersAllowed = isBomb || evaluatePlayerKill(state.playerKillMode as PlayerKillMode).ok;
   for (const player of state.players.values()) {
     if (!playersAllowed || !player.isAlive || !hit(player.floor, player.x, player.y)) continue;
     killEntity(state, { kind: "player", player, name: player.characterName || player.nickname }, kind, bleeding, now, owner);

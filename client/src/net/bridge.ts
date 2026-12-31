@@ -16,12 +16,14 @@ import {
   type NoticeMessage,
   type SurveillanceMessage,
 } from "@mystery/shared";
-import { Client, type Room } from "@colyseus/sdk";
+import { Client, CloseCode, type Room } from "@colyseus/sdk";
 import { eventBus } from "../bridge/EventBus";
 import { EMPTY_ROOM, toRoomView } from "./snapshot";
 
 import { startDiscordSession } from "./discord";
 import { isDiscordActivity, serverEndpoint } from "./endpoint";
+import { watchLink } from "./link";
+import { saveSeat, takeSeat } from "./seat";
 
 const ENDPOINT = serverEndpoint();
 
@@ -46,7 +48,25 @@ export function startNetwork(): void {
     if (lastSessionId) eventBus.emit("session", { sessionId: lastSessionId });
     if (room?.state) eventBus.emit("state", toRoomView(room.state));
   });
-  if (isDiscordActivity()) void connectDiscord();
+  // 새로고침·앱 전환으로 페이지가 닫히면 자리표를 남기고, 다시 열렸을 때 그 자리로 돌아간다
+  window.addEventListener("pagehide", () => {
+    if (room) saveSeat(room.reconnectionToken);
+  });
+  const seat = takeSeat();
+  if (seat) void resume(seat);
+  else if (isDiscordActivity()) void connectDiscord();
+}
+
+async function resume(token: string): Promise<void> {
+  eventBus.emit("net:status", { status: "connecting", detail: "하던 게임으로 돌아가는 중..." });
+  try {
+    room = await new Client(ENDPOINT).reconnect(token);
+    bindRoom(room);
+  } catch {
+    room = null;
+    if (isDiscordActivity()) void connectDiscord();
+    else eventBus.emit("net:status", { status: "error", error: "하던 게임으로 돌아가지 못했습니다. 30초가 지났거나 방이 사라졌습니다." });
+  }
 }
 
 /** 디스코드 액티비티: 로그인 후 같은 음성 채널 사람들과 같은 방에 자동 입장 */
@@ -141,7 +161,11 @@ function bindRoom(next: Room): void {
   offs.push(next.onMessage("identity", (message: IdentityMessage) => eventBus.emit("identity", message)));
   offs.push(next.onMessage("notice", (message: NoticeMessage) => eventBus.emit("notice", message)));
   offs.push(next.onMessage("myBomb", (message: MyBombMessage) => eventBus.emit("myBomb", message)));
-  offs.push(eventBus.on("pos", (pos) => next.send("pos", pos)));
+  offs.push(...watchLink(next));
+  offs.push(eventBus.on("pos", (pos) => {
+    // 끊긴 동안의 위치는 쌓아 두지 않는다 (돌아오면 서버 위치로 맞춘다)
+    if (!next.reconnection.isReconnecting) next.send("pos", pos);
+  }));
   offs.push(eventBus.on("ui:setKillMode", (mode) => next.send("setKillMode", { mode })));
   offs.push(eventBus.on("ui:start", () => next.send("start")));
   offs.push(eventBus.on("ui:chat", ({ text, whisper }) => next.send("chat", { text, whisper: Boolean(whisper) })));
@@ -191,13 +215,16 @@ function bindRoom(next: Room): void {
   offs.push(next.onMessage("flashlight", (m: FlashlightMessage) => eventBus.emit("flashlight", m)));
   offs.push(next.onMessage("frozen", (m: { ms: number }) => eventBus.emit("frozen", { ms: Number(m?.ms) || 0 })));
 
-  next.onLeave(() => {
+  next.onLeave((code) => {
     if (room !== next) return;
     room = null;
     lastSessionId = "";
     clearRoomBindings();
     eventBus.emit("state", EMPTY_ROOM);
     eventBus.emit("net:status", { status: "idle" });
+    if (code === CloseCode.FAILED_TO_RECONNECT) {
+      eventBus.emit("net:status", { status: "error", error: "30초 안에 다시 연결하지 못해 게임에서 나왔습니다." });
+    }
   });
 }
 

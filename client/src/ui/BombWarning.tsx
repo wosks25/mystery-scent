@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FLOOR_LABEL, type BombRoomView, type FloorId } from "@mystery/shared";
 import { eventBus } from "../bridge/EventBus";
+import { serverNow } from "../bridge/serverClock";
 import { isMuted, loadVolume } from "../game/SoundFx";
 
 let audio: AudioContext | null = null;
@@ -40,14 +41,14 @@ interface Props {
  * 같은 층이면 작은 경고와 느린 삐 소리, 다른 층이면 위쪽에 글씨만 보인다.
  */
 export function BombWarning({ bombRooms, me, active }: Props) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow());
   const rooms = active && me?.isAlive ? bombRooms : [];
   const inside = me ? rooms.find((b) => b.floor === me.floor && me.x >= b.x && me.x <= b.x + b.w && me.y >= b.y && me.y <= b.y + b.h) : undefined;
   const sameFloor = me ? rooms.filter((b) => b.floor === me.floor && b !== inside) : [];
 
   useEffect(() => {
     if (rooms.length === 0) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    const timer = window.setInterval(() => setNow(serverNow()), 250);
     return () => window.clearInterval(timer);
   }, [rooms.length]);
 

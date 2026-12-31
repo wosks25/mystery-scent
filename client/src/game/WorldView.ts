@@ -1,8 +1,11 @@
 import { ELEVATOR_SHAFT, FURNITURE, LANDMARKS, WORLD_H, WORLD_W, ZONES, findFurniture, type FloorId } from "@mystery/shared";
 import type Phaser from "phaser";
+import { drawGrassEdges, drawWalls, drawWater } from "./TerrainView";
 import { PACK_FURNITURE, PACK_SIDE, PACK_TILED, corridorTexture, roomTexture } from "./assets";
 
 const FONT = "Malgun Gothic, sans-serif";
+/** 벽 없이 잔디 위에 바로 놓이는 바닥 */
+const OUTDOOR_FLOORS = new Set(["floor_sand", "floor_cobble", "floor_asphalt", "floor_track", "floor_deck"]);
 
 
 /**
@@ -33,19 +36,12 @@ export function drawFloorScene(scene: Phaser.Scene, floor: FloorId): Phaser.Game
   }
 
   // 바다: 지나갈 수 없지만 시야는 막지 않는다.
-  for (const water of zone.water ?? []) {
-    nodes.push(scene.add.tileSprite(water.x, water.y, water.w, water.h, "floor_water").setOrigin(0, 0).setDepth(0.2));
+  for (const water of zone.water ?? []) nodes.push(...drawWater(scene, water));
+  if (corridorTexture(floor) === "floor_grass") {
+    for (const room of zone.rooms) if (OUTDOOR_FLOORS.has(roomTexture(room))) nodes.push(...drawGrassEdges(scene, room));
   }
 
-  const edge = scene.add.graphics().setDepth(1.1);
-  for (const wall of zone.walls) {
-    nodes.push(scene.add.tileSprite(wall.x, wall.y, wall.w, wall.h, "wall").setOrigin(0, 0).setDepth(1));
-    edge.lineStyle(2, 0x94a3b8, 0.35);
-    edge.lineBetween(wall.x, wall.y, wall.x + wall.w, wall.y);
-    edge.lineStyle(2, 0x020617, 0.6);
-    edge.lineBetween(wall.x, wall.y + wall.h, wall.x + wall.w, wall.y + wall.h);
-  }
-  nodes.push(edge);
+  nodes.push(...drawWalls(scene, zone.walls));
 
   // 가구: 충돌 사각형과 같은 크기·위치로 그린다. 깔개는 바닥 바로 위, 나머지는 소품 아래.
   for (const item of FURNITURE) {

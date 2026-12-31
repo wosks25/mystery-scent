@@ -48,6 +48,7 @@ interface RawPlayer {
   farmingUntil: number;
   isAlive: boolean;
   isHost: boolean;
+  connected?: boolean;
   characterName: string;
   age: number;
   ageBand?: number;
@@ -319,6 +320,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
       farmingUntil: player.farmingUntil ?? 0,
       isAlive: player.isAlive,
       isHost: player.isHost,
+      connected: player.connected !== false,
       characterName: player.characterName,
       age: player.age,
       ageBand: Number(player.ageBand ?? -1),

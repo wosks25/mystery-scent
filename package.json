@@ -12,9 +12,18 @@
     "dev:client": "npm run dev -w client",
     "build": "npm run build -w client",
     "start": "npm run start -w server",
-    "typecheck": "npm run typecheck -w server && tsc --noEmit -p client"
+    "typecheck": "npm run typecheck -w server && tsc --noEmit -p client",
+    "test": "npm run test -w server && npm run test -w client"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"
+  },
+  "overrides": {
+    "request-oauth": {
+      "uuid": "^11.1.1"
+    },
+    "@pm2/io": {
+      "semver": "^7.8.6"
+    }
   }
 }
