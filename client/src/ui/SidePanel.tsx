@@ -5,6 +5,7 @@ import { eventBus, type SelectedActor } from "../bridge/EventBus";
 import { clearInviteFromUrl, customServer, inviteCodeFromUrl, isDiscordActivity, normalizeServer, rememberServer } from "../net/endpoint";
 import { InventoryPanel } from "./InventoryPanel";
 import { Notebook } from "./Notebook";
+import { tutorialSeen } from "./tutorialSeen";
 
 interface SidePanelProps {
   status: "idle" | "connecting" | "inroom" | "error";
@@ -18,6 +19,8 @@ interface SidePanelProps {
   hasRemoteBomb: boolean;
   clues: ClueMessage[];
   killReadyAt: number;
+  /** 튜토리얼 연습방: 방 규칙·명단을 숨긴다 */
+  practice: boolean;
 }
 
 const NICK_KEY = "mystery-scent:nickname";
@@ -96,7 +99,7 @@ function saveNickname(value: string): void {
   }
 }
 
-export function SidePanel({ status, error, detail, room, me, identity, selected, chats, hasRemoteBomb, clues, killReadyAt }: SidePanelProps) {
+export function SidePanel({ status, error, detail, room, me, identity, selected, chats, hasRemoteBomb, clues, killReadyAt, practice }: SidePanelProps) {
   const [nickname, setNicknameState] = useState(loadNickname);
   const setNickname = (value: string) => {
     setNicknameState(value);
@@ -204,9 +207,8 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
 
         {inRoom && (
           <>
-            {me && !playing && <RenameBox current={me.nickname} />}
-            {room.phase === "LOBBY" && <TutorialPicker />}
-            <section>
+            {me && !playing && !practice && <RenameBox current={me.nickname} />}
+            {!practice && <section>
               <h2 className="mb-2 text-xs font-bold text-slate-400">입장 {room.players.length}/{MAX_PLAYERS}</h2>
               <ul className="flex flex-wrap gap-1.5">
                 {room.players.map((player) => (
@@ -227,14 +229,14 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
                   </li>
                 ))}
               </ul>
-            </section>
+            </section>}
 
             {inRoom && me && (
-              <InventoryPanel room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} />
+              <InventoryPanel room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} practice={practice} />
             )}
             {inRoom && me && room.phase !== "LOBBY" && <Notebook clues={clues} />}
 
-            <section className="rounded-xl border border-slate-700 bg-slate-950 p-3">
+            {!practice && <><section className="rounded-xl border border-slate-700 bg-slate-950 p-3">
               <h2 className="text-xs font-extrabold text-slate-200">맵</h2>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-500">방장만 로비에서 고릅니다. 규칙은 세 맵 모두 같습니다.</p>
               <div className="mt-2 space-y-1.5">
@@ -308,9 +310,9 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
                   </button>
                 ))}
               </div>
-            </section>
+            </section></>}
 
-            {room.phase === "LOBBY" && me?.isHost && (
+            {room.phase === "LOBBY" && me?.isHost && !practice && (
               <button type="button" onClick={() => eventBus.emit("ui:start", null)} className="w-full rounded-xl bg-amber-500 py-2.5 text-sm font-extrabold text-slate-950">
                 게임 시작
               </button>
@@ -318,7 +320,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
             {room.phase === "LOBBY" && !me?.isHost && (
               <p className="text-xs text-slate-400">방장이 시작할 때까지 대기합니다. WASD 또는 방향키로 움직일 수 있습니다.</p>
             )}
-            {playing && import.meta.env.DEV && (
+            {playing && !practice && import.meta.env.DEV && (
               <div className="flex gap-2">
                 <button type="button" onClick={() => eventBus.emit("ui:setAlive", { alive: false })} className="flex-1 rounded-lg bg-violet-900 px-2 py-1.5 text-[11px] font-bold text-violet-100">
                   사망 처리 (채팅 테스트)
@@ -472,15 +474,15 @@ function ServerPicker() {
   );
 }
 
-/** 메인 화면·로비: 튜토리얼 고르기 (게임 중에는 설명서 F5에서) */
+/** 메인 화면: 튜토리얼 고르기 */
 function TutorialPicker() {
   return (
     <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
-      <div className="text-xs font-extrabold text-slate-200">처음이라면 튜토리얼부터</div>
-      <p className="mt-0.5 text-[11px] text-slate-400">역할별로 할 일을 단계별로 알려줍니다. 언제든 다시 볼 수 있어요.</p>
+      <div className="text-xs font-extrabold text-slate-200">처음이라면 직접 해 보는 튜토리얼부터</div>
+      <p className="mt-0.5 text-[11px] text-slate-400">혼자서 3~5분 동안 실제로 움직이며 배웁니다.</p>
       <div className="mt-2 flex gap-2">
-        <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "citizen" })} className="flex-1 rounded-lg border border-emerald-600 bg-emerald-950/60 py-2 text-xs font-bold text-emerald-200">🕵️ 생존자</button>
-        <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "killer" })} className="flex-1 rounded-lg border border-rose-600 bg-rose-950/60 py-2 text-xs font-bold text-rose-200">🔪 살인마</button>
+        <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "citizen" })} className="flex-1 rounded-lg border border-emerald-600 bg-emerald-950/60 py-2 text-xs font-bold text-emerald-200">🕵️ 생존자{tutorialSeen("citizen") ? " ✓" : ""}</button>
+        <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "killer" })} className="flex-1 rounded-lg border border-rose-600 bg-rose-950/60 py-2 text-xs font-bold text-rose-200">🔪 살인마{tutorialSeen("killer") ? " ✓" : ""}</button>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import type {
   IdentityMessage,
   RoomView,
   SurveillanceMessage,
+  TutorialMessage,
 } from "@mystery/shared";
 import { findFurniture } from "@mystery/shared";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
@@ -23,7 +24,7 @@ import { SpectateBar } from "./SpectateBar";
 import { BombWarning } from "./BombWarning";
 import { CctvModal } from "./CctvModal";
 import { ManualModal } from "./ManualModal";
-import { TutorialModal, tutorialSeen, type TutorialRole } from "./TutorialModal";
+import { TutorialDone, TutorialGuide } from "./TutorialGuide";
 import { TouchControls, useTouchDevice } from "./TouchControls";
 import { ProfileModal } from "./ProfileModal";
 import { MurderAlert } from "./MurderAlert";
@@ -62,7 +63,7 @@ export function App() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [itemInfoOpen, setItemInfoOpen] = useState(false);
-  const [tutorial, setTutorial] = useState<TutorialRole | null>(null);
+  const [tutorial, setTutorial] = useState<TutorialMessage | null>(null);
   const [cctvOpen, setCctvOpen] = useState(false);
   const closeCctv = useCallback(() => setCctvOpen(false), []);
   const [stealth, setStealth] = useState({ offerUntil: 0, stealthUntil: 0 });
@@ -122,10 +123,8 @@ export function App() {
         setSessionId((current) => (current === nextId ? current : nextId));
       }),
       eventBus.on("identity", (next) => setIdentity(next)),
-      eventBus.on("ui:tutorial", ({ role }) => {
-        setManualOpen(false);
-        setTutorial(role);
-      }),
+      eventBus.on("tutorial", (next) => setTutorial(next)),
+      eventBus.on("ui:tutorial", () => setManualOpen(false)),
       eventBus.on("chat", (message) => setChats((prev) => [...prev, message].slice(-50))),
       eventBus.on("notice", ({ text }) => setNotice(text)),
       eventBus.on("ui:toggleProfile", () => setProfileOpen((open) => !open)),
@@ -232,16 +231,9 @@ export function App() {
     setManualOpen(false);
     setItemInfoOpen(false);
     setTrashBinId(null);
-    setTutorial(null);
     setCctvOpen(false);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }, [phase]);
-
-  // 역할이 정해지면(시작 3초 뒤) 그 역할의 튜토리얼을 처음 한 번만 자동으로 보여준다
-  const roleKnown = phase === "PLAYING" && identity ? (identity.isKiller ? "killer" : "citizen") : null;
-  useEffect(() => {
-    if (roleKnown && !tutorialSeen(roleKnown)) setTutorial(roleKnown);
-  }, [roleKnown]);
 
   const me = room?.players.find((player) => player.sessionId === sessionId) ?? null;
   const inRoom = net.status === "inroom" && Boolean(room);
@@ -255,10 +247,11 @@ export function App() {
         room={room}
         me={me}
         inRoom={inRoom}
+        practice={tutorial !== null}
         onLeave={() => {
           // 게임 중에는 실수로 누르지 않게 한 번 묻는다
           const playing = room?.phase === "PLAYING" || room?.phase === "DEDUCTION";
-          if (playing && !window.confirm("게임에서 나가 메인 화면으로 갈까요?")) return;
+          if (playing && !tutorial && !window.confirm("게임에서 나가 메인 화면으로 갈까요?")) return;
           setPanelOpen(false);
           eventBus.emit("ui:leave", null);
         }}
@@ -284,6 +277,7 @@ export function App() {
               파밍 중...
             </div>
           )}
+          {inRoom && tutorial && !tutorial.done && <TutorialGuide guide={tutorial} touch={touch} />}
           {touch && inRoom && <TouchControls nearby={nearby} />}
           {inRoom && room && me && (
             <QuickBar room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} touch={touch} />
@@ -308,7 +302,7 @@ export function App() {
               ✕
             </button>
           )}
-          <SidePanel status={net.status} error={net.error} detail={net.detail} room={room} me={me} identity={identity} selected={selected} chats={chats} hasRemoteBomb={hasRemoteBomb} clues={clues} killReadyAt={killReadyAt} />
+          <SidePanel status={net.status} error={net.error} detail={net.detail} room={room} me={me} identity={identity} selected={selected} chats={chats} hasRemoteBomb={hasRemoteBomb} clues={clues} killReadyAt={killReadyAt} practice={tutorial !== null} />
         </div>
       </div>
       {profileOpen && <ProfileModal room={room} me={me} identity={identity} onClose={() => setProfileOpen(false)} />}
@@ -324,8 +318,7 @@ export function App() {
       )}
       {bodyOpen && <BodyStatusModal me={me} onClose={() => setBodyOpen(false)} />}
       {travelOpen && nearby?.type === "portal" && <FloorNav portal={nearby.portal} onClose={() => setTravelOpen(false)} />}
-      {manualOpen && <ManualModal onClose={() => setManualOpen(false)} />}
-      {tutorial && <TutorialModal role={tutorial} onClose={() => setTutorial(null)} />}
+      {manualOpen && <ManualModal canPractice={!inRoom} onClose={() => setManualOpen(false)} />}
       {cctvOpen && room && me && <CctvModal mapId={room.mapId} startFloor={me.floor} onClose={closeCctv} />}
       {itemInfoOpen && <ItemInfoModal me={me} onClose={() => setItemInfoOpen(false)} />}
       {stealth.offerUntil > stealthNow && (
@@ -353,7 +346,8 @@ export function App() {
       {frisk && <FriskModal data={frisk} onClose={() => setFrisk(null)} />}
       {coop && <CoopModal data={coop} onClose={() => setCoop(null)} />}
       {room?.phase === "DEDUCTION" && me && <DeductionModal key={room.phaseEndsAt} room={room} me={me} />}
-      {room?.phase === "RESULT" && <ResultModal room={room} />}
+      {room?.phase === "RESULT" && !tutorial && <ResultModal room={room} />}
+      {tutorial?.done && <TutorialDone guide={tutorial} />}
       {activeBin && me && <TrashModal bin={activeBin} me={me} onClose={() => setTrashBinId(null)} />}
       {inRoom && room && <SpectateBar room={room} sessionId={sessionId} />}
       {inRoom && room && (
@@ -363,10 +357,12 @@ export function App() {
           active={room.phase === "PLAYING" || room.phase === "DEDUCTION"}
         />
       )}
-      {inRoom && room && room.phase !== "LOBBY" && <MurderAlert deathCount={room.deathCount} phase={room.phase} />}
+      {inRoom && room && room.phase !== "LOBBY" && <MurderAlert deathCount={room.deathCount} phase={room.phase} low={tutorial !== null} />}
       <ReconnectNotice />
       {notice && (
-        <div className="pointer-events-none absolute top-14 left-1/2 z-40 w-max max-w-[90vw] -translate-x-1/2 rounded-lg border border-amber-500/70 bg-slate-950/95 px-4 py-2 text-center text-xs font-semibold text-amber-100">
+        <div className={`pointer-events-none absolute z-40 w-fit ${tutorial
+          ? "top-14 right-2 left-[264px] mx-auto lg:right-[350px] lg:left-[350px] max-lg:portrait:top-[230px] max-lg:portrait:left-2"
+          : "top-14 left-1/2 w-max max-w-[90vw] -translate-x-1/2"} rounded-lg border border-amber-500/70 bg-slate-950/95 px-4 py-2 text-center text-xs font-semibold text-amber-100`}>
           {notice}
         </div>
       )}

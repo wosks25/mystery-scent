@@ -6,6 +6,7 @@ import { chromium, type Browser, type Page } from "playwright-core";
 import { createServer, type ViteDevServer } from "vite";
 import type { GameProbe } from "../client/src/bridge/gameProbe";
 import { GameRoom } from "../server/src/rooms/GameRoom";
+import { TutorialRoom } from "../server/src/rooms/TutorialRoom";
 import { makeSlot } from "../server/src/systems/ItemSystem";
 
 /**
@@ -36,6 +37,7 @@ async function openBrowser(): Promise<Browser> {
 export async function startAll(): Promise<void> {
   game = new Server({ transport: new WebSocketTransport({}), greet: false });
   game.define("game", GameRoom).filterBy(["code"]);
+  game.define("tutorial", TutorialRoom).filterBy(["code"]);
   await game.listen(GAME_PORT);
   process.env.VITE_SERVER_URL = `http://127.0.0.1:${GAME_PORT}`;
   web = await createServer({
@@ -69,7 +71,6 @@ export class Tester {
     await context.addInitScript(([nickname, ahead]) => {
       localStorage.setItem("mystery-scent:nickname", String(nickname));
       localStorage.setItem("mystery-scent:graphics", "low");
-      for (const role of ["citizen", "killer"]) localStorage.setItem(`mystery-scent:tutorial:${role}`, "1");
       if (ahead) {
         const real = Date.now.bind(Date);
         Date.now = () => real() + Number(ahead);
@@ -190,6 +191,25 @@ export async function startMatch(testers: Tester[]): Promise<Match> {
     },
     async end() {
       await Promise.all(testers.map((t) => t.close()));
+    },
+  };
+}
+
+/** 메인 화면의 튜토리얼 버튼을 눌러 혼자 하는 연습방에 들어간다 */
+export async function startTutorial(tester: Tester, role: "생존자" | "살인마") {
+  await tester.goto();
+  await tester.page.getByRole("button", { name: role }).click();
+  const code = (await tester.until("연습방", (s) => s.room?.phase === "PLAYING" && s.isKiller !== null)).room!.roomCode;
+  const listed = await matchMaker.query({ name: "tutorial" });
+  const room = listed.map((r) => matchMaker.getLocalRoomById(r.roomId) as unknown as TutorialRoom).find((r) => r?.state.roomCode === code)!;
+  const id = (await tester.state()).sessionId;
+  return {
+    room,
+    /** 먼 길은 서버에서 자리를 옮겨 줄인다 */
+    async place(floor: FloorId, x: number, y: number): Promise<void> {
+      const player = room.state.players.get(id)!;
+      Object.assign(player, { floor, x, y, warp: player.warp + 1 });
+      await tester.until("자리 이동", (s) => s.me?.floor === floor && Math.hypot(s.me.x - x, s.me.y - y) < 4);
     },
   };
 }

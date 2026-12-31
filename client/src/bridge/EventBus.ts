@@ -19,6 +19,8 @@ import type {
   SoundMessage,
   SfxCueMessage,
   SurveillanceMessage,
+  TutorialMessage,
+  TutorialRole,
 } from "@mystery/shared";
 
 export interface NearbyPortal {
@@ -100,8 +102,11 @@ export interface BusEvents {
   "ui:inspectCorpse": { corpseId: string };
   /** 순찰 NPC에게 말 걸기 */
   "ui:talkNpc": { npcId: string };
-  /** 튜토리얼 열기 (설명서의 다시 보기 버튼) */
-  "ui:tutorial": { role: "citizen" | "killer" };
+  /** 튜토리얼 시작: 혼자 하는 연습방에 들어간다 */
+  "ui:tutorial": { role: TutorialRole };
+  "ui:tutorialSkip": null;
+  /** 연습방에서 지금 할 일 (연습방이 아니면 null) */
+  tutorial: TutorialMessage | null;
   /** CCTV: floor 로 보기·층 바꾸기, off 로 끄기 */
   "ui:cctv": { floor?: string; off?: boolean };
   cctv: CctvFeed;

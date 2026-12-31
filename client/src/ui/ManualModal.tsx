@@ -62,6 +62,8 @@ function pages(): Page[] {
         ["직업", "의사·경찰은 매 판 반드시 나옵니다. 감식반은 발자국을 90초까지 보고 돋보기·시체상태·루미놀을 쓸 수 있습니다. Q 능력(휴대폰은 몸상태 위 버튼): 정비공 원격 퓨즈(6분) / 학생 전력 질주 3초 +25%(45초, 발소리 커짐) / 기자 긴급 속보 — 가장 최근 시체가 있는 층을 모두에게 알림(판당 1번). 기자는 순찰 NPC에게서 최근 5분·5명까지 듣습니다. 탐정은 돋보기로 범행 경과 시간도 보고 T 쿨타임이 7초입니다. 플레이어 살인 금지 방에는 군인이 나오지 않습니다."],
         ["파밍", "가구의 노란 표시 앞에서 E로 줍습니다. 살해도구 25%(근접 60 · 독 25 · 원거리 10 · 폭발 5) · 살인 보조도구 20%(비옷·소음기·레이저사이트·증거인멸봉투·얼음) · 추리도구 55%. 시작 도구로 받는 무기도 같은 근접·독·원거리·폭발 비율로 정해집니다."],
         ["CCTV", "맨션·향수 1층 관리실, 사죄 1층 행정실의 CCTV 모니터 앞에서 E를 누르면 층을 골라 계단·엘리베이터 쪽 화면을 실시간으로 봅니다. 정전 중엔 꺼지고, 은신한 살인마는 찍히지 않습니다."],
+        ["속삭임", "채팅 옆 🤫 버튼을 켜면 같은 층 220px 안에 있는 사람에게만 말이 보입니다."],
+        ["유령 관전", "죽으면 위쪽 [관전]으로 다른 사람을 따라가며 볼 수 있습니다."],
         ["순찰 NPC", "복도를 도는 NPC에게 E로 말을 걸면 최근 3분 안에 지나간 사람을 알려줍니다 (은신 중인 살인마는 못 봄)."],
         ["플레이어 살인", "방장이 로비에서 허용·금지를 고릅니다. 새 방은 '금지'로 시작합니다 (금지면 살인마는 NPC만 죽일 수 있음)."],
         ["살인 알림", "누가 죽으면 모든 화면에 '어딘가에서 살인이 발생하였습니다'가 뜨고 위쪽 사망 수가 바로 올라갑니다. 장소는 알려주지 않습니다."],
@@ -166,7 +168,7 @@ function pages(): Page[] {
 }
 
 /** F5 게임 설명서: 좌우 화살표로 페이지를 넘긴다. */
-export function ManualModal({ onClose }: { onClose: () => void }) {
+export function ManualModal({ canPractice, onClose }: { canPractice: boolean; onClose: () => void }) {
   const backdrop = useBackdropClose(onClose);
   const list = pages();
   const [index, setIndex] = useState(0);
@@ -194,10 +196,10 @@ export function ManualModal({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <div className="mt-2 flex gap-2">
+        {canPractice && <div className="mt-2 flex gap-2">
           <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "citizen" })} className="flex-1 rounded-lg border border-emerald-700 bg-emerald-950/60 py-1.5 text-xs font-bold text-emerald-200">생존자 튜토리얼</button>
           <button type="button" onClick={() => eventBus.emit("ui:tutorial", { role: "killer" })} className="flex-1 rounded-lg border border-rose-700 bg-rose-950/60 py-1.5 text-xs font-bold text-rose-200">살인마 튜토리얼</button>
-        </div>
+        </div>}
         <div className="mt-3 flex items-center justify-between">
           <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 disabled:opacity-40">← 이전</button>
           <span className="font-mono text-xs text-slate-400">{index + 1} / {list.length}</span>

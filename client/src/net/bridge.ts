@@ -15,6 +15,8 @@ import {
   type MyBombMessage,
   type NoticeMessage,
   type SurveillanceMessage,
+  type TutorialMessage,
+  type TutorialRole,
 } from "@mystery/shared";
 import { Client, CloseCode, type Room } from "@colyseus/sdk";
 import { eventBus } from "../bridge/EventBus";
@@ -40,6 +42,9 @@ export function startNetwork(): void {
   });
   eventBus.on("ui:join", ({ nickname, code }) => {
     void connect("join", nickname, code);
+  });
+  eventBus.on("ui:tutorial", ({ role }) => {
+    void connectTutorial(role);
   });
   eventBus.on("ui:leave", () => {
     void leaveCurrent(true);
@@ -108,6 +113,22 @@ async function connect(kind: "create" | "join", nickname: string, code?: string)
   }
 }
 
+/** 튜토리얼: 나만 들어가는 연습방을 만든다 */
+async function connectTutorial(role: TutorialRole): Promise<void> {
+  // 완료 창에서 다시 시작할 때 앞 연습방 화면이 남지 않게 메인으로 돌린 뒤 들어간다
+  await leaveCurrent(true);
+  eventBus.emit("net:status", { status: "connecting", detail: "튜토리얼을 준비하는 중..." });
+  const client = new Client(ENDPOINT);
+  try {
+    room = await retryNetwork(() => createWithRetry(client, "나", role));
+    bindRoom(room);
+    room.send("start");
+  } catch (error) {
+    room = null;
+    eventBus.emit("net:status", { status: "error", error: errorText(error) });
+  }
+}
+
 /** 연결 자체가 안 된 오류 (서버가 잠들었거나 재시작 중, 인터넷 끊김) */
 function isNetworkError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error ?? "");
@@ -133,11 +154,12 @@ async function retryNetwork<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-async function createWithRetry(client: Client, nickname: string): Promise<Room> {
+async function createWithRetry(client: Client, nickname: string, tutorial?: TutorialRole): Promise<Room> {
   let last: unknown;
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
-      return await client.create("game", { nickname, code: makeRoomCode() });
+      const code = makeRoomCode();
+      return await (tutorial ? client.create("tutorial", { nickname, code, role: tutorial }) : client.create("game", { nickname, code }));
     } catch (error) {
       last = error;
     }
@@ -206,6 +228,9 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:callDeduction", () => next.send("callDeduction")));
   offs.push(eventBus.on("ui:vote", (payload) => next.send("vote", payload)));
   offs.push(eventBus.on("ui:coopReply", (payload) => next.send("coopReply", payload)));
+  offs.push(next.onMessage("tutorial", (m: TutorialMessage) => eventBus.emit("tutorial", m)));
+  offs.push(eventBus.on("ui:tutorialSkip", () => next.send("tutorialSkip")));
+  offs.push(() => eventBus.emit("tutorial", null));
   offs.push(next.onMessage("clue", (m: ClueMessage) => eventBus.emit("clue", m)));
   offs.push(next.onMessage("sound", (m: SoundMessage) => eventBus.emit("sound", m)));
   offs.push(next.onMessage("sfx", (m: SfxCueMessage) => eventBus.emit("sfx", m)));

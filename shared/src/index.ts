@@ -9,3 +9,4 @@ export * from "./traces";
 export * from "./investigationTexts";
 export * from "./cctv";
 export * from "./profileClueTexts";
+export * from "./tutorial";

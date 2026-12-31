@@ -11,9 +11,10 @@ interface InventoryPanelProps {
   selected: SelectedActor | null;
   hasRemoteBomb: boolean;
   killReadyAt: number;
+  practice: boolean;
 }
 
-export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, killReadyAt }: InventoryPanelProps) {
+export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, killReadyAt, practice }: InventoryPanelProps) {
   const max = bagLimit(me.job, me.profileReady);
   const isKiller = identity?.isKiller === true;
   const playing = room.phase === "PLAYING";
@@ -41,7 +42,7 @@ export function InventoryPanel({ room, me, identity, selected, hasRemoteBomb, ki
           선택 대상: <strong>{selected.name}</strong> ({selected.type === "npc" ? "NPC" : "플레이어"})
         </p>
       )}
-      {isKiller && playing && room.deathCount === 0 && (
+      {!practice && isKiller && playing && room.deathCount === 0 && (
         <button
           type="button"
           onClick={() => {

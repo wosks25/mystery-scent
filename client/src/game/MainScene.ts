@@ -29,6 +29,7 @@ import {
   type Wall,
   SPRINT_SPEED_MULT,
 } from "@mystery/shared";
+import { GuideMarker } from "./GuideMarker";
 import { SoundCompass } from "./SoundCompass";
 import Phaser from "phaser";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
@@ -124,6 +125,8 @@ export class MainScene extends Phaser.Scene {
   /** 유령 관전 중인 플레이어 sessionId */
   private spectateId: string | null = null;
   private compass?: SoundCompass;
+  /** 튜토리얼 목표 표시 */
+  private guide?: GuideMarker;
   /** 후추스프레이로 멈춘 내 캐릭터가 풀리는 시각 (performance.now 기준) */
   private frozenUntil = 0;
   /** 학생 전력 질주가 끝나는 시각 (performance.now 기준) */
@@ -179,6 +182,8 @@ export class MainScene extends Phaser.Scene {
     this.unsubscribe.push(eventBus.on("state", (view) => this.apply(view)));
     this.unsubscribe.push(eventBus.on("footprints", (message) => this.drawFootprints(message)));
     this.compass = new SoundCompass(this);
+    this.guide = new GuideMarker(this);
+    this.unsubscribe.push(eventBus.on("tutorial", (message) => this.guide?.set(message?.target ?? null)));
     this.unsubscribe.push(eventBus.on("sound", (message) => {
       this.sfx?.onNetSound(message);
       this.compass?.add(message);
@@ -225,6 +230,7 @@ export class MainScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (this.drawnFloor) this.compass?.draw(this.drawnFloor as FloorId);
+    this.guide?.draw(this.drawnFloor);
     for (const actor of this.actors.values()) actor.step(delta);
     if (!this.cursors || !this.wasd) return;
     let x = 0;

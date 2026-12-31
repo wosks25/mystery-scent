@@ -60,7 +60,7 @@ const KILLER_REVEAL_DELAY_MS = 3000;
 /** 시야(StateView) 갱신 주기: 틱 50ms(초당 20회) x 2 = 100ms */
 const VIEW_EVERY_TICKS = 2;
 
-interface JoinOptions {
+export interface JoinOptions {
   code?: string;
   nickname?: string;
 }
@@ -75,7 +75,7 @@ export class GameRoom extends Room<{ state: GameState }> {
 
   private hostId: string | null = null;
   /** 접속 중이면 소켓, 끊겨서 기다리는 중이면 우편함 */
-  private readonly sockets = new Map<string, { send: (type: string, payload?: unknown) => void }>();
+  protected readonly sockets = new Map<string, { send: (type: string, payload?: unknown) => void }>();
   /** 끊긴 사람 → 유예를 바로 끝내는 함수 */
   private readonly dropped = new Map<string, () => void>();
   /** 한 번이라도 끊겼던 사람의 재접속 표 */
@@ -88,21 +88,21 @@ export class GameRoom extends Room<{ state: GameState }> {
   private readonly moveBudgets = new Map<string, MoveBudget>();
   private readonly rides = new Map<string, Ride>();
   private readonly patrolIndex = new Map<string, number>();
-  private readonly spotQueues = new Map<string, ItemId[]>();
+  protected readonly spotQueues = new Map<string, ItemId[]>();
   private readonly farmJobs = new Map<string, FarmJob>();
   /** 클라이언트별 서버 권위 시야 */
   private readonly views = new Map<string, StateView>();
-  private ctx!: RoomContext;
+  protected ctx!: RoomContext;
   private killerTimer?: { clear: () => void };
   /** 이번 판 살인마 (살인마 통보 3초 전에도 알고 있도록 배정 때 기록) */
   private assignedKiller = "";
   /** 최근 3판의 살인마 (재선정 확률 1%) */
   private recentKillers: Array<{ sessionId: string; nickname: string }> = [];
-  private radarWatchers = new Set<string>();
+  protected radarWatchers = new Set<string>();
   private radarAt = { value: 0 };
-  private witnessLog: WitnessLog = new Map();
+  protected witnessLog: WitnessLog = new Map();
   private witnessAt = { value: 0 };
-  private cctvWatchers: CctvWatchers = new Map();
+  protected cctvWatchers: CctvWatchers = new Map();
   private cctvAt = { value: 0 };
   private footprints: FootprintLog = createFootprintLog();
   /** 직업 Q 능력 쿨타임·1회 사용 기록 (판마다 초기화) */
@@ -110,7 +110,7 @@ export class GameRoom extends Room<{ state: GameState }> {
   /** 방장이 내보낸 닉네임 (이 방에 다시 못 들어옴) */
   private kicked = new Set<string>();
   /** 이번 판에 살인마 포기를 이미 썼는지 (판당 1번) */
-  private forfeitUsed = false;
+  protected forfeitUsed = false;
 
   onCreate(options: JoinOptions) {
     const code = String(options.code ?? "").trim().toUpperCase();
@@ -223,7 +223,7 @@ export class GameRoom extends Room<{ state: GameState }> {
   }
 
   /** 메시지 받기: 도배를 거른 뒤 처리한다 */
-  private on(type: string, handler: (client: Client, message: any) => void) {
+  protected on(type: string, handler: (client: Client, message: any) => void) {
     this.onMessage(type, (client: Client, message: unknown) => {
       const now = Date.now();
       if (this.limiter.allow(client.sessionId, type, now)) {
@@ -332,7 +332,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     releaseCode(this.state.roomCode);
   }
 
-  private tick(dt: number, now: number) {
+  protected tick(dt: number, now: number) {
     const ctx = this.ctx;
     const arrived = stepSimulation({
       dt,
@@ -437,6 +437,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     if (!player) return;
     const res = run(player);
     if (!res) return;
+    this.acted(typeof res === "string" ? res : res.notice);
     if (typeof res === "string") {
       client.send("notice", { text: res });
       return;
@@ -447,8 +448,11 @@ export class GameRoom extends Room<{ state: GameState }> {
     while (this.ctx.announcements.length > 0) this.sendSystem(this.ctx.announcements.shift()!);
   }
 
+  /** 방금 한 행동의 안내문 (연습방 TutorialRoom 이 단계 확인에 쓴다) */
+  protected acted(_text: string): void {}
+
   /** NPC·아이템·문·시체·폭탄 등 월드를 처음 상태로 되돌린다. */
-  private resetWorld() {
+  protected resetWorld() {
     this.witnessLog.clear();
     this.jobSkill.readyAt.clear();
     this.jobSkill.newsUsed.clear();
@@ -518,7 +522,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     state.killerName = "";
   }
 
-  private backToLobby() {
+  protected backToLobby() {
     this.resetWorld();
     this.state.phase = "LOBBY";
     let index = 0;
@@ -589,7 +593,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     if (isPlayerKillMode(mode)) this.state.playerKillMode = mode;
   }
 
-  private handleStart(client: Client) {
+  protected handleStart(client: Client) {
     if (client.sessionId !== this.hostId || this.state.phase !== "LOBBY") {
       client.send("notice", { text: "방장만 게임을 시작할 수 있습니다." });
       return;
@@ -755,7 +759,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     }
   }
 
-  private broadcastSound(alert: SoundAlert) {
+  protected broadcastSound(alert: SoundAlert) {
     for (const player of this.state.players.values()) {
       const text = formatAlert(alert, player.profileReady && player.job === "REPORTER");
       const socket = this.sockets.get(player.sessionId);

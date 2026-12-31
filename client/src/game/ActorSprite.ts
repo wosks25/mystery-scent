@@ -58,7 +58,10 @@ export class ActorSprite {
     if (onSelect) {
       this.container.setSize(36, 46);
       this.container.setInteractive({ useHandCursor: true });
-      this.container.on("pointerdown", onSelect);
+      // 캐릭터 위에 떠 있는 버튼(퀵슬롯·창)을 눌렀을 때는 뒤의 사람을 고르지 않는다
+      this.container.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.downElement === scene.game.canvas) onSelect();
+      });
     }
   }
 

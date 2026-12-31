@@ -2,6 +2,7 @@ import config from "@colyseus/tools";
 import cors from "cors";
 import express from "express";
 import { GameRoom } from "./rooms/GameRoom";
+import { TutorialRoom } from "./rooms/TutorialRoom";
 import { exchangeDiscordCode } from "./discordAuth";
 
 /**
@@ -11,6 +12,7 @@ import { exchangeDiscordCode } from "./discordAuth";
 export default config({
   initializeGameServer: (gameServer) => {
     gameServer.define("game", GameRoom).filterBy(["code"]);
+    gameServer.define("tutorial", TutorialRoom).filterBy(["code"]);
   },
   initializeExpress: (app) => {
     app.use(cors());

@@ -11,6 +11,8 @@ interface HudProps {
   room: RoomView | null;
   me: PlayerView | null;
   inRoom: boolean;
+  /** 튜토리얼 연습방: 방 코드·초대를 숨긴다 */
+  practice: boolean;
   onLeave: () => void;
   onProfile: () => void;
   onBlueprint: () => void;
@@ -20,7 +22,7 @@ interface HudProps {
   onItemInfo: () => void;
 }
 
-export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyStatus, onTogglePanel, onManual, onItemInfo }: HudProps) {
+export function Hud({ room, me, inRoom, practice, onLeave, onProfile, onBlueprint, onBodyStatus, onTogglePanel, onManual, onItemInfo }: HudProps) {
   const mode = room ? killModeLabel(room.playerKillMode) : killModeLabel("FORBIDDEN");
   const now = useNow(Boolean(room && room.phase !== "LOBBY"));
   const phaseLabel = !inRoom
@@ -46,12 +48,12 @@ export function Hud({ room, me, inRoom, onLeave, onProfile, onBlueprint, onBodyS
   const status = (
     <>
       <span className="shrink-0 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">{phaseLabel}</span>
-      {inRoom && room?.roomCode && (
+      {inRoom && !practice && room?.roomCode && (
         <span className="shrink-0 rounded-full border border-amber-400/60 bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold tracking-widest text-amber-300">
           {room.roomCode}
         </span>
       )}
-      {inRoom && room?.roomCode && <InviteButton code={room.roomCode} compact={compact} />}
+      {inRoom && !practice && room?.roomCode && <InviteButton code={room.roomCode} compact={compact} />}
       {place && <span className="shrink-0 truncate text-xs font-bold text-sky-200">{place}</span>}
       {room && room.phase !== "LOBBY" && (
         <span className="shrink-0 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
