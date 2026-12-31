@@ -4,12 +4,11 @@ import type Phaser from "phaser";
 /**
  * 효과음 (client/public/assets/sfx_<파일>.wav).
  * 소리 하나(그룹)에 파일이 여러 개면 날 때마다 무작위로 고른다.
- * 향수 효과음 팩 v4: 발소리·문·총성·폭발·비명. 피·엘리베이터는 tools/gen_sounds.py.
+ * 비명만 향수 효과음 팩 v4 이고, 나머지는 모두 tools/gen_sounds.py 로 합성한다.
  */
 export const SFX_GROUPS = {
-  step: ["footstep_01"],
+  step: ["footstep_01", "footstep_02", "footstep_03"],
   door: ["door_wood_01", "door_wood_02", "door_wood_03", "door_wood_04"],
-  // gun_shot_02 는 5초짜리(재장전 포함)라 쓰지 않는다.
   gunshot: ["gun_shot_01", "gun_shot_03"],
   explosion: ["explosion_bomb"],
   screamFemale: ["scream_female"],
@@ -24,7 +23,7 @@ export const SFX_GROUPS = {
 type SfxKey = keyof typeof SFX_GROUPS;
 export const SFX: readonly string[] = Object.values(SFX_GROUPS).flat();
 
-/** 팩 README 권장 채널 음량 배율 */
+/** 소리 종류별 음량 배율 */
 const VOL = { step: 0.35, door: 0.65, gunshot: 0.9, explosion: 0.9, scream: 0.85, item: 0.7, empty: 0.9 } as const;
 
 const MUTE_KEY = "mystery-scent:muted";
@@ -156,7 +155,7 @@ export class SoundFx {
     const radius = loud ? HEAR_RADIUS * 2 : HEAR_RADIUS;
     const base = loud ? Math.min(1, VOL.step * 2) : VOL.step;
     const volume = id === "me" ? base : base * Math.max(0, 1 - d / radius);
-    // 발소리 파일이 하나라서 왼발·오른발은 음높이를 살짝 다르게 한다
+    // 왼발·오른발은 음높이를 살짝 다르게 한다
     this.play("step", volume, (prev.foot ? 1 : 0.9) * (0.96 + Math.random() * 0.08));
   }
 

@@ -39,14 +39,14 @@
 | 파일 | 출처 | 만든 도구 | 상태 |
 | --- | --- | --- | --- |
 | `assets/sfx_blood.wav` | 코드로 합성 (2026-12-31 받아 온 녹음을 대신해 새로 만듦) | `tools/gen_sounds.py` | ✅ |
-| `assets/sfx_footstep_*` | '향수 효과음 팩 v4': 스타크래프트 유즈맵의 음성 파일을 AI 에 직접 넣어 변환 | AI (도구 이름 기록 없음) | ⚠️ 원본 소리의 권리가 남을 수 있음. 교체 권장. **게임에서 쓰는 중** |
-| `assets/sfx_door_wood_*` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
-| `assets/sfx_gun_*` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
-| `assets/sfx_explosion_bomb.wav` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
-| `assets/sfx_scream_*` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
-| `assets/sfx_item_pickup.wav` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
-| `assets/sfx_investigate_result.wav` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
-| `assets/sfx_water_wash.wav` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
+| `assets/sfx_footstep_*` | 코드로 합성 (2026-12-31 효과음 팩 v4 를 대신해 새로 만듦) | `tools/gen_sounds.py` | ✅ |
+| `assets/sfx_door_wood_*` | 코드로 합성 (2026-12-31 효과음 팩 v4 를 대신해 새로 만듦) | `tools/gen_sounds.py` | ✅ |
+| `assets/sfx_gun_*` | 코드로 합성 (2026-12-31 효과음 팩 v4 를 대신해 새로 만듦) | `tools/gen_sounds.py` | ✅ |
+| `assets/sfx_explosion_bomb.wav` | 코드로 합성 (2026-12-31 효과음 팩 v4 를 대신해 새로 만듦) | `tools/gen_sounds.py` | ✅ |
+| `assets/sfx_scream_*` | '향수 효과음 팩 v4': 스타크래프트 유즈맵의 음성 파일을 AI 에 직접 넣어 변환 | AI (도구 이름 기록 없음) | ⚠️ 원본 소리와 성우 목소리의 권리가 남을 수 있음. 교체 필요. **게임에서 쓰는 중** |
+| `assets/sfx_item_pickup.wav` | 코드로 합성 (2026-12-31 효과음 팩 v4 를 대신해 새로 만듦) | `tools/gen_sounds.py` | ✅ |
+| `assets/sfx_investigate_result.wav` | 코드로 합성 (2026-12-31 효과음 팩 v4 를 대신해 새로 만듦) | `tools/gen_sounds.py` | ✅ |
+| `assets/sfx_water_wash.wav` | 코드로 합성 (2026-12-31 효과음 팩 v4 를 대신해 새로 만듦) | `tools/gen_sounds.py` | ✅ |
 | `assets/sfx_elevator.wav` | 코드로 합성 | `tools/gen_sounds.py` | ✅ |
 | `assets/sfx_step*` | 코드로 합성. 지금 게임에서는 쓰지 않음 | `tools/gen_sounds.py` | ✅ |
 | `assets/sfx_door_open.wav` | 위와 같음 | `tools/gen_sounds.py` | ✅ |
