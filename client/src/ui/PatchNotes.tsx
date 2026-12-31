@@ -9,6 +9,11 @@ interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    date: "2027-01-01",
+    title: "1.1 · 발자국 지속시간",
+    items: ["피·흙·물 발자국이 1.5초 뒤 사라짐 (이전 피·흙 40초, 물 25초). 감식반은 그대로 90초까지 봄"],
+  },
+  {
     date: "2026-12-31",
     title: "12.31 저녁 · 재접속 30초, 버그 수정, 새 바닥·벽",
     items: [

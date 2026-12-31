@@ -512,7 +512,7 @@ export class MainScene extends Phaser.Scene {
     }
   }
 
-  /** 발자국: 걸은 방향으로 좌우 발이 번갈아 찍히고, 오래될수록 흐려진다. */
+  /** 발자국: 걸은 방향으로 돌려 그리고, 오래될수록 흐려진다. 좌우 발 자리는 서버가 정해 보낸다. */
   private drawFootprints(message: FootprintMessage) {
     const gfx = this.footprintGfx;
     if (!gfx) return;
@@ -521,14 +521,11 @@ export class MainScene extends Phaser.Scene {
     // 피(빨강) · 흙(갈색) · 물(하늘색). 어두운 바닥·잔디에서도 보이게 크게, 테두리를 둘러 그린다
     const COLORS = [0xdc2626, 0xa0622d, 0x93c5fd] as const;
     const EDGES = [0x450a0a, 0x2b1606, 0x1e3a5f] as const;
-    message.prints.forEach(([x, y, kind, angle, faded], i) => {
+    message.prints.forEach(([x, y, kind, angle, faded]) => {
       const alpha = (kind === 2 ? 0.6 : 0.9) * (1 - faded / 110);
       const rad = (angle * Math.PI) / 180;
-      const side = i % 2 === 0 ? 1 : -1;
-      const fx = x + Math.cos(rad + Math.PI / 2) * 4 * side;
-      const fy = y + Math.sin(rad + Math.PI / 2) * 4 * side;
       gfx.save();
-      gfx.translateCanvas(fx, fy);
+      gfx.translateCanvas(x, y);
       gfx.rotateCanvas(rad);
       gfx.fillStyle(EDGES[kind], alpha * 0.7);
       gfx.fillEllipse(1, 0, 14, 8);
