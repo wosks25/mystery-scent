@@ -181,3 +181,34 @@ test("끊긴 동안 나간 사람은 돌아온 뒤 화면에 남지 않고, 위�
   assert.ok(view.players.get(id).warp > warp, "위치 다시 맞추기");
   await closeAll(seats.slice(0, 2));
 });
+
+test("재접속이 끝나기 전에 또 끊겨도 자리를 지킨다", async () => {
+  const { seats, local } = await openRoom(3);
+  seats[0]!.room.send("start");
+  await until(() => local.state.phase === "PLAYING", "시작");
+  const id = seats[1]!.room.sessionId;
+  const token = seats[1]!.room.reconnectionToken;
+  dropSocket(seats[1]!, false);
+  await until(() => local.state.players.get(id)?.connected === false, "끊김 표시");
+
+  // 서버에는 돌아왔지만 확인 응답을 보내기 전에 끊긴 접속을 흉내 낸다 (그래서 새 표도 받지 못했다)
+  const [roomId, key] = token.split(":");
+  const reply = await fetch(`http://127.0.0.1:${PORT}/matchmake/reconnect/${roomId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reconnectionToken: key }),
+  });
+  const { processId } = (await reply.json()) as { processId: string };
+  const half = new WebSocket(`ws://127.0.0.1:${PORT}/${processId}/${roomId}?sessionId=${id}&reconnectionToken=${key}`);
+  await until(() => local.state.players.get(id)?.connected === true, "반쯤 재접속");
+  half.close();
+  await until(() => local.state.players.get(id)?.connected !== true, "다시 끊김");
+  await wait(100);
+  assert.ok(local.state.players.has(id), "유예 없이 내보냈다");
+
+  const back = await new Client(`http://127.0.0.1:${PORT}`).reconnect(token);
+  await until(() => local.state.players.get(id)?.connected === true, "재접속");
+  assert.equal(local.state.phase, "PLAYING");
+  await back.leave();
+  await closeAll([seats[0]!, seats[2]!]);
+});

@@ -9,7 +9,9 @@
 - 클라이언트: Phaser 4 + React + Vite + Tailwind CSS
 - 서버: Colyseus (Node.js)
 - 패키지 매니저: npm
-- 주의: Phaser API 문법이 불확실할 경우 임의로 추측하지 말고 설치된 `node_modules/phaser/types`를 먼저 확인한 뒤 작성한다.
+- 주의: Phaser API 문법이 불확실할 경우 임의로 추측하지 말고 설치된 `node_modules/phaser/types`를 먼저 확인한 뒤 작성한다. Phaser 공식 스킬 4개(`v3-to-v4-migration`, `filters-and-postfx`, `render-textures`, `particles`)는 `.claude/skills/`에 있고, 나머지는 `node_modules/phaser/skills/`에서 읽는다. Phaser 버전을 올리면 4개를 새 버전으로 다시 복사한다.
+- 에셋: `client/public/`에 그림·소리를 추가하면 출처와 이용 조건을 `CREDITS.md`에 적는다 (`npm test`가 확인).
+- 시험: 규칙은 `npm test`, 진짜 브라우저 3개로 하는 재접속·은신·투표 시험은 `npm run test:play`. 화면에서 하는 동작을 바꾸면 둘 다 돌린다.
 
 ## 3. 절대 금지 사항 (기획 왜곡 방지)
 1. **마피아/어몽어스식 역할 분리 금지:** '살인마'를 하나의 직업으로 분리하지 마라. 모든 플레이어는 먼저 `profile(이름, 나이, 성별, 직업)`을 부여받고, 그와 별개인 서버 비밀 플래그 `isKiller: boolean`으로 살인마 1명이 중첩 결정된다.

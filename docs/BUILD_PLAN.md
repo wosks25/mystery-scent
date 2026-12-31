@@ -52,4 +52,7 @@
 - [x] 버그 수정: 유령이 나가면 사망 수가 줄던 문제 · 추리 중 독 사망 · 폭탄 설치 뒤 살인마 포기 · 1:1 판정 · 투표 중 퇴장
 - [x] 재접속 유예 30초, 새로고침 복귀, 기기 시계 보정, 메시지 도배 방지
 - [x] 자동 테스트: `npm test` (서버 규칙 + 실제 서버 접속 테스트 `server/test/`, 시계 테스트 `client/test/`)
+- [x] 자동 플레이 시험: `npm run test:play` (`e2e/`, 브라우저 3개로 재접속·새로고침·기기 시계·은신·투표). PC에 설치된 크롬이나 엣지를 쓴다
+- [x] 에셋 출처 `CREDITS.md`, Phaser 4 공식 스킬 4개 `.claude/skills/`
+- [ ] `CREDITS.md`의 ⚠️ 항목 출처 확인 (효과음 팩, 신분증 사진, 아이콘, 구매 팩 이용 조건)
 - [x] 바닥·벽·물·나무·분수 그림 교체 (`tools/gen_pixelcore_tiles.mjs` → `client/public/assets/pc/`)

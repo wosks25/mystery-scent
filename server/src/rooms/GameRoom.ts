@@ -78,6 +78,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   private readonly sockets = new Map<string, { send: (type: string, payload?: unknown) => void }>();
   /** 끊긴 사람 → 유예를 바로 끝내는 함수 */
   private readonly dropped = new Map<string, () => void>();
+  /** 한 번이라도 끊겼던 사람의 재접속 표 */
+  private readonly seatTokens = new Map<string, string>();
   private readonly limiter = new RateLimiter();
   reconnectGraceSec = RECONNECT_GRACE_SEC;
   /** 악의적 폭주를 끊는 한도. 평소 도배는 RateLimitSystem 이 메시지만 버린다. */
@@ -260,6 +262,9 @@ export class GameRoom extends Room<{ state: GameState }> {
   onDrop(client: Client, code?: number) {
     const player = this.state.players.get(client.sessionId);
     if (!player || !deservesGrace(code)) return;
+    // 돌아오는 도중(확인 응답 전)에 또 끊긴 사람: Colyseus 는 아직 입장 전으로 보고 유예를 거절하므로 입장한 것으로 표시한다
+    if (this.seatTokens.has(client.sessionId)) (client as { _enqueuedMessages?: unknown })._enqueuedMessages = undefined;
+    else this.seatTokens.set(client.sessionId, client.reconnectionToken);
     const seat = this.allowReconnection(client, this.reconnectGraceSec);
     seat.catch(() => undefined);
     this.dropped.set(client.sessionId, () => seat.reject(false));
@@ -274,6 +279,8 @@ export class GameRoom extends Room<{ state: GameState }> {
     const player = this.state.players.get(id);
     if (!player) return;
     const box = this.sockets.get(id);
+    // 표를 바꾸지 않는다: 새 표를 받기 전에 또 끊기면 옛 표로 돌아와야 한다
+    client.reconnectionToken = this.seatTokens.get(id) ?? client.reconnectionToken;
     this.dropped.delete(id);
     this.sockets.set(id, client);
     this.moveBudgets.delete(id);
@@ -286,6 +293,7 @@ export class GameRoom extends Room<{ state: GameState }> {
 
   onLeave(client: Client) {
     this.dropped.delete(client.sessionId);
+    this.seatTokens.delete(client.sessionId);
     this.limiter.forget(client.sessionId);
     this.radarWatchers.delete(client.sessionId);
     this.cctvWatchers.delete(client.sessionId);
