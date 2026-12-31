@@ -25,35 +25,27 @@ export function lookFrame(index: number, dir: Dir, col = 0): number {
 export const DIRS = ["down", "left", "right", "up"] as const;
 export type Dir = (typeof DIRS)[number];
 
-/**
- * 구매한 호러 팩(Modern House - With a horror twist)에서 잘라 만든 그림 (tools/gen_pack_assets.py → assets/pack/)
- * 바닥: 같은 이름의 기본 그림을 대신한다. 가구: 앞모습이라 회전하지 않고 세워 그린다.
- */
-const PACK_FLOORS = new Set([
-  "floor_wood", "floor_wood_dark", "floor_carpet_red", "floor_carpet_blue", "floor_tile", "floor_tile_mint",
-  "floor_concrete",
-]);
-export const PACK_FURNITURE = new Set([
+/** tools/gen_house.py 가 그린 집 안 가구 (assets/house/). 앞모습이라 회전하지 않고 세워 그린다. */
+export const HOUSE_FURNITURE = new Set([
   "bed", "sofa", "bookshelf", "tv", "wardrobe", "dresser", "nightstand", "table", "plant", "rug",
   "toilet", "basin", "fridge", "counter", "stove", "washer", "cabinet", "chair",
 ]);
 /** tools/gen_pixelcore_tiles.mjs 가 만든 그림 (assets/pc/). 같은 이름의 예전 그림을 대신한다. */
 const PC_TILES = new Set([
+  "floor_wood", "floor_wood_dark", "floor_carpet_red", "floor_carpet_blue", "floor_tile", "floor_tile_mint", "floor_concrete",
   "floor_hall", "floor_carpet_green", "floor_carpet_purple", "floor_lobby", "floor_linoleum", "floor_grass", "floor_sand",
   "floor_asphalt", "floor_track", "floor_cobble", "floor_deck", "floor_water",
   "wall_top", "wall_face", "edge_grass", "water_glint",
 ]);
 const PC_FURNITURE = new Set(["tree", "fountain"]);
-/** 벽 옆(90°·270°)에 놓일 때 쓰는 옆모습이 있는 가구 */
-export const PACK_SIDE = new Set(["sofa", "toilet"]);
-/** 가로로 이어 붙여 길이를 맞추는 가구 */
-export const PACK_TILED = new Set(["bookshelf", "counter"]);
+/** 벽 옆에 놓일 때 쓰는 옆모습이 있는 가구. 그림은 오른쪽 벽(90°) 기준이고 왼쪽 벽(270°)이면 뒤집는다 */
+export const HOUSE_SIDE = new Set(["sofa", "cabinet"]);
 
 export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
-  for (const key of TEXTURES) load.image(key, `assets/${PC_TILES.has(key) ? "pc/" : PACK_FLOORS.has(key) ? "pack/" : ""}${key}.png`);
-  for (const kind of PACK_FURNITURE) load.image(`pack_${kind}`, `assets/pack/${kind}.png`);
-  for (const kind of PACK_SIDE) load.image(`pack_${kind}_side`, `assets/pack/${kind}_side.png`);
-  load.image("pack_elevator", "assets/pack/prop_elevator.png");
+  for (const key of TEXTURES) load.image(key, `assets/${PC_TILES.has(key) ? "pc/" : ""}${key}.png`);
+  for (const kind of HOUSE_FURNITURE) load.image(`house_${kind}`, `assets/house/${kind}.png`);
+  for (const kind of HOUSE_SIDE) load.image(`house_${kind}_side`, `assets/house/${kind}_side.png`);
+  load.image("house_elevator", "assets/house/elevator.png");
   // tools/gen_furniture.py 가 만든 가구 그림 (furn_<종류>.png)
   for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, PC_FURNITURE.has(kind) ? `assets/pc/${kind}.png` : `assets/furn_${kind}.png`);
   load.spritesheet("fx_fire", "assets/fx_fire.png", { frameWidth: 20, frameHeight: 28 });
@@ -133,11 +125,11 @@ export function roomTexture(room: Room): string {
   return Number.isFinite(num) ? CARPETS[num % CARPETS.length] : "floor_wood";
 }
 
-/** 도트 그림(캐릭터·시체·호러 팩)은 확대해도 흐려지지 않게 가장 가까운 픽셀로 그린다 */
+/** 도트 그림(캐릭터·시체·가구)은 확대해도 흐려지지 않게 가장 가까운 픽셀로 그린다 */
 export function applyPixelFilters(textures: Phaser.Textures.TextureManager): void {
-  const keys: string[] = [...CHAR_SHEETS, "people_corpse", "people_corpse_cloth", "pack_elevator"];
-  for (const kind of PACK_FURNITURE) keys.push(`pack_${kind}`);
-  for (const kind of PACK_SIDE) keys.push(`pack_${kind}_side`);
-  keys.push(...PACK_FLOORS, ...PC_TILES, ...[...PC_FURNITURE].map((kind) => `furn_${kind}`));
+  const keys: string[] = [...CHAR_SHEETS, "people_corpse", "people_corpse_cloth", "house_elevator"];
+  for (const kind of HOUSE_FURNITURE) keys.push(`house_${kind}`);
+  for (const kind of HOUSE_SIDE) keys.push(`house_${kind}_side`);
+  keys.push(...PC_TILES, ...[...PC_FURNITURE].map((kind) => `furn_${kind}`));
   for (const key of keys) if (textures.exists(key)) textures.get(key).setFilter(1 /* Phaser.Textures.FilterMode.NEAREST */);
 }

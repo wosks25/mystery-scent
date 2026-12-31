@@ -176,7 +176,71 @@ const grit = (amount, seed, patches = true) => (F) => {
   return (!patches ? 0 : patch > 0.68 ? 1 : patch < 0.3 ? -1 : 0) + (h < amount ? -1 : h > 1 - amount ? 1 : 0);
 };
 
+/** 마루: 가로로 놓인 널. 줄마다 이음 위치가 어긋난다 */
+const floorboards = (F) => {
+  const b = 16;
+  const u = Math.floor(mod(F.u, T));
+  const v = Math.floor(mod(F.v, T));
+  const row = Math.floor(v / b);
+  const along = mod(u - Math.floor(hash(row, 1, 61) * 8) * 16, T);
+  const board = Math.floor(along / 128);
+  const y = v % b;
+  if (y === 0 || along % 128 === 0) return -2;
+  let step = Math.round((hash(row, board, 62) - 0.5) * 2.2);
+  if (y === 1) step += 1;
+  const vein = noise(u, v * 4 + row * 64, 32, 63 + row);
+  return step - (vein > 0.72 && y % 3 === 1 ? 1 : 0);
+};
+
+/** 짙은 마루: 네모 틀 안에 널을 엇갈려 끼운 쪽마루 */
+const parquet = (F) => {
+  const c = 64;
+  const u = Math.floor(mod(F.u, T));
+  const v = Math.floor(mod(F.v, T));
+  const x = u % c;
+  const y = v % c;
+  const i = Math.floor(u / c);
+  const j = Math.floor(v / c);
+  if (x === 0 || y === 0) return -2;
+  if (x < 7 || y < 7) return (x === 1 || y === 1 ? 1 : 0) + (x === 6 || y === 6 ? -2 : 0);
+  // 틀 안: 대각선 널
+  const flip = (i + j) % 2 ? x + y : x - y + c;
+  if (flip % 12 === 0) return -2;
+  return Math.round((hash(Math.floor(flip / 12), i * 4 + j, 71) - 0.5) * 2) + (flip % 12 === 1 ? 1 : 0);
+};
+
+/** 파란 카펫: 작은 별 모양이 엇갈려 놓인다 */
+const stars = (F) => {
+  const u = Math.floor(F.u);
+  const v = Math.floor(F.v);
+  const row = Math.floor(mod(v, T) / 16);
+  const x = Math.abs(mod(u + (row % 2) * 16, 32) - 16);
+  const y = Math.abs(mod(v, 16) - 8);
+  if (x + y < 2) return 2;
+  if ((x === 0 && y < 5) || (y === 0 && x < 5)) return 1;
+  if (x + y === 6) return -1;
+  return mod(u + v, 4) === 0 && mod(v, 4) < 2 ? -1 : 0;
+};
+
+/** 욕실 바닥: 8px 어긋난 작은 타일 */
+const mosaic = (F) => {
+  const u = Math.floor(mod(F.u, T));
+  const v = Math.floor(mod(F.v, T));
+  const row = Math.floor(v / 16);
+  const x = (u + (row % 2) * 8) % T;
+  if (v % 16 < 2 || x % 16 < 2) return -2;
+  const tone = hash(Math.floor(x / 16), row, 81);
+  return (tone > 0.86 ? -1 : tone < 0.14 ? 1 : 0) + (v % 16 === 2 ? 1 : 0);
+};
+
 const TILES = {
+  floor_wood: { ramp: [0x261d1b, 0x54423a, 0x77604f], steps: 9, mat: { body: 4, pattern: floorboards } },
+  floor_wood_dark: { ramp: [0x1d1413, 0x4a322a, 0x6f4e3c], steps: 9, mat: { body: 4, pattern: parquet } },
+  floor_carpet_red: { ramp: [0x240c14, 0x5e2230, 0x8c4a48], steps: 7, mat: { body: 3, pattern: damask(64) } },
+  floor_carpet_blue: { ramp: [0x101626, 0x2a3a58, 0x586f90], steps: 7, mat: { body: 3, pattern: stars } },
+  floor_tile: { ramp: [0x6c675f, 0xaea799, 0xd0c9ba], steps: 9, mat: { body: 5, pattern: patternOf("panels", { cell: [32, 32], bevel: 1, seed: 15 }), vary: 0.5 } },
+  floor_tile_mint: { ramp: [0x4c6660, 0x88a89c, 0xb4cdc0], steps: 9, mat: { body: 5, pattern: mosaic } },
+  floor_concrete: { ramp: [0x26292e, 0x565a5f, 0x7e8284], steps: 9, mat: { body: 4, pattern: grit(0.07, 24), wear: { amount: 0.03, step: -1, run: 7, cluster: 40 } } },
   floor_hall: { ramp: [0x1c0d14, 0x4a1f2b, 0x7a3f42], steps: 7, mat: { body: 3, pattern: damask(32) } },
   floor_carpet_green: { ramp: [0x101d1a, 0x27443a, 0x547460], steps: 7, mat: { body: 3, pattern: damask(32) } },
   floor_carpet_purple: { ramp: [0x191424, 0x3b3050, 0x6c5a80], steps: 7, mat: { body: 3, pattern: damask(32) } },

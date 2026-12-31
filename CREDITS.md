@@ -9,11 +9,7 @@
 
 | 파일 | 출처 | 만든 도구 | 상태 |
 | --- | --- | --- | --- |
-| `assets/pack/*` | 구매: 'Modern House Tile Set - With a horror twist' 2.0 (ManicPixelDreamGirl)에서 잘라 만듦 | `tools/gen_pack_assets.py` | ⚠️ 원본 재배포 금지. 잘라 만든 그림을 **공개 저장소**에 둬도 되는지 구매한 곳의 조건 확인 필요 |
-| `assets/char_m_*` | 구매: 같은 제작자의 Andreas 캐릭터. 지금 게임에서는 쓰지 않음 | `tools/gen_pack_characters.py` | ⚠️ 위와 같음 |
-| `assets/char_f_*` | 구매: 같은 제작자의 Lisa 캐릭터. 지금 게임에서는 쓰지 않음 | `tools/gen_pack_characters.py` | ⚠️ 위와 같음 |
-| `assets/corpse_m_*` | 위의 Andreas 로 만듦. 지금 게임에서는 쓰지 않음 | `tools/gen_pack_characters.py` | ⚠️ 위와 같음 |
-| `assets/corpse_f_*` | 위의 Lisa 로 만듦. 지금 게임에서는 쓰지 않음 | `tools/gen_pack_characters.py` | ⚠️ 위와 같음 |
+| `assets/house/*` | 코드로 그림 (2026-12-31 구매 팩 그림을 대신해 새로 디자인) | `tools/gen_house.py` | ✅ |
 | `assets/char_base.png` | 코드로 그림. 지금 게임에서는 쓰지 않음 | `tools/gen_assets.py` | ✅ |
 | `assets/char_cloth.png` | 위와 같음 | `tools/gen_assets.py` | ✅ |
 | `assets/corpse_base.png` | 위와 같음 | `tools/gen_assets.py` | ✅ |
@@ -32,26 +28,26 @@
 | `assets/wall.png` | 코드로 그림 | `tools/gen_assets.py` | ✅ |
 | `assets/door.png` | 코드로 그림 | `tools/gen_assets.py` | ✅ |
 | `assets/blood.png` | 코드로 그림 | `tools/gen_assets.py` | ✅ |
-| `assets/id/*` | 신분증 카드와 증명사진. 저장소에 기록 없음 | 없음 | ⚠️ 출처 확인 필요 |
-| `og-image.jpg` | 링크 미리보기 그림. 저장소에 기록 없음 | 없음 | ⚠️ 출처 확인 필요 |
-| `apple-touch-icon.png` | 앱 아이콘. 저장소에 기록 없음 | 없음 | ⚠️ 출처 확인 필요 |
-| `icon-*` | 위와 같음 | 없음 | ⚠️ 출처 확인 필요 |
-| `favicon*` | 위와 같음 | 없음 | ⚠️ 출처 확인 필요 |
+| `assets/id/*` | 신분증 카드와 증명사진. 제작자가 Gemini 로 생성 | Gemini | ✅ |
+| `og-image.jpg` | 링크 미리보기 그림. 제작자가 Gemini 로 생성 | Gemini | ✅ |
+| `apple-touch-icon.png` | 앱 아이콘. 제작자가 Gemini 로 생성 | Gemini | ✅ |
+| `icon-*` | 위와 같음 | Gemini | ✅ |
+| `favicon*` | 위와 같음 | Gemini | ✅ |
 
 ## 소리
 
 | 파일 | 출처 | 만든 도구 | 상태 |
 | --- | --- | --- | --- |
-| `assets/sfx_gunshot.wav` | 받아 온 녹음 `gun01.ogg`. 지금 게임에서는 쓰지 않음 | `tools/import_sfx.py` | ⚠️ 받은 곳 확인 필요 |
-| `assets/sfx_blood.wav` | 받아 온 녹음 `blood.ogg` | `tools/import_sfx.py` | ⚠️ 받은 곳 확인 필요 |
-| `assets/sfx_footstep_*` | '향수 효과음 팩 v4' | 없음 | ⚠️ 팩을 만든 곳 확인 필요 |
-| `assets/sfx_door_wood_*` | 위와 같음 | 없음 | ⚠️ 위와 같음 |
-| `assets/sfx_gun_*` | 위와 같음 | 없음 | ⚠️ 위와 같음 |
-| `assets/sfx_explosion_bomb.wav` | 위와 같음 | 없음 | ⚠️ 위와 같음 |
-| `assets/sfx_scream_*` | 위와 같음 | 없음 | ⚠️ 위와 같음 |
-| `assets/sfx_item_pickup.wav` | 기록 없음 ('향수 효과음 팩 v4'로 짐작) | 없음 | ⚠️ 위와 같음 |
-| `assets/sfx_investigate_result.wav` | 위와 같음 | 없음 | ⚠️ 위와 같음 |
-| `assets/sfx_water_wash.wav` | 위와 같음 | 없음 | ⚠️ 위와 같음 |
+| `assets/sfx_gunshot.wav` | 서비스가 끝난 게임 '와쳐의 시드'의 소리 `gun01.ogg`. 지금 게임에서는 쓰지 않음 | `tools/import_sfx.py` | ⚠️ 남의 게임 소리. 서비스가 끝나도 저작권은 남는다. 교체 필요 |
+| `assets/sfx_blood.wav` | 서비스가 끝난 게임 '와쳐의 시드'의 소리 `blood.ogg` | `tools/import_sfx.py` | ⚠️ 위와 같음. **게임에서 쓰는 중** |
+| `assets/sfx_footstep_*` | '향수 효과음 팩 v4': 스타크래프트 유즈맵의 음성 파일을 참고해 AI 로 새로 만듦 | AI (도구 이름 기록 없음) | ⚠️ 원본과 얼마나 비슷한지, 원본을 AI 에 직접 넣어 변환했는지 확인 필요 |
+| `assets/sfx_door_wood_*` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
+| `assets/sfx_gun_*` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
+| `assets/sfx_explosion_bomb.wav` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
+| `assets/sfx_scream_*` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
+| `assets/sfx_item_pickup.wav` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
+| `assets/sfx_investigate_result.wav` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
+| `assets/sfx_water_wash.wav` | 위와 같음 | AI (도구 이름 기록 없음) | ⚠️ 위와 같음 |
 | `assets/sfx_elevator.wav` | 코드로 합성 | `tools/gen_sounds.py` | ✅ |
 | `assets/sfx_step*` | 코드로 합성. 지금 게임에서는 쓰지 않음 | `tools/gen_sounds.py` | ✅ |
 | `assets/sfx_door_open.wav` | 위와 같음 | `tools/gen_sounds.py` | ✅ |
@@ -61,8 +57,9 @@
 
 ## 그 밖
 
+- 2026-12-31 까지 쓰던 구매 팩 'Modern House Tile Set - With a horror twist'(ManicPixelDreamGirl)와 같은 제작자의 캐릭터 그림은 모두 지웠다. 원본 재배포가 금지된 팩이라 다시 넣지 않는다. 예전 커밋에는 아직 남아 있다.
 - `client/public/manifest.webmanifest`: 앱 이름·아이콘 설정 파일. 직접 작성.
 - 그림·소리 파일 대부분에 든 콘텐츠 증명(C2PA)은 "Claude 가 전달한 파일이며 원래 출처는 알 수 없음"이라는 뜻이다. 원작자나 이용 허락의 증거가 아니다.
-- `art/sprites/hoodie_man-gen/`: Gemini 이미지 생성 시도 기록. 3번 모두 결제 오류(402)로 실패해 게임에 쓰인 Gemini 그림은 없다.
+- `art/sprites/hoodie_man-gen/`: Gemini 캐릭터 생성 시도 기록. 3번 모두 결제 오류(402)로 실패해 게임에 쓰이지 않는다.
 - 게임 규칙과 맵 구조는 스타크래프트 유즈맵 《추리게임: 향수 2.0》·《사죄 0.5》·《운명》을 참고했다(`docs/원작 맵 분석.md`). 원작 이름·구조의 상업적 이용은 따로 확인해야 한다.
 - `.claude/skills/`: Phaser 4.3.0 패키지에 든 공식 스킬 4개의 사본 (MIT, Phaser Studio Inc.). 게임에는 들어가지 않는다.

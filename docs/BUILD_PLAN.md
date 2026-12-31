@@ -54,5 +54,6 @@
 - [x] 자동 테스트: `npm test` (서버 규칙 + 실제 서버 접속 테스트 `server/test/`, 시계 테스트 `client/test/`)
 - [x] 자동 플레이 시험: `npm run test:play` (`e2e/`, 브라우저 3개로 재접속·새로고침·기기 시계·은신·투표). PC에 설치된 크롬이나 엣지를 쓴다
 - [x] 에셋 출처 `CREDITS.md`, Phaser 4 공식 스킬 4개 `.claude/skills/`
-- [ ] `CREDITS.md`의 ⚠️ 항목 출처 확인 (효과음 팩, 신분증 사진, 아이콘, 구매 팩 이용 조건)
+- [x] 구매한 호러 팩 그림을 모두 새로 그려 교체: 가구 18종·엘리베이터 문 (`tools/gen_house.py` → `client/public/assets/house/`), 바닥 7종 (`tools/gen_pixelcore_tiles.mjs`)
+- [ ] `CREDITS.md`의 ⚠️ 항목: 와쳐의 시드 소리(피·총) 교체, 효과음 팩 v4 가 원본과 비슷한지 확인
 - [x] 바닥·벽·물·나무·분수 그림 교체 (`tools/gen_pixelcore_tiles.mjs` → `client/public/assets/pc/`)
