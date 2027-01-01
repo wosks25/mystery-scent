@@ -1,6 +1,7 @@
-import type { TutorialRole } from "@mystery/shared";
+import { ITEMS, isItemId, type TutorialRole } from "@mystery/shared";
 import type { Client } from "colyseus";
-import { advanceTutorial, beginTutorial, guideMessage, stepTutorial, type TutorialRun, type TutorialWorld } from "../systems/TutorialSystem";
+import { advanceTutorial, beginTutorial, currentStep, guideMessage, stepTutorial, type TutorialRun, type TutorialWorld } from "../systems/TutorialSystem";
+import type { PlayerState } from "../schema/GameState";
 import { GameRoom, type JoinOptions } from "./GameRoom";
 
 /** 혼자 하는 연습방. 규칙은 GameRoom 그대로이고 상황과 단계만 TutorialSystem 이 정한다. */
@@ -51,6 +52,18 @@ export class TutorialRoom extends GameRoom {
 
   protected acted(text: string) {
     this.world?.said.push(text);
+  }
+
+  /** 순서가 어긋나면 더 진행할 수 없게 되는 행동을 막는다 */
+  protected refuse(action: "useItem" | "callDeduction", player: PlayerState, msg: Record<string, unknown> | undefined): string | null {
+    if (!this.run) return null;
+    if (action === "callDeduction") {
+      if (currentStep(this.run) === "call") return null;
+      return this.role === "citizen" ? "아직 추리할 때가 아니에요. 왼쪽 위 목표를 먼저 해 보세요." : "이 연습에서는 추리를 하지 않아요. 왼쪽 위 목표를 해 보세요.";
+    }
+    const itemId = player.inventory.find((slot) => slot.uid === msg?.slotUid)?.itemId;
+    const weapon = itemId !== undefined && isItemId(itemId) && ITEMS[itemId].category === "MURDER_WEAPON";
+    return weapon && msg?.targetType === "player" ? "연습 상대는 살해할 수 없어요. 노란 표시가 있는 사람을 노리세요." : null;
   }
 
   /** 끝난 뒤에는 화면의 완료 창에서 고른다. 로비로 돌아가지 않는다. */

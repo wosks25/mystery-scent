@@ -51,6 +51,11 @@ test("생존자 튜토리얼: 키보드로 끝까지", { timeout: 90_000 }, asyn
   await t.sees(/E · .*CCTV/);
   await t.press("e");
   await goal(t, "피 묻은 사람을 찾으세요");
+  // 추리대가 바로 옆이라 먼저 눌러 보기 쉽다: 투표가 시작되면 안 된다
+  await place("FLOOR_1", 1200, 830);
+  await t.sees(/E · .*추리대/);
+  await t.press("e");
+  await t.sees(/아직 추리할 때가 아니에요/);
   await place("FLOOR_1", 1120, 700);
   await t.until("옆 사람이 보임", (s) => s.room!.players.some((p) => p.characterName === "강태오" && p.inSight));
   await t.press("t");

@@ -166,6 +166,8 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.on("trashTake", (c, m: Msg) => this.handleTrash(c, "take", m?.binId, m?.slotUid));
     this.on("useItem", (c, m: Msg) => this.withPlayer(c, (p) => {
       if (typeof m?.slotUid !== "string") return null;
+      const no = this.refuse("useItem", p, m);
+      if (no) return no;
       const res = dispatchItemUse({ ctx: this.ctx, player: p, slotUid: m.slotUid, targetType: m.targetType, targetId: m.targetId, now: Date.now() });
       c.send("myBomb", myBombView(this.ctx.bombs, c.sessionId));
       return res;
@@ -212,7 +214,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.on("setDeductionMin", (c, m: Msg) => this.handleSetDeductionMin(c, m?.value));
     this.on("setSoundDirection", (c, m: Msg) => this.handleSetSoundDirection(c, m?.value));
     this.on("coopReply", (c, m: Msg) => this.withPlayer(c, (p) => replyCoop(this.ctx, p, m?.accept, Date.now())));
-    this.on("callDeduction", (c) => this.withPlayer(c, (p) => callDeduction(this.ctx, p, Date.now())));
+    this.on("callDeduction", (c) => this.withPlayer(c, (p) => this.refuse("callDeduction", p, undefined) ?? callDeduction(this.ctx, p, Date.now())));
     this.on("vote", (c, m: Msg) => this.withPlayer(c, (p) => castVote(this.ctx, p, m?.targetId, Date.now())));
 
     // 기기 시계가 틀려도 남은 시간이 맞게 보이도록 서버 시각을 알려 준다
@@ -450,6 +452,11 @@ export class GameRoom extends Room<{ state: GameState }> {
 
   /** 방금 한 행동의 안내문 (연습방 TutorialRoom 이 단계 확인에 쓴다) */
   protected acted(_text: string): void {}
+
+  /** 이 방에서 막을 행동이면 이유를 돌려준다 (연습방 TutorialRoom 만 쓴다) */
+  protected refuse(_action: "useItem" | "callDeduction", _player: PlayerState, _msg: Msg): string | null {
+    return null;
+  }
 
   /** NPC·아이템·문·시체·폭탄 등 월드를 처음 상태로 되돌린다. */
   protected resetWorld() {

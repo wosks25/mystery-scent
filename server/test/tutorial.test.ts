@@ -230,6 +230,53 @@ test("연습 중에는 살인마를 포기할 수 없다", async () => {
   await p.leave();
 });
 
+/** 건너뛰기로 이 단계까지 간다 */
+async function skipTo(p: Practice, role: TutorialRole, id: string) {
+  for (const step of TUTORIAL_STEPS[role]) {
+    await p.at(step.id);
+    if (step.id === id) return;
+    p.room.send("tutorialSkip");
+  }
+}
+
+test("추리 소집 단계 전에는 추리대를 눌러도 투표가 시작되지 않고, 몸상태를 볼 수 있다", async () => {
+  const p = await practice("citizen");
+  await skipTo(p, "citizen", "body");
+  p.place("FLOOR_1", 1200, 825);
+  p.room.send("callDeduction");
+  await p.until(() => p.got.some((m) => m.type === "notice" && /아직/.test(m.data.text)), "거절 안내");
+  assert.equal(p.state.phase, "PLAYING");
+  p.place("FLOOR_1", 1130, 700);
+  p.room.send("bodyCheck", { targetId: "tutorial-a" });
+  await p.at("call");
+  p.goTarget();
+  p.room.send("callDeduction");
+  await p.at("vote");
+  await p.leave();
+});
+
+test("살인마 연습에서는 추리대로 게임이 끝나지 않는다", async () => {
+  const p = await practice("killer");
+  await skipTo(p, "killer", "steal");
+  p.place("FLOOR_1", 1200, 825);
+  p.room.send("callDeduction");
+  await p.until(() => p.got.some((m) => m.type === "notice" && /추리/.test(m.data.text)), "답");
+  assert.equal(p.state.phase, "PLAYING");
+  await p.leave();
+});
+
+test("살인마 연습에서는 연습 상대를 살해할 수 없다 (훔치기·넘기기를 할 상대가 없어진다)", async () => {
+  const p = await practice("killer");
+  await skipTo(p, "killer", "kill");
+  p.place("FLOOR_1", 1130, 700);
+  await p.until(() => p.me().inventory.some((s) => s.itemId === "knife"), "식칼");
+  p.use("knife", "player", "tutorial-a");
+  await p.until(() => p.got.some((m) => m.type === "notice" && /연습 상대|살해했습니다/.test(m.data.text)), "답");
+  assert.equal(p.state.players.get("tutorial-a")!.isAlive, true);
+  assert.equal(p.guide().index, 1);
+  await p.leave();
+});
+
 test("혼자 하는 방이라 다른 사람이 코드로 들어올 수 없다", async () => {
   const p = await practice("citizen");
   await p.at("move");

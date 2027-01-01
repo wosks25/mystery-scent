@@ -128,8 +128,12 @@ export function beginTutorial(w: TutorialWorld, role: TutorialRole, now: number)
   return run;
 }
 
+export function currentStep(run: TutorialRun): string {
+  return TUTORIAL_STEPS[run.role][run.index]!.id;
+}
+
 function rule(run: TutorialRun): StepRule {
-  return STEP_RULES[TUTORIAL_STEPS[run.role][run.index]!.id]!;
+  return STEP_RULES[currentStep(run)]!;
 }
 
 function enter(run: TutorialRun, w: TutorialWorld, now: number): void {
