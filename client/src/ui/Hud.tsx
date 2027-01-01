@@ -86,7 +86,8 @@ export function Hud({ room, me, inRoom, practice, onLeave, onProfile, onBlueprin
   if (compact) {
     // 좁은 화면: 한 줄. 상태 칩은 가로로 밀어서 보고, 메뉴 버튼들은 ☰ 안에 넣는다.
     return (
-      <header className="relative z-40 flex items-center gap-1.5 border-b border-slate-800 bg-slate-950 px-2 py-1.5">
+      // 열린 창(z-30 이상)보다 뒤, 가방 서랍(z-[27])보다 앞
+      <header className="relative z-[28] flex items-center gap-1.5 border-b border-slate-800 bg-slate-950 px-2 py-1.5">
         <span className="shrink-0 text-sm font-extrabold tracking-tight text-amber-300">향수</span>
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">{status}</div>
         {inRoom && (

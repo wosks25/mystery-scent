@@ -21,7 +21,7 @@ export function ReconnectNotice() {
   const left = Math.max(0, Math.ceil(GRACE_SEC - (now - since) / 1000));
   return (
     <div role="alert" className="absolute inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-amber-500/70 bg-slate-900 p-5 text-center shadow-2xl">
+      <div className="max-h-full w-full overflow-y-auto overscroll-contain max-w-sm rounded-2xl border border-amber-500/70 bg-slate-900 p-5 text-center shadow-2xl">
         <p className="text-base font-extrabold text-amber-300">연결이 끊겼습니다. 다시 연결하는 중…</p>
         <p className="mt-2 text-sm text-slate-200">{left}초 안에 연결되면 하던 게임을 그대로 이어서 합니다.</p>
         <button type="button" onClick={() => eventBus.emit("ui:leave", null)} className="mt-4 rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200">

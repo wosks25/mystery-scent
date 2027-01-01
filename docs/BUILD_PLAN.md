@@ -66,3 +66,4 @@
 - [x] 튜토리얼을 직접 해 보는 연습방으로 교체 (생존자 11단계·살인마 10단계, `server/test/tutorial.test.ts`, `e2e/tutorial.test.ts`)
 - [x] 화면 렉 줄이기: 시야 막 절반 해상도, 이름표는 바뀔 때만 다시 그리기, 손전등을 켤 때만 조명 셰이더 (`e2e/perf.test.ts`)
 - [x] 글씨·아이템 칸 크기 설정, 퀵슬롯 끌어서 자리 바꾸기 (`client/test/quickSlots.test.ts`, `e2e/uiScale.test.ts`)
+- [x] 휴대폰 가로·큰 글씨에서 창이 잘리던 문제 수정 (`e2e/windows.test.ts`, `e2e/tutorialWindows.test.ts`)

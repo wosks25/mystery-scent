@@ -29,7 +29,7 @@ export function IdCard({ name, age, gender, job, bloody }: IdCardProps) {
   const values = [name, `${age}세`, genderLabel(gender), jobName(job)];
   return (
     <div
-      className="relative w-full select-none overflow-hidden rounded-xl shadow-2xl"
+      className="relative mx-auto w-full max-w-[75vh] select-none overflow-hidden rounded-xl shadow-2xl"
       style={{ aspectRatio: "1176 / 784", containerType: "inline-size" }}
     >
       <img src={card} alt="" className="absolute inset-0 h-full w-full" draggable={false} />

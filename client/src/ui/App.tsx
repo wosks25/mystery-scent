@@ -302,7 +302,7 @@ export function App() {
         </div>
         {/* 넓은 화면: 오른쪽 고정 패널 / 좁은 화면: 버튼으로 여닫는 서랍 (입장 전에는 항상 표시) */}
         <div
-          className={`${!inRoom || panelOpen ? "absolute inset-0 z-30 flex justify-end bg-slate-950/60" : "hidden"} lg:static lg:inset-auto lg:z-auto lg:flex lg:bg-transparent`}
+          className={`${!inRoom || panelOpen ? "absolute inset-0 z-[27] flex justify-end bg-slate-950/60" : "hidden"} lg:static lg:inset-auto lg:z-auto lg:flex lg:bg-transparent`}
         >
           {inRoom && (
             <button

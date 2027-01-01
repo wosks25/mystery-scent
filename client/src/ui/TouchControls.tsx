@@ -3,7 +3,8 @@ import { eventBus, type NearbyTarget } from "../bridge/EventBus";
 
 import { touchScale, useViewport } from "./useViewport";
 
-const BASE_PAD = 128;
+/** 조이스틱 지름 (배율 1 기준) */
+export const BASE_PAD = 128;
 const BASE_KNOB = 52;
 /** E 버튼 지름 (배율 1 기준). QuickBar 가 이 값으로 옆 버튼 자리를 잡는다. */
 export const BASE_E = 80;
@@ -63,6 +64,7 @@ export function TouchControls({ nearby }: { nearby: NearbyTarget | null }) {
     <>
       <div
         ref={padRef}
+        aria-label="조이스틱"
         className="absolute z-20 rounded-full border-2 border-slate-400/40 bg-slate-900/40"
         style={{ left: 20, bottom: 20, width: PAD, height: PAD, touchAction: "none" }}
         onPointerDown={(e) => {

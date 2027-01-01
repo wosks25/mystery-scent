@@ -70,7 +70,7 @@ export function CoopModal({ data, onClose }: { data: CoopRequestMessage; onClose
   };
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/60 p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-sky-600 bg-slate-900 p-4 shadow-2xl">
+      <div className="max-h-full w-full overflow-y-auto overscroll-contain max-w-sm rounded-2xl border border-sky-600 bg-slate-900 p-4 shadow-2xl">
         <h2 className="text-base font-extrabold text-sky-300">경찰 협조요청</h2>
         <p className="mt-2 text-sm text-slate-200">
           경찰 <strong>{data.fromName}</strong>님이 몸수색 협조를 요청했습니다. 수락하면 가방의 살해도구와 피묻은 비옷이 공개됩니다.
@@ -139,7 +139,7 @@ export function DeductionModal({ room, me }: { room: RoomView; me: PlayerView })
       <div className="flex max-h-full w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-2xl border border-indigo-500 bg-slate-900 p-3 shadow-2xl sm:p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-extrabold text-indigo-300">추리 투표 — 살인마를 지목하세요</h2>
-          <span className="font-mono text-sm font-bold text-amber-300">{secondsLeft(room.phaseEndsAt, now)}초</span>
+          <span className="shrink-0 font-mono text-sm font-bold text-amber-300">{secondsLeft(room.phaseEndsAt, now)}초</span>
         </div>
         <p className="mt-1 text-[11px] text-slate-400">
           단 한 번의 추리입니다. 최다 득표자가 살인마면 시민 승리, 틀리거나 동점이면 즉시 살인마 승리. 투표 {room.votesCast}/{alive}
@@ -180,7 +180,7 @@ export function ResultModal({ room }: { room: RoomView }) {
   const citizens = room.winner === "CITIZEN";
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-4">
-      <div className={`w-full max-w-md rounded-2xl border p-5 text-center shadow-2xl ${citizens ? "border-emerald-500 bg-emerald-950/90" : "border-rose-600 bg-rose-950/90"}`}>
+      <div className={`max-h-full w-full overflow-y-auto overscroll-contain max-w-md rounded-2xl border p-5 text-center shadow-2xl ${citizens ? "border-emerald-500 bg-emerald-950/90" : "border-rose-600 bg-rose-950/90"}`}>
         <h2 className={`text-2xl font-black ${citizens ? "text-emerald-300" : "text-rose-300"}`}>{citizens ? "시민 승리" : "살인마 승리"}</h2>
         <p className="mt-2 text-sm text-slate-100">{room.resultText}</p>
         <p className="mt-3 text-sm text-slate-300">살인마: <strong className="text-amber-300">{room.killerName}</strong></p>

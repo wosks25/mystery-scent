@@ -19,7 +19,7 @@ export function BodyStatusModal({ me, onClose }: BodyStatusModalProps) {
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4" {...backdrop}>
-      <div className="w-full max-w-sm rounded-2xl border border-amber-700/70 bg-slate-900 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-full w-full overflow-y-auto overscroll-contain max-w-sm rounded-2xl border border-amber-700/70 bg-slate-900 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-extrabold text-amber-300">내 몸 상태 (F7)</h2>
           <button type="button" onClick={onClose} className="px-2 text-sm font-bold text-slate-400">✕</button>

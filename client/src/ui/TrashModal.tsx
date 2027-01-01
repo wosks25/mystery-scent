@@ -12,7 +12,7 @@ export function TrashModal({ bin, me, onClose }: TrashModalProps) {
   const backdrop = useBackdropClose(onClose);
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4" {...backdrop}>
-      <div className="w-full max-w-lg rounded-2xl border border-emerald-700/70 bg-slate-900 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-full w-full overflow-y-auto overscroll-contain max-w-lg rounded-2xl border border-emerald-700/70 bg-slate-900 p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-extrabold text-emerald-300">{bin.label}</h2>
           <button type="button" onClick={onClose} className="px-2 text-sm font-bold text-slate-400">✕</button>

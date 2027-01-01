@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TUTORIAL_STEPS, type TutorialMessage } from "@mystery/shared";
 import { eventBus } from "../bridge/EventBus";
+import { BASE_PAD } from "./TouchControls";
 import { markTutorialSeen } from "./tutorialSeen";
+import { touchScale, useViewport } from "./useViewport";
 
 const PRAISE_MS = 1100;
 
@@ -21,8 +23,21 @@ export function TutorialGuide({ guide, touch }: { guide: TutorialMessage; touch:
     const timer = window.setTimeout(() => setPraise(false), PRAISE_MS);
     return () => window.clearTimeout(timer);
   }, [guide.index]);
+  // 낮은 휴대폰 화면: 글씨를 키우면 카드가 조이스틱에 닿으므로 닿지 않을 만큼만 줄인다
+  const { w, h } = useViewport();
+  const card = useRef<HTMLElement>(null);
+  const [fit, setFit] = useState(1);
+  useLayoutEffect(() => {
+    const el = card.current;
+    const area = el?.parentElement;
+    if (!el || !area) return;
+    const room = area.clientHeight - el.offsetTop - (touch ? 20 + BASE_PAD * touchScale(w, h) + 6 : 0);
+    setFit(Math.min(1, room / el.offsetHeight));
+  });
   return (
     <section
+      ref={card}
+      style={{ transform: `scale(${fit})`, transformOrigin: "0 0" }}
       aria-label="튜토리얼 목표"
       className={`pointer-events-none absolute top-2 left-2 z-20 w-60 rounded-xl border-2 bg-slate-950/90 p-2.5 shadow-2xl lg:top-3 lg:left-3 lg:w-80 lg:p-3 ${praise ? "border-yellow-300" : killer ? "border-rose-600" : "border-emerald-600"}`}
     >
@@ -67,7 +82,7 @@ export function TutorialDone({ guide }: { guide: TutorialMessage }) {
   const other = guide.role === "killer" ? "citizen" : "killer";
   return (
     <div className="absolute inset-0 z-[46] flex items-center justify-center bg-slate-950/80 p-4">
-      <div role="dialog" aria-label="튜토리얼 완료" className="w-full max-w-sm rounded-2xl border-2 border-yellow-400 bg-slate-900 p-5 text-center shadow-2xl">
+      <div role="dialog" aria-label="튜토리얼 완료" className="max-h-full w-full overflow-y-auto overscroll-contain max-w-sm rounded-2xl border-2 border-yellow-400 bg-slate-900 p-5 text-center shadow-2xl">
         <h2 className="text-xl font-black text-yellow-300">{guide.role === "killer" ? "살인마" : "생존자"} 튜토리얼 완료!</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-200">{REAL_GAME[guide.role]}</p>
         <button type="button" onClick={() => eventBus.emit("ui:leave", null)} className="mt-4 w-full rounded-xl bg-amber-500 py-2.5 text-sm font-extrabold text-slate-950">메인 화면으로</button>
