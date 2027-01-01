@@ -330,6 +330,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   }
 
   onDispose() {
+    // 방 코드가 잘못돼 만들기에 실패한 방은 state 가 없다
+    if (!this.state) return;
     forgetClues(this.state.corpses.keys());
     releaseCode(this.state.roomCode);
   }

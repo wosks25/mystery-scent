@@ -340,18 +340,19 @@ export function App() {
             eventBus.emit("ui:stealth", null);
             setStealth((s) => ({ ...s, offerUntil: 0 }));
           }}
-          className="absolute top-16 right-4 z-30 rounded-xl border border-violet-400 bg-violet-700/90 px-4 py-2 text-sm font-extrabold text-white shadow-xl"
+          className={`absolute ${touch ? "top-14 left-3 px-5 py-3 text-base" : "top-16 right-4 px-4 py-2 text-sm"} z-30 rounded-xl border border-violet-400 bg-violet-700/90 font-extrabold text-white shadow-xl`}
         >
-          은신하기 [C] ({Math.ceil((stealth.offerUntil - stealthNow) / 1000)}초)
+          {/* 휴대폰은 C 키가 없어 버튼을 누른다. 오른쪽 능력 버튼(T)과 겹치지 않게 왼쪽 위에 둔다 */}
+          은신하기{touch ? "" : " [C]"} ({Math.ceil((stealth.offerUntil - stealthNow) / 1000)}초)
         </button>
       )}
       {stealth.stealthUntil > stealthNow && (
         <button
           type="button"
           onClick={() => eventBus.emit("ui:stealth", null)}
-          className="absolute top-16 right-4 z-20 rounded-lg bg-violet-950/90 px-3 py-1.5 text-xs font-bold text-violet-200"
+          className={`absolute ${touch ? "top-14 left-3 border border-violet-500 px-4 py-2.5 text-sm" : "top-16 right-4 px-3 py-1.5 text-xs"} z-20 rounded-lg bg-violet-950/90 font-bold text-violet-200`}
         >
-          은신 중 {Math.ceil((stealth.stealthUntil - stealthNow) / 1000)}초 · [C] 해제 · 감시에는 보임
+          은신 중 {Math.ceil((stealth.stealthUntil - stealthNow) / 1000)}초 · {touch ? "눌러서 해제" : "[C] 해제 · 감시에는 보임"}
         </button>
       )}
       {watch && <SurveillanceOverlay data={watch} mapId={room?.mapId ?? "MANSION"} onClose={() => setWatch(null)} />}
