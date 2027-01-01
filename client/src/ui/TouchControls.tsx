@@ -63,8 +63,8 @@ export function TouchControls({ nearby }: { nearby: NearbyTarget | null }) {
     <>
       <div
         ref={padRef}
-        className="absolute bottom-5 left-5 z-20 rounded-full border-2 border-slate-400/40 bg-slate-900/40"
-        style={{ width: PAD, height: PAD, touchAction: "none" }}
+        className="absolute z-20 rounded-full border-2 border-slate-400/40 bg-slate-900/40"
+        style={{ left: 20, bottom: 20, width: PAD, height: PAD, touchAction: "none" }}
         onPointerDown={(e) => {
           pointerId.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -93,11 +93,11 @@ export function TouchControls({ nearby }: { nearby: NearbyTarget | null }) {
           e.preventDefault();
           eventBus.emit("ui:interact", null);
         }}
-        className="absolute right-5 bottom-8 z-20 flex flex-col items-center justify-center rounded-full border-2 border-amber-300/80 bg-amber-500/80 text-slate-950 shadow-xl disabled:border-slate-600 disabled:bg-slate-800/60 disabled:text-slate-500"
-        style={{ touchAction: "none", width: E, height: E }}
+        className="absolute z-20 flex flex-col items-center justify-center rounded-full border-2 border-amber-300/80 bg-amber-500/80 text-slate-950 shadow-xl disabled:border-slate-600 disabled:bg-slate-800/60 disabled:text-slate-500"
+        style={{ touchAction: "none", right: 20, bottom: 32, width: E, height: E }}
       >
-        <span className="text-xl font-black">E</span>
-        <span className="truncate px-1 text-[9px] font-bold" style={{ maxWidth: E - 8 }}>{nearby ? nearby.label : "상호작용"}</span>
+        <span className="font-black" style={{ fontSize: Math.round(E * 0.26), lineHeight: 1.2 }}>E</span>
+        <span className="truncate px-1 font-bold" style={{ fontSize: Math.round(E * 0.15), lineHeight: 1.2, maxWidth: E - 8 }}>{nearby ? nearby.label : "상호작용"}</span>
       </button>
     </>
   );

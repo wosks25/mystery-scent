@@ -5,6 +5,8 @@ import { eventBus } from "../bridge/EventBus";
 import { isMuted, loadVolume } from "../game/SoundFx";
 import { useNow } from "./GameOverlays";
 import { copyText, inviteLink } from "../net/endpoint";
+import { ITEM_STEPS, STEP_NAMES, UI_STEPS, setUiScale } from "../bridge/uiScalePref";
+import { useUiScale } from "./useUiScale";
 import { isCompact, useViewport } from "./useViewport";
 
 interface HudProps {
@@ -40,7 +42,8 @@ export function Hud({ room, me, inRoom, practice, onLeave, onProfile, onBlueprin
   const place = me ? zoneLabel(me.floor, me.x, me.y) : "";
 
   const { w } = useViewport();
-  const compact = isCompact(w);
+  const { ui } = useUiScale();
+  const compact = isCompact(w / ui);
   const [menuOpen, setMenuOpen] = useState(false);
   const shortMode = room?.playerKillMode === "ALLOWED" ? "살인 가능" : "살인 금지";
   const modeTone = room?.playerKillMode === "ALLOWED" ? "border-rose-800 text-rose-300" : "border-sky-700 text-sky-300";
@@ -91,7 +94,7 @@ export function Hud({ room, me, inRoom, practice, onLeave, onProfile, onBlueprin
             가방·채팅
           </button>
         )}
-        <SoundToggle compact />
+        <SettingsToggle compact />
         <button
           type="button"
           aria-label="메뉴"
@@ -152,7 +155,7 @@ export function Hud({ room, me, inRoom, practice, onLeave, onProfile, onBlueprin
         <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${modeTone}`} title={mode}>
           {w < 1400 ? shortMode : mode}
         </span>
-        <SoundToggle />
+        <SettingsToggle />
         {menuItems.map(([label, key, run]) => (
           <button key={label} type="button" onClick={run} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-sky-200">
             {label} {key}
@@ -173,29 +176,55 @@ function breakerName(mapId: MapId | undefined): string {
   return LANDMARKS.find((mark) => mark.kind === "breaker" && floors.includes(mark.floor))?.label ?? "차단기";
 }
 
-/** 소리·그래픽 설정: 누르면 음량·그래픽 효과 창이 열린다. 설정은 이 브라우저에 저장된다. */
-function SoundToggle({ compact = false }: { compact?: boolean }) {
+/** 크기 고르기 한 줄 (보통 · 크게 · 더 크게 · 최대) */
+function SizePicker({ label, steps, value, onPick }: { label: string; steps: readonly number[]; value: number; onPick: (next: number) => void }) {
+  return (
+    <div role="group" aria-label={label} className="mt-2">
+      <div className="text-[11px] font-bold text-slate-300">{label}</div>
+      <div className="mt-1 grid grid-cols-4 gap-1">
+        {steps.map((step, i) => (
+          <button
+            key={step}
+            type="button"
+            aria-pressed={step === value}
+            onClick={() => onPick(step)}
+            className={`rounded-md py-1.5 text-[11px] font-bold whitespace-nowrap ${step === value ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-200"}`}
+          >
+            {STEP_NAMES[i]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 설정: 누르면 글씨·아이템 크기, 음량, 그래픽 효과 창이 열린다. 설정은 이 브라우저에 저장된다. */
+function SettingsToggle({ compact = false }: { compact?: boolean }) {
   const [graphics, setGraphics] = useState(loadGraphicsQuality);
   const [muted, setMuted] = useState(isMuted);
   const [volume, setVolume] = useState(loadVolume);
   const [open, setOpen] = useState(false);
+  const size = useUiScale();
   const percent = Math.round(volume * 100);
   const icon = muted || percent === 0 ? "🔇" : percent < 40 ? "🔈" : "🔊";
   return (
     <div className="relative shrink-0">
       <button
         type="button"
-        title="소리·그래픽 설정"
+        title="크기·소리·그래픽 설정"
+        aria-label="설정"
         onClick={() => setOpen((v) => !v)}
         className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200"
       >
-        {compact ? icon : `${icon} ${muted ? "소리 꺼짐" : `소리 ${percent}%`}`}
+        {compact ? "⚙" : `⚙ 설정 ${icon}`}
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onPointerDown={() => setOpen(false)} />
-          <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-xl">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
+          <div className={`${compact ? "fixed top-12 right-2" : "absolute top-full right-0 mt-1"} z-50 max-h-[75vh] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-xl`}>
+            <SizePicker label="글씨·메뉴 크기" steps={UI_STEPS} value={size.ui} onPick={(next) => setUiScale({ ...size, ui: next })} />
+            <SizePicker label="아이템 칸 크기" steps={ITEM_STEPS} value={size.item} onPick={(next) => setUiScale({ ...size, item: next })} />
+            <div className="mt-3 flex items-center justify-between border-t border-slate-700 pt-2 text-[11px] font-bold text-slate-300">
               <span>전체 음량</span>
               <span className="tabular-nums text-sky-300">{percent}%</span>
             </div>

@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* 글씨·메뉴 크기 설정 (bridge/uiScalePref.ts 가 --ui 를 바꾼다). 창들은 rem 으로 되어 있어 함께 커진다. */
+:root {
+  --ui: 1;
+  --panel-w: max(340px, min(calc(340px * var(--ui)), 38vw));
+  font-size: calc(16px * var(--ui));
+}
+/* px 로 적은 작은 글씨도 설정을 따르게 하고, 너무 작다는 의견이 있어 기본을 1px 씩 키운다 */
+.text-\[9px\] { font-size: 0.625rem; }
+.text-\[10px\] { font-size: 0.6875rem; }
+.text-\[11px\] { font-size: 0.75rem; }
+.text-\[13px\] { font-size: 0.875rem; }
+
 html,
 body,
 #root {

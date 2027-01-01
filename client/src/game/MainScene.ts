@@ -41,6 +41,7 @@ import { ScorchLayer } from "./ScorchLayer";
 import { SoundFx, loadSfx } from "./SoundFx";
 import { applyPixelFilters, createAnimations, createFireAnimation, preloadAssets } from "./assets";
 import { npcLook, playerLook } from "./looks";
+import { labelPx } from "../bridge/uiScalePref";
 import { drawFloorScene, label as makeLabel } from "./WorldView";
 
 interface PropNode {
@@ -176,6 +177,7 @@ export class MainScene extends Phaser.Scene {
     }
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
     this.fx = new SceneFx(this);
+    this.unsubscribe.push(eventBus.on("ui:scale", () => this.refitLabels()));
     this.unsubscribe.push(eventBus.on("graphics:setQuality", (quality) => this.fx?.setQuality(quality)));
     this.scale.on("resize", () => this.fitZoom());
     this.fitZoom();
@@ -348,6 +350,15 @@ export class MainScene extends Phaser.Scene {
     const third = Math.sqrt((camera.width * camera.height) / ((WORLD_W * WORLD_H) / 3));
     const vision = Math.min(camera.width, camera.height) / (VISION_RADIUS * 2 * 1.1);
     camera.setZoom(Math.max(third, vision, 0.2));
+  }
+
+  /** 글씨 크기 설정이 바뀌면 이름표를 새 크기로 만든다 (나머지는 다음 상태 갱신 때 다시 그려진다) */
+  private refitLabels() {
+    for (const actor of this.actors.values()) actor.refitLabel();
+    for (const store of [this.props, this.corpses]) {
+      for (const node of store.values()) node.label.setFontSize(labelPx(13));
+    }
+    if (this.drawnFloor) this.drawFloor(this.drawnFloor as FloorId);
   }
 
   private drawFloor(floor: FloorId) {

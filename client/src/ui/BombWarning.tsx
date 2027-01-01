@@ -68,7 +68,7 @@ export function BombWarning({ bombRooms, me, active }: Props) {
       {inside && (
         <div className="pointer-events-none absolute inset-0 z-[25] animate-pulse" style={{ boxShadow: "inset 0 0 120px 40px rgba(255,20,50,0.75)" }} />
       )}
-      <div className="pointer-events-none absolute inset-x-0 top-24 z-[26] flex flex-col items-center gap-1 px-3 lg:right-[340px]">
+      <div className="pointer-events-none absolute inset-x-0 top-24 z-[26] flex flex-col items-center gap-1 px-3 lg:right-[var(--panel-w)]">
         {inside && (
           <div className="animate-pulse rounded-xl border-2 border-rose-400 bg-rose-700/90 px-4 py-2 text-center text-base font-black text-white shadow-2xl sm:text-xl">
             ⚠ 이 방에 폭탄이 있습니다! 빨리 나가세요 ({secs(inside)})

@@ -135,7 +135,7 @@ export function SidePanel({ status, error, detail, room, me, identity, selected,
   const canWhisper = Boolean(me?.isAlive) && (room?.phase === "PLAYING" || room?.phase === "DEDUCTION");
 
   return (
-    <aside className="flex h-full w-full shrink-0 sm:w-[340px] flex-col border-l border-slate-800 bg-slate-900">
+    <aside className="flex h-full w-full shrink-0 sm:w-[var(--panel-w)] flex-col border-l border-slate-800 bg-slate-900">
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {!inRoom && (
           <form className="space-y-3" onSubmit={(event) => event.preventDefault()}>

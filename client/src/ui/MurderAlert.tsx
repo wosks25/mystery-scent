@@ -29,7 +29,7 @@ export function MurderAlert({ deathCount, phase, low = false }: { deathCount: nu
   return (
     <div
       key={shownAt}
-      className={`murder-alert pointer-events-none absolute inset-x-0 ${low ? "top-[62%]" : "top-[22%]"} z-30 lg:right-[340px] flex flex-col items-center px-4 text-center select-none`}
+      className={`murder-alert pointer-events-none absolute inset-x-0 ${low ? "top-[62%]" : "top-[22%]"} z-30 lg:right-[var(--panel-w)] flex flex-col items-center px-4 text-center select-none`}
       role="alert"
     >
       <div className="text-2xl font-black tracking-wide text-red-500 sm:text-4xl lg:text-5xl" style={{ textShadow: "0 0 18px rgba(0,0,0,0.95), 0 2px 4px rgba(0,0,0,0.9)" }}>

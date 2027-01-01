@@ -69,6 +69,8 @@ export interface BusEvents {
   "ui:volume": number;
   /** 그래픽 품질 (high: 색보정·조명·파티클 켬 / low: 끔) */
   "graphics:setQuality": GraphicsQuality;
+  /** 글씨·아이템 칸 크기 설정이 바뀜 */
+  "ui:scale": { ui: number; item: number };
   "net:status": { status: "idle" | "connecting" | "inroom" | "error"; error?: string; detail?: string };
   /** 연결이 끊겨 다시 연결하는 중인지 */
   "net:reconnecting": boolean;

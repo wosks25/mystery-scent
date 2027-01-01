@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { labelPx } from "../bridge/uiScalePref";
 import { lookFrame, type Dir } from "./assets";
 import type { LookRef } from "./looks";
 
@@ -50,7 +51,7 @@ export class ActorSprite {
     this.container = scene.add.container(x, y, [this.ring, shadow, this.base, this.cloth, this.blood, this.stun]).setDepth(5);
     this.label = scene.add.text(x, y - 42, text, {
       fontFamily: "Malgun Gothic, sans-serif",
-      fontSize: "14px",
+      fontSize: labelPx(14),
       color: "#f8fafc",
       stroke: "#020617",
       strokeThickness: 4,
@@ -153,6 +154,11 @@ export class ActorSprite {
 
   setClothColor(color: number): void {
     this.cloth.setTint(color);
+  }
+
+  /** 글씨 크기 설정이 바뀌었을 때 */
+  refitLabel(): void {
+    this.label.setFontSize(labelPx(14));
   }
 
   setText(text: string): void {

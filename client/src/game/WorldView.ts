@@ -1,5 +1,6 @@
 import { ELEVATOR_SHAFT, FURNITURE, LANDMARKS, WORLD_H, WORLD_W, ZONES, findFurniture, type FloorId } from "@mystery/shared";
 import type Phaser from "phaser";
+import { labelPx } from "../bridge/uiScalePref";
 import { drawGrassEdges, drawWalls, drawWater } from "./TerrainView";
 import { HOUSE_FURNITURE, HOUSE_SIDE, corridorTexture, roomTexture } from "./assets";
 
@@ -24,7 +25,7 @@ export function drawFloorScene(scene: Phaser.Scene, floor: FloorId): Phaser.Game
     nodes.push(
       scene.add.text(room.x + 30, room.y + (room.open ? 14 : 10), room.name, {
         fontFamily: FONT,
-        fontSize: "16px",
+        fontSize: labelPx(16),
         fontStyle: "bold",
         color: "#f8fafc",
         stroke: "#0f172a",
@@ -112,7 +113,7 @@ function drawElevator(scene: Phaser.Scene, x: number): Phaser.GameObjects.GameOb
 export function label(scene: Phaser.Scene, x: number, y: number, text: string, color = "#e2e8f0", size = 14): Phaser.GameObjects.Text {
   return scene.add.text(x, y, text, {
     fontFamily: FONT,
-    fontSize: `${size}px`,
+    fontSize: labelPx(size),
     color,
     stroke: "#020617",
     strokeThickness: 4,

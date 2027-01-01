@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { TutorialMessage } from "@mystery/shared";
+import { uiScale } from "../bridge/uiScalePref";
 
 const COLOR = 0xfde047;
 const MARGIN = 46;
@@ -49,10 +50,11 @@ export class GuideMarker {
     const beat = Math.sin(performance.now() / 220);
     // 왼쪽 위 목표 카드(TutorialGuide) 자리: 표시가 카드에 가리지 않게 피한다
     const wide = window.innerWidth >= 1024;
-    const cardW = wide ? 350 : 262;
-    const cardH = wide ? 190 : 176;
+    const { ui } = uiScale();
+    const cardW = (wide ? 350 : 262) * ui;
+    const cardH = (wide ? 190 : 176) * ui;
     const covered = (x: number, y: number) => x < cardW && y < cardH;
-    this.text.setText(target.label).setScale(1 / z).setVisible(true);
+    this.text.setText(target.label).setScale(ui / z).setVisible(true);
 
     if (sx > MARGIN && sx < w - MARGIN && sy > MARGIN_TOP && sy < h - MARGIN && !covered(sx, sy - 40)) {
       this.gfx.lineStyle(3 / z, COLOR, 0.95).strokeCircle(ux(sx), uy(sy), (26 + beat * 4) / z);
@@ -77,7 +79,7 @@ export class GuideMarker {
     const point = (turn: number, size: number) => [ux(ax + Math.cos(angle + turn) * size), uy(ay + Math.sin(angle + turn) * size)] as const;
     this.gfx.fillStyle(COLOR, 1).fillTriangle(...point(0, 24), ...point(2.5, 24), ...point(-2.5, 24));
     // 글자가 화면 옆으로 잘리지 않게 안쪽으로 당긴다
-    const half = this.text.width / 2 + 6;
+    const half = (this.text.width * ui) / 2 + 6;
     const tx = Math.min(w - half, Math.max(half, ax - Math.cos(angle) * 40));
     this.text.setPosition(ux(tx), uy(ay - Math.sin(angle) * 40));
   }

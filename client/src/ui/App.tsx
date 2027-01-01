@@ -29,7 +29,8 @@ import { TouchControls, useTouchDevice } from "./TouchControls";
 import { ProfileModal } from "./ProfileModal";
 import { MurderAlert } from "./MurderAlert";
 import { ReconnectNotice } from "./ReconnectNotice";
-import { QuickBar } from "./QuickBar";
+import { QuickBar, quickBarShown } from "./QuickBar";
+import { loadSlotOrder, orderSlots, saveSlotOrder, swapSlots } from "./slotOrder";
 import { SidePanel } from "./SidePanel";
 import { TrashModal } from "./TrashModal";
 
@@ -60,6 +61,7 @@ export function App() {
   const [coop, setCoop] = useState<CoopRequestMessage | null>(null);
   const [watch, setWatch] = useState<SurveillanceMessage | null>(null);
   const phaseRef = useRef("");
+  const [slotOrder, setSlotOrder] = useState(loadSlotOrder);
   const [panelOpen, setPanelOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [itemInfoOpen, setItemInfoOpen] = useState(false);
@@ -235,9 +237,19 @@ export function App() {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }, [phase]);
 
-  const me = room?.players.find((player) => player.sessionId === sessionId) ?? null;
+  const serverMe = room?.players.find((player) => player.sessionId === sessionId) ?? null;
+  // 가방은 내가 정한 순서로 보여 준다 (퀵슬롯·가방 창 모두)
+  const me = serverMe && { ...serverMe, inventory: orderSlots(serverMe.inventory, slotOrder) };
+  const swapSlot = (a: string, b: string) => {
+    if (!me) return;
+    const next = swapSlots(me.inventory.map((slot) => slot.uid), a, b);
+    setSlotOrder(next);
+    saveSlotOrder(next);
+  };
+  const quickShown = Boolean(net.status === "inroom" && room && me && quickBarShown(room, me));
   const inRoom = net.status === "inroom" && Boolean(room);
   const activeBin = trashBinId ? room?.trashBins.find((bin) => bin.id === trashBinId) ?? null : null;
+  const nearbyLabel = nearby && !travelOpen && !activeBin && !touch ? nearby.label : null;
   const isFarming = Boolean(me && me.farmingUntil > serverNow());
 
   return (
@@ -280,11 +292,11 @@ export function App() {
           {inRoom && tutorial && !tutorial.done && <TutorialGuide guide={tutorial} touch={touch} />}
           {touch && inRoom && <TouchControls nearby={nearby} />}
           {inRoom && room && me && (
-            <QuickBar room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} touch={touch} />
+            <QuickBar room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} touch={touch} onSwap={swapSlot} nearbyLabel={nearbyLabel} />
           )}
-          {nearby && !travelOpen && !activeBin && !touch && (
-            <div className="pointer-events-none absolute bottom-[104px] left-1/2 z-10 -translate-x-1/2 rounded-lg border border-amber-400/70 bg-slate-950/90 px-3 py-1 text-xs font-semibold text-amber-100">
-              E · {nearby.label}
+          {nearbyLabel && !quickShown && (
+            <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-amber-400/70 bg-slate-950/90 px-3 py-1 text-xs font-semibold text-amber-100">
+              E · {nearbyLabel}
             </div>
           )}
         </div>
@@ -361,7 +373,7 @@ export function App() {
       <ReconnectNotice />
       {notice && (
         <div className={`pointer-events-none absolute z-40 w-fit ${tutorial
-          ? "top-14 right-2 left-[264px] mx-auto lg:right-[350px] lg:left-[350px] max-lg:portrait:top-[230px] max-lg:portrait:left-2"
+          ? "top-14 right-2 left-[16.5rem] mx-auto lg:right-[calc(var(--panel-w)+10px)] lg:left-[21.5rem] max-lg:portrait:top-[14.5rem] max-lg:portrait:left-2"
           : "top-14 left-1/2 w-max max-w-[90vw] -translate-x-1/2"} rounded-lg border border-amber-500/70 bg-slate-950/95 px-4 py-2 text-center text-xs font-semibold text-amber-100`}>
           {notice}
         </div>
