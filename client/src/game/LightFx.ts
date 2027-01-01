@@ -16,6 +16,7 @@ export class LightFx {
   private readonly webgl: boolean;
   private enabled = true;
   private lit: Phaser.GameObjects.GameObject[] = [];
+  private floorLit = false;
   private cone?: Phaser.GameObjects.Light;
   private cctvGlows: Phaser.GameObjects.PointLight[] = [];
   private emergency: Phaser.GameObjects.PointLight[] = [];
@@ -68,6 +69,7 @@ export class LightFx {
     } else {
       this.removeCone();
     }
+    this.lightFloor(coneOn);
     const pulse = 0.25 + 0.2 * Math.abs(Math.sin(performance.now() / 380));
     for (const light of this.emergency) {
       light.setVisible(this.enabled && blackout);
@@ -105,13 +107,17 @@ export class LightFx {
     if (!this.webgl) return;
     if (this.enabled) this.scene.lights.enable();
     else this.scene.lights.disable();
-    for (const node of this.lit) {
-      (node as unknown as { setLighting?: (on: boolean) => void }).setLighting?.(this.enabled);
-    }
     if (!this.enabled) {
       this.removeCone();
       for (const glow of [...this.cctvGlows, ...this.emergency]) glow.setVisible(false);
     }
+  }
+
+  /** 바닥·벽을 조명 셰이더로 그리는 것은 비싸다. 비출 손전등이 켜져 있을 때만 쓴다. */
+  private lightFloor(on: boolean): void {
+    if (this.floorLit === on) return;
+    this.floorLit = on;
+    for (const node of this.lit) (node as unknown as { setLighting?: (on: boolean) => void }).setLighting?.(on);
   }
 
   private point(x: number, y: number, color: number, radius: number, intensity: number): Phaser.GameObjects.PointLight {
@@ -130,5 +136,6 @@ export class LightFx {
     this.emergency = [];
     // 바닥 노드는 층을 다시 그릴 때 MainScene 이 지운다
     this.lit = [];
+    this.floorLit = false;
   }
 }

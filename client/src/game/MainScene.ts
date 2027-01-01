@@ -65,6 +65,11 @@ const POS_SEND_MS = 50;
 const POS_RESEND_MS = 200;
 const PATROL_CLOTH = 0x3b82f6;
 
+/** 어둠 막은 걷는 동안 매 프레임 다시 칠하므로 절반 해상도(넓이 1/4)로 그려 2배로 늘린다 */
+const FOG_RES = 0.5;
+/** 시야 가장자리에 겹쳐 지우는 선 [굵기, 세기] */
+const FOG_EDGE = [[5, 0.3], [2.5, 0.4]] as const;
+
 export class MainScene extends Phaser.Scene {
   private actors = new Map<string, ActorSprite>();
   private props = new Map<string, PropNode>();
@@ -175,9 +180,9 @@ export class MainScene extends Phaser.Scene {
     this.scale.on("resize", () => this.fitZoom());
     this.fitZoom();
     // 시야 밖 어둠: 월드 크기 렌더텍스처를 검게 채운 뒤 시야 다각형만큼 지운다.
-    this.fog = this.add.renderTexture(0, 0, WORLD_W, WORLD_H).setOrigin(0, 0).setDepth(20);
-    this.visionShape = this.add.graphics().setVisible(false);
-    this.wallGhost = this.add.graphics().setVisible(false);
+    this.fog = this.add.renderTexture(0, 0, WORLD_W * FOG_RES, WORLD_H * FOG_RES).setOrigin(0, 0).setScale(1 / FOG_RES).setDepth(20);
+    this.visionShape = this.add.graphics().setVisible(false).setScale(FOG_RES);
+    this.wallGhost = this.add.graphics().setVisible(false).setScale(FOG_RES);
     this.doorMarks = this.add.graphics().setDepth(1.25);
     this.unsubscribe.push(eventBus.on("state", (view) => this.apply(view)));
     this.unsubscribe.push(eventBus.on("footprints", (message) => this.drawFootprints(message)));
@@ -401,11 +406,8 @@ export class MainScene extends Phaser.Scene {
     const fog = this.fog;
     const shape = this.visionShape;
     if (!fog || !shape) return;
-    fog.clear();
-    if (!this.vision) {
-      fog.render();
-      return;
-    }
+    fog.setVisible(this.vision !== null);
+    if (!this.vision) return;
     // 시야 밖: 완전히 검게 칠한 뒤 벽·문 윤곽만 흐릿하게 남긴다.
     fog.fill(0x000000, 1);
     if (this.wallGhost) fog.draw([this.wallGhost]);
@@ -416,6 +418,11 @@ export class MainScene extends Phaser.Scene {
     for (const point of this.vision) shape.lineTo(point.x, point.y);
     shape.closePath();
     shape.fillPath();
+    // 가장자리를 반투명하게 한 겹 더 지워, 절반 해상도에서도 계단처럼 보이지 않게 한다
+    for (const [width, alpha] of FOG_EDGE) {
+      shape.lineStyle(width, 0xffffff, alpha);
+      shape.strokePath();
+    }
     this.revealFacingWalls(shape, me!.floor, me!.x, me!.y, radius);
     fog.erase([shape]);
     fog.render();

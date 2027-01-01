@@ -22,6 +22,7 @@ export class ActorSprite {
   private targetY: number;
   private dir: Dir = "down";
   private walking = false;
+  private mine = false;
   /** 내 캐릭터: 서버 좌표 보간 대신 예측 좌표(place)로 직접 움직인다. */
   private predicted = false;
   private look: LookRef = { index: 0, cloth: true };
@@ -163,6 +164,9 @@ export class ActorSprite {
   }
 
   setMine(mine: boolean): void {
+    // setColor 는 색이 같아도 글자 그림을 새로 만들어 GPU 로 올린다. 바뀔 때만 부른다.
+    if (this.mine === mine) return;
+    this.mine = mine;
     this.label.setColor(mine ? "#fde68a" : "#f8fafc");
   }
 
