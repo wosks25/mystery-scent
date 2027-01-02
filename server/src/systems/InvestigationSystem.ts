@@ -115,10 +115,11 @@ export function useOnCorpse(ctx: RoomContext, player: PlayerState, slot: ItemSlo
   }
 
   if (slot.itemId === "evidence_bag") {
+    // 수사 단서(흉기 흔적·진흙·먼지·현장 추가 단서)만 지운다. 피웅덩이는 그대로 남는다.
+    if (clue?.wiped) return result(`${head}의 흔적은 이미 지워져 있습니다.`);
     consume(player, slot);
-    corpse.hasBloodPuddle = false;
     if (clue) clue.wiped = true;
-    return result(`${head} 주변의 피웅덩이와 흔적을 지웠습니다.`);
+    return result(`${head} 주변의 수사 단서를 지웠습니다. 피웅덩이는 그대로 남아 있습니다.`);
   }
 
   if (slot.itemId === "coagulant") {

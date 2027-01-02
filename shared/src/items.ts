@@ -160,7 +160,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   bloody_raincoat: { id: "bloody_raincoat", name: "피묻은 비옷", category: "EVIDENCE", uses: 1, equippable: false, desc: "착용·세탁 불가 증거품. 몸수색에 노출됩니다." },
   silencer: { id: "silencer", name: "소음기", category: "MURDER_SUPPORT", uses: null, desc: "소지형 패시브: 가방에 있으면 총기 살해 시 총성이 나지 않습니다." },
   laser_sight: { id: "laser_sight", name: "레이저사이트", category: "MURDER_SUPPORT", uses: null, desc: "소지형 패시브: 직업과 무관하게 기관총·소총 장거리 저격 가능." },
-  evidence_bag: { id: "evidence_bag", name: "증거인멸봉투", category: "MURDER_SUPPORT", uses: 1, desc: "시체 주변 피웅덩이와 돋보기·시체상태 단서를 지웁니다." },
+  evidence_bag: { id: "evidence_bag", name: "증거인멸봉투", category: "MURDER_SUPPORT", uses: 1, desc: "시체의 돋보기·시체상태 단서를 지웁니다. 피웅덩이는 지우지 못합니다." },
   pepper_spray: { id: "pepper_spray", name: "후추스프레이", category: "DEDUCTION_TOOL", uses: 3, who: "전원", desc: "고른 플레이어(안 고르면 160px 안 시야에서 가장 가까운 플레이어)를 2.5초 멈춰 세웁니다(3회). 살인마가 뿌리면 0.5초만 멈춥니다." },
   magnifier: { id: "magnifier", name: "돋보기", category: "DEDUCTION_TOOL", uses: null, who: "경찰·탐정·의대생·감식반", desc: "시체가 놓인 현장을 살펴 흉기가 남긴 흔적을 찾습니다." },
   corpse_state: { id: "corpse_state", name: "시체상태", category: "DEDUCTION_TOOL", uses: null, who: "의사·의대생·경찰·감식반", desc: "시체의 직접 사인을 판독합니다." },

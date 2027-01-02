@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CLOSE_SHOT_RANGE, gunBaseChance } from "@mystery/shared";
 import { plantDryIce, plantRemoteBomb, plantTimeBomb } from "../src/systems/BombSystem";
-import { killEntity } from "../src/systems/CorpseSystem";
+import { clueFor, killEntity } from "../src/systems/CorpseSystem";
 import { stepHazards } from "../src/systems/HazardSystem";
 import { useOnCorpse } from "../src/systems/InvestigationSystem";
 import { forfeitBlock } from "../src/systems/KillerSkillSystem";
@@ -119,6 +119,23 @@ test("플레이어 살인 금지 방에서는 플레이어를 직접 죽일 수 
   const slot = give(game.player(0), "knife");
   useMurderWeapon({ ctx: game.ctx, actor: game.player(0), slotUid: slot.uid, targetType: "player", targetId: "p1", now: NOW });
   assert.equal(game.player(1).isAlive, true);
+});
+
+test("증거인멸봉투는 단서만 지우고 피웅덩이는 남긴다", () => {
+  const game = makeGame(4);
+  const killer = game.player(0);
+  const corpse = killEntity(game.state, { kind: "player", player: game.player(1), name: "피해자" }, "knife", true, NOW, killer);
+  assert.equal(corpse.hasBloodPuddle, true);
+  killer.x = corpse.x;
+  killer.y = corpse.y;
+  const bag = give(killer, "evidence_bag");
+  useOnCorpse(game.ctx, killer, bag, corpse.id, NOW);
+  assert.equal(corpse.hasBloodPuddle, true);
+  assert.equal(clueFor(corpse.id)?.wiped, true);
+  // 이미 지운 시체에 또 쓰면 봉투가 닳지 않는다
+  const bag2 = give(killer, "evidence_bag");
+  useOnCorpse(game.ctx, killer, bag2, corpse.id, NOW);
+  assert.ok(killer.inventory.some((s) => s.uid === bag2.uid));
 });
 
 test("증거인멸봉투는 시체상태를 지우지만 독판별 결과는 남긴다 (의도된 규칙)", () => {
