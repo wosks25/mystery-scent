@@ -30,6 +30,7 @@ import { TutorialDone, TutorialGuide } from "./TutorialGuide";
 import { TouchControls, useTouchDevice } from "./TouchControls";
 import { ProfileModal } from "./ProfileModal";
 import { MurderAlert } from "./MurderAlert";
+import { ClueCard, tagOf } from "./ClueCard";
 import { ReconnectNotice } from "./ReconnectNotice";
 import { QuickBar, quickBarShown } from "./QuickBar";
 import { loadSlotOrder, orderSlots, saveSlotOrder, swapSlots } from "./slotOrder";
@@ -140,7 +141,8 @@ export function App() {
       eventBus.on("tutorial", (next) => setTutorial(next)),
       eventBus.on("ui:tutorial", () => setManualOpen(false)),
       eventBus.on("chat", (message) => setChats((prev) => [...prev, message].slice(-50))),
-      eventBus.on("notice", ({ text }) => setNotice(text)),
+      // 조사 결과는 ClueCard 가 크게 띄우므로 같은 글을 작은 알림으로 또 띄우지 않는다
+      eventBus.on("notice", ({ text }) => { if (!tagOf(text)) setNotice(text); }),
       eventBus.on("ui:toggleProfile", () => setProfileOpen((open) => !open)),
       eventBus.on("selected", (actor) => setSelected(actor)),
       eventBus.on("nearby", (target) => {
@@ -394,6 +396,7 @@ export function App() {
       )}
       {inRoom && room && room.phase !== "LOBBY" && <MurderAlert deathCount={room.deathCount} phase={room.phase} low={tutorial !== null} />}
       <ReconnectNotice />
+      {inRoom && <ClueCard />}
       {notice && (
         <div className={`pointer-events-none absolute z-40 w-fit ${tutorial
           ? "top-14 right-2 left-[16.5rem] mx-auto lg:right-[calc(var(--panel-w)+10px)] lg:left-[21.5rem] max-lg:portrait:top-[14.5rem] max-lg:portrait:left-2"
