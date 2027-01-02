@@ -27,6 +27,10 @@ export const PlayerState = schema({
   hasDust: t.boolean().default(false).view(OWNER_TAG),
   hasBlood: t.boolean().default(false).view(OWNER_TAG),
   isWet: t.boolean().default(false).view(OWNER_TAG),
+  /** 달리기 스태미너 0~100 (정수로만 바꿔 전송량을 줄인다) */
+  stamina: t.number().default(100).view(OWNER_TAG),
+  /** 스태미너를 다 써서 가득 찰 때까지 못 달리는 상태 */
+  exhausted: t.boolean().default(false).view(OWNER_TAG),
   /** 몸에 피가 묻어 남에게도 보이는지 (시야 안 사람에게만 전송). hasBlood 를 매 틱 따라간다 */
   bloody: t.boolean().default(false).view(),
   /** 후추스프레이를 맞아 멈춘 상태 (보이는 사람에게 표시) */

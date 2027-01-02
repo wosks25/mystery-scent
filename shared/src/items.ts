@@ -34,7 +34,7 @@ export const ALIBI_TIMER_MS = 120_000;
 export const BLAST_RADIUS = 170;
 export const FARM_BASE_MS = 1600;
 /** 살인마가 살해(독 주입·폭탄 포함)한 뒤 다음 살해까지 대기 시간 */
-export const KILL_COOLDOWN_MS = 90_000;
+export const KILL_COOLDOWN_MS = 60_000;
 export const OFFICE_WORKER_FARM_FACTOR = 0.8;
 /** 살인 후 은신 선택 가능 시간 / 은신 지속 시간 */
 export const STEALTH_OFFER_MS = 10_000;
@@ -50,12 +50,19 @@ export const MECHANIC_FUSE_COOLDOWN_MS = 6 * 60_000;
 /** 학생 전력 질주(Q): 지속, 속도 배율, 쿨타임 */
 export const SPRINT_MS = 3_000;
 export const SPRINT_SPEED_MULT = 1.25;
+/** 달리기(Shift·휴대폰 [달리기]): 이동 +15%, 스태미너를 쓴다. 다 쓰면 다시 가득 찰 때까지 못 달리고 땀에 젖는다 */
+export const RUN_SPEED_MULT = 1.15;
+export const STAMINA_MAX = 100;
+/** 달리는 동안 초당 감소 (100 → 0 까지 약 6초) */
+export const STAMINA_DRAIN_PER_SEC = 16;
+/** 안 달릴 때 초당 회복 (0 → 100 까지 10초) */
+export const STAMINA_REGEN_PER_SEC = 10;
 export const SPRINT_COOLDOWN_MS = 45_000;
 export const POLICE_BLOCK_RADIUS = 320;
 /** 훔치기·넘기기가 함께 쓰는 대기시간 */
 export const STEAL_COOLDOWN_MS = 120_000;
 /** 옷 젖음: 실내 기준 건조 시간, 야외는 4배 빠르게 마름 */
-export const WET_DRY_MS = 120_000;
+export const WET_DRY_MS = 80_000;
 export const OUTDOOR_DRY_FACTOR = 4;
 export const START_ITEM_COUNT = 5;
 export const SURVEILLANCE_COOLDOWN_MS = 60_000;

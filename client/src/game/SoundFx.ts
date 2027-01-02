@@ -8,7 +8,8 @@ import type Phaser from "phaser";
  */
 export const SFX_GROUPS = {
   step: ["footstep_01", "footstep_02", "footstep_03"],
-  door: ["door_wood_01", "door_wood_02", "door_wood_03", "door_wood_04"],
+  door: ["door_wood_01", "door_wood_02"],
+  doorClose: ["door_wood_03", "door_wood_04"],
   gunshot: ["gun_shot_01", "gun_shot_03"],
   explosion: ["explosion_bomb"],
   screamFemale: ["scream_female"],
@@ -64,6 +65,27 @@ export function saveVolume(volume: number): void {
   }
 }
 
+const STEP_VOLUME_KEY = "mystery-scent:stepVolume";
+
+/** 발소리 음량 배율 0~1 (기본 1). 전체 음량과 따로 줄일 수 있다. */
+export function loadStepVolume(): number {
+  try {
+    const raw = localStorage.getItem(STEP_VOLUME_KEY);
+    const value = raw === null ? 1 : Number(raw);
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function saveStepVolume(volume: number): void {
+  try {
+    localStorage.setItem(STEP_VOLUME_KEY, String(volume));
+  } catch {
+    // 저장소를 못 쓰면 이번 접속에만 적용
+  }
+}
+
 export function saveMuted(muted: boolean): void {
   try {
     localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
@@ -81,6 +103,7 @@ export class SoundFx {
   private doorFloor: FloorId | null = null;
   private openDoors = new Set<string>();
   private lastPlay = new Map<string, number>();
+  private stepVolume = loadStepVolume();
 
   constructor(private scene: Phaser.Scene) {
     scene.sound.mute = isMuted();
@@ -90,6 +113,12 @@ export class SoundFx {
   setMuted(muted: boolean): void {
     this.scene.sound.mute = muted;
     saveMuted(muted);
+  }
+
+  /** 발소리만 따로 (0~1) */
+  setStepVolume(volume: number): void {
+    this.stepVolume = volume;
+    saveStepVolume(volume);
   }
 
   /** 전체 음량 (0~1) */
@@ -154,7 +183,7 @@ export class SoundFx {
     // 전력 질주 중인 사람은 발소리가 두 배 멀리, 더 크게 들린다 (학생 Q)
     const radius = loud ? HEAR_RADIUS * 2 : HEAR_RADIUS;
     const base = loud ? Math.min(1, VOL.step * 2) : VOL.step;
-    const volume = id === "me" ? base : base * Math.max(0, 1 - d / radius);
+    const volume = (id === "me" ? base : base * Math.max(0, 1 - d / radius)) * this.stepVolume;
     // 왼발·오른발은 음높이를 살짝 다르게 한다
     this.play("step", volume, (prev.foot ? 1 : 0.9) * (0.96 + Math.random() * 0.08));
   }
@@ -180,8 +209,8 @@ export class SoundFx {
       const cx = def.closed.x + def.closed.w / 2;
       const cy = def.closed.y + def.closed.h / 2;
       const volume = VOL.door * Math.max(0, 1 - Math.hypot(cx - listenerX, cy - listenerY) / HEAR_RADIUS);
-      // 열림·닫힘 파일이 따로 없어서 닫힐 때는 음높이를 낮춰 구분한다
-      this.play("door", volume, (now ? 1 : 0.88) * (0.96 + Math.random() * 0.08));
+      // 열림: 손잡이 딸깍 + 스침 / 닫힘: 문짝 툭 + 걸쇠 딸깍
+      this.play(now ? "door" : "doorClose", volume, 0.96 + Math.random() * 0.08);
     }
     this.openDoors = mine;
   }

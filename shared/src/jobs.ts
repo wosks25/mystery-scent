@@ -98,3 +98,6 @@ export function jobName(job: JobId | ""): string {
   if (!job) return "-";
   return JOBS[job].name;
 }
+
+/** 지금 판에 배정하지 않는 직업 (데이터는 남겨 둬 다시 켤 수 있다). 2027-01-02 사용자 요청으로 주부 제외 */
+export const DISABLED_JOBS: readonly JobId[] = ["HOUSEWIFE"];

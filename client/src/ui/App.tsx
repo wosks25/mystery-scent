@@ -31,6 +31,8 @@ import { TouchControls, useTouchDevice } from "./TouchControls";
 import { ProfileModal } from "./ProfileModal";
 import { MurderAlert } from "./MurderAlert";
 import { ClueCard, tagOf } from "./ClueCard";
+import { ReportButton } from "./ReportButton";
+import { StaminaBar } from "./StaminaBar";
 import { ReconnectNotice } from "./ReconnectNotice";
 import { QuickBar, quickBarShown } from "./QuickBar";
 import { loadSlotOrder, orderSlots, saveSlotOrder, swapSlots } from "./slotOrder";
@@ -315,6 +317,7 @@ export function App() {
           {inRoom && tutorial && !tutorial.done && <TutorialGuide guide={tutorial} touch={touch} />}
           {inRoom && me?.isAlive && room?.phase === "PLAYING" && <CameraOverlay cameras={cameras} viewing={viewing} touch={touch} />}
           {touch && inRoom && <TouchControls nearby={nearby} />}
+          {inRoom && me && me.isAlive && (room?.phase === "PLAYING" || room?.phase === "DEDUCTION") && <StaminaBar me={me} touch={touch} />}
           {inRoom && room && me && (
             <QuickBar room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} touch={touch} onSwap={swapSlot} nearbyLabel={nearbyLabel} />
           )}
@@ -364,7 +367,7 @@ export function App() {
             eventBus.emit("ui:stealth", null);
             setStealth((s) => ({ ...s, offerUntil: 0 }));
           }}
-          className={`absolute ${touch ? "top-14 left-3 px-5 py-3 text-base" : "top-16 right-4 px-4 py-2 text-sm"} z-30 rounded-xl border border-violet-400 bg-violet-700/90 font-extrabold text-white shadow-xl`}
+          className={`absolute ${touch ? "top-14 left-[14rem] px-5 py-3 text-base" : "top-16 right-4 px-4 py-2 text-sm"} z-30 rounded-xl border border-violet-400 bg-violet-700/90 font-extrabold text-white shadow-xl`}
         >
           {/* 휴대폰은 C 키가 없어 버튼을 누른다. 오른쪽 능력 버튼(T)과 겹치지 않게 왼쪽 위에 둔다 */}
           은신하기{touch ? "" : " [C]"} ({Math.ceil((stealth.offerUntil - stealthNow) / 1000)}초)
@@ -374,7 +377,7 @@ export function App() {
         <button
           type="button"
           onClick={() => eventBus.emit("ui:stealth", null)}
-          className={`absolute ${touch ? "top-14 left-3 border border-violet-500 px-4 py-2.5 text-sm" : "top-16 right-4 px-3 py-1.5 text-xs"} z-20 rounded-lg bg-violet-950/90 font-bold text-violet-200`}
+          className={`absolute ${touch ? "top-14 left-[14rem] border border-violet-500 px-4 py-2.5 text-sm" : "top-16 right-4 px-3 py-1.5 text-xs"} z-20 rounded-lg bg-violet-950/90 font-bold text-violet-200`}
         >
           은신 중 {Math.ceil((stealth.stealthUntil - stealthNow) / 1000)}초 · {touch ? "눌러서 해제" : "[C] 해제 · 감시에는 보임"}
         </button>
@@ -397,6 +400,7 @@ export function App() {
       {inRoom && room && room.phase !== "LOBBY" && <MurderAlert deathCount={room.deathCount} phase={room.phase} low={tutorial !== null} />}
       <ReconnectNotice />
       {inRoom && <ClueCard />}
+      {inRoom && room && me && <ReportButton room={room} me={me} />}
       {notice && (
         <div className={`pointer-events-none absolute z-40 w-fit ${tutorial
           ? "top-14 right-2 left-[16.5rem] mx-auto lg:right-[calc(var(--panel-w)+10px)] lg:left-[21.5rem] max-lg:portrait:top-[14.5rem] max-lg:portrait:left-2"

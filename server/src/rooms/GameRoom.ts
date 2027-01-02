@@ -34,7 +34,9 @@ import { busyWatching, clearCameras, forgetCameras, stepCameraViews, takeCamera,
 import { startCctv, stepCctv, type CctvWatchers } from "../systems/CctvSystem";
 import { createFootprintLog, footprintsToSend, stepFootprints, type FootprintLog } from "../systems/FootprintSystem";
 import { isFrozen, stepPepper } from "../systems/PepperSystem";
-import { stepCorpsePins } from "../systems/CorpsePinSystem";
+import { newClusterState, stepClusters } from "../systems/ClusterSystem";
+import { forgetStamina, markMoved, newStaminaState, resetStamina, runBoost, setRunWanted, stepStamina } from "../systems/StaminaSystem";
+import { reportCorpse, stepCorpsePins } from "../systems/CorpsePinSystem";
 import { syncBombRooms } from "../systems/BombSystem";
 import { isSprinting, stepSprint, useJobSkill, type JobSkillState } from "../systems/JobSkillSystem";
 import { stepWitness, talkToNpc, type WitnessLog } from "../systems/NpcWitnessSystem";
@@ -97,6 +99,8 @@ export class GameRoom extends Room<{ state: GameState }> {
   private readonly views = new Map<string, StateView>();
   protected ctx!: RoomContext;
   private killerTimer?: { clear: () => void };
+  private clusters = newClusterState();
+  private stamina = newStaminaState();
   /** 이번 판 살인마 (살인마 통보 3초 전에도 알고 있도록 배정 때 기록) */
   private assignedKiller = "";
   /** 최근 3판의 살인마 (재선정 확률 1%) */
@@ -176,6 +180,8 @@ export class GameRoom extends Room<{ state: GameState }> {
       c.send("myBomb", myBombView(this.ctx.bombs, c.sessionId));
       return res;
     }));
+    this.on("run", (c, m: Msg) => setRunWanted(this.stamina, c.sessionId, m?.on));
+    this.on("reportCorpse", (c, m: Msg) => this.withPlayer(c, (p) => reportCorpse(this.ctx, p, m?.corpseId, Date.now())));
     this.on("inspectCorpse", (c, m: Msg) => this.withPlayer(c, (p) => (typeof m?.corpseId === "string" ? inspectCorpseBasic(this.ctx, p, m.corpseId) : null)));
     this.on("wash", (c) => this.withPlayer(c, (p) => useWasher(this.ctx, p, Date.now())));
     this.on("fuse", (c) => this.withPlayer(c, (p) => useFuse(this.ctx, p, Date.now())));
@@ -334,6 +340,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.views.delete(id);
     this.rides.delete(id);
     this.farmJobs.delete(id);
+    forgetStamina(this.stamina, id);
     forgetBombOwner(this.ctx.bombs, id);
     forgetCameras(this.ctx, id);
     if (id !== this.hostId) return;
@@ -382,6 +389,8 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepCorpsePins(ctx, now);
     stepPepper(ctx, now);
     stepSprint(ctx, now);
+    for (const msg of stepStamina(ctx, this.stamina, dt, now, (id) => isSprinting(ctx, id, now))) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
+    for (const msg of stepClusters(ctx, this.clusters, now)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     for (const msg of footprintsToSend(ctx, this.footprints, now)) this.sockets.get(msg.to)?.send("footprints", msg.payload);
     for (const msg of stepCctv(ctx, this.cctvWatchers, now, this.cctvAt)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     for (const msg of stepCameraViews(ctx)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
@@ -406,6 +415,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     }
     const target = msg as { x?: unknown; y?: unknown } | null;
     // 살아 있는 사람이 다가가는 문은 이동 검사 전에 연다 (자동문). 유령은 문을 통과한다.
+    if (typeof target?.x === "number" && typeof target?.y === "number" && Math.hypot(target.x - player.x, target.y - player.y) > 0.5) markMoved(this.stamina, client.sessionId, now);
     if (player.isAlive && typeof target?.x === "number" && typeof target?.y === "number" && Math.hypot(target.x - player.x, target.y - player.y) < 400) {
       openDoorsNear(this.state, player.floor, target.x, target.y, now, this.doorNearAt);
     }
@@ -417,7 +427,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       riding: this.rides.has(client.sessionId),
       allowKillerRoom: this.ctx.killers.get(client.sessionId) === true,
       blockers: player.isAlive ? moveBlockers(this.state, player.floor as FloorId) : [],
-      boost: isSprinting(this.ctx, client.sessionId, now) ? SPRINT_SPEED_MULT : 1,
+      boost: (isSprinting(this.ctx, client.sessionId, now) ? SPRINT_SPEED_MULT : 1) * runBoost(this.stamina, client.sessionId, player.exhausted),
     });
   }
 
@@ -530,9 +540,13 @@ export class GameRoom extends Room<{ state: GameState }> {
     state.deductionUsed = false;
     state.deathCount = 0;
     for (const map of [ctx.stealthOffers, ctx.stealthUntil, ctx.stealReadyAt, ctx.wetLeft, ctx.surveillanceReadyAt, ctx.frozenUntil, ctx.sprintUntil]) map.clear();
+    resetStamina(this.stamina);
+    this.clusters = newClusterState();
     for (const p of this.state.players.values()) {
       p.stunned = false;
       p.sprinting = false;
+      p.stamina = 100;
+      p.exhausted = false;
     }
     ctx.bracelets.length = 0;
     clearCameras(ctx);

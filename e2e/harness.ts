@@ -198,7 +198,8 @@ export async function startMatch(testers: Tester[]): Promise<Match> {
 /** 메인 화면의 튜토리얼 버튼을 눌러 혼자 하는 연습방에 들어간다 */
 export async function startTutorial(tester: Tester, role: "생존자" | "살인마") {
   await tester.goto();
-  await tester.page.getByRole("button", { name: role }).click();
+  // 이름 일부만 맞추면 패치노트 제목("…살인마…")도 잡히므로 버튼 글자 전체로 찾는다
+  await tester.page.getByRole("button", { name: new RegExp(`^\\S+ ${role}( ✓)?$`) }).click();
   const code = (await tester.until("연습방", (s) => s.room?.phase === "PLAYING" && s.isKiller !== null)).room!.roomCode;
   const listed = await matchMaker.query({ name: "tutorial" });
   const room = listed.map((r) => matchMaker.getLocalRoomById(r.roomId) as unknown as TutorialRoom).find((r) => r?.state.roomCode === code)!;

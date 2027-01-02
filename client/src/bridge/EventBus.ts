@@ -77,6 +77,12 @@ export interface BusEvents {
   "ui:muted": boolean;
   /** 전체 음량 0~1 */
   "ui:volume": number;
+  /** 발소리 음량 배율 0~1 */
+  "ui:stepVolume": number;
+  /** 휴대폰 [달리기] 버튼 켜기/끄기 */
+  "ui:runToggle": boolean;
+  /** 달리기 키 상태가 바뀜 → 서버에 보냄 */
+  "ui:run": { on: boolean };
   /** 그래픽 품질 (high: 색보정·조명·파티클 켬 / low: 끔) */
   "graphics:setQuality": GraphicsQuality;
   /** 글씨·아이템 칸 크기 설정이 바뀜 */
@@ -112,6 +118,8 @@ export interface BusEvents {
   "ui:trashTake": { binId: string; slotUid: string };
   "ui:useItem": { slotUid: string; targetType: "npc" | "player" | "corpse" | "slot" | "none"; targetId: string };
   "ui:inspectCorpse": { corpseId: string };
+  /** 시야 안의 시체 신고 (다가가지 않아도 됨) */
+  "ui:reportCorpse": { corpseId: string };
   /** 순찰 NPC에게 말 걸기 */
   "ui:talkNpc": { npcId: string };
   /** 튜토리얼 시작: 혼자 하는 연습방에 들어간다 */

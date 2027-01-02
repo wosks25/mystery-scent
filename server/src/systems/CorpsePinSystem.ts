@@ -1,6 +1,7 @@
-import { zoneLabel, type FloorId } from "@mystery/shared";
+import { VISION_RADIUS, hasLineOfSight, zoneLabel, type FloorId } from "@mystery/shared";
 import { CorpsePinState, type CorpseState, type PlayerState } from "../schema/GameState";
 import { clueFor } from "./CorpseSystem";
+import { sightBlockers } from "./DoorSystem";
 import { displayName, type RoomContext } from "./RoomContext";
 
 /**
@@ -35,4 +36,33 @@ export function stepCorpsePins(ctx: RoomContext, now: number): void {
     const diedAt = clueFor(corpse.id)?.diedAt;
     if (diedAt !== undefined && now - diedAt >= CORPSE_AUTO_PIN_MS) pinCorpse(ctx, corpse, now);
   }
+}
+
+/** 신고 거리: 시야 반경 안에 보이는 시체면 다가가지 않고도(피 안 묻게) 신고할 수 있다 */
+export const REPORT_RADIUS = VISION_RADIUS;
+
+/**
+ * 신고 버튼(G): 같은 층, 반경 320px 안, 벽에 가리지 않은 시체를 신고한다.
+ * corpseId 가 없거나 못 찾으면 가장 가까운 신고 안 된 시체를 고른다.
+ */
+export function reportCorpse(ctx: RoomContext, player: PlayerState, corpseId: unknown, now: number): string {
+  if (!player.isAlive || ctx.state.phase !== "PLAYING") return "지금은 신고할 수 없습니다.";
+  const blockers = sightBlockers(ctx.state, player.floor);
+  const visible = (c: CorpseState) =>
+    c.floor === player.floor &&
+    Math.hypot(c.x - player.x, c.y - player.y) <= REPORT_RADIUS &&
+    hasLineOfSight(player.floor as FloorId, player.x, player.y, c.x, c.y, blockers);
+  let corpse = typeof corpseId === "string" ? ctx.state.corpses.get(corpseId) : undefined;
+  if (corpse && (!visible(corpse) || ctx.state.corpsePins.has(corpse.id))) corpse = undefined;
+  if (!corpse) {
+    let best = Infinity;
+    for (const c of ctx.state.corpses.values()) {
+      if (ctx.state.corpsePins.has(c.id) || !visible(c)) continue;
+      const d = Math.hypot(c.x - player.x, c.y - player.y);
+      if (d < best) { best = d; corpse = c; }
+    }
+  }
+  if (!corpse) return "주변에 신고할 시체가 없습니다. (이미 신고됐거나 보이지 않음)";
+  pinCorpse(ctx, corpse, now, player);
+  return `${corpse.name} 시체를 신고했습니다. 모두의 비상도(F6)에 위치가 표시됩니다.`;
 }

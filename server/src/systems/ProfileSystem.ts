@@ -1,4 +1,4 @@
-import { FEMALE_NAMES, JOBS, JOB_IDS, MALE_NAMES, type Gender, type JobId, type Profile } from "@mystery/shared";
+import { DISABLED_JOBS, FEMALE_NAMES, JOBS, JOB_IDS, MALE_NAMES, type Gender, type JobId, type Profile } from "@mystery/shared";
 
 export interface AssignedProfile extends Profile {
   sessionId: string;
@@ -28,7 +28,7 @@ function rollAge(range: readonly [number, number]): number {
 }
 
 /** 직업이 모자랄 때(10인 판 등) 겹쳐도 되는 평범한 직업. 경찰·의사·군인 같은 특수 직업은 겹치지 않는다. */
-const COMMON_JOBS: JobId[] = ["OFFICE_WORKER", "STUDENT", "REPORTER", "HOUSEWIFE"];
+const COMMON_JOBS: JobId[] = (["OFFICE_WORKER", "STUDENT", "REPORTER", "HOUSEWIFE"] as JobId[]).filter((id) => !DISABLED_JOBS.includes(id));
 
 /** 판마다 반드시 들어가는 중요 직업 (사람 수가 모자라면 앞에서부터) */
 const REQUIRED_JOBS: JobId[] = ["DOCTOR", "POLICE"];
@@ -54,7 +54,7 @@ export function assignProfiles(
 ): AssignedProfile[] {
   const required = REQUIRED_JOBS.slice(0, sessionIds.length);
   // 플레이어 살인 금지 방에서는 군인(살인 면역)이 의미가 없어 나오지 않는다
-  const rest = shuffle(JOB_IDS.filter((id) => !required.includes(id as JobId) && !(options.noSoldier && id === "SOLDIER"))) as JobId[];
+  const rest = shuffle(JOB_IDS.filter((id) => !required.includes(id as JobId) && !DISABLED_JOBS.includes(id) && !(options.noSoldier && id === "SOLDIER"))) as JobId[];
   const jobs: JobId[] = [...required, ...rest].slice(0, sessionIds.length);
   while (jobs.length < sessionIds.length) jobs.push(...shuffle(COMMON_JOBS));
   jobs.length = sessionIds.length;

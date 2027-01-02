@@ -2,7 +2,7 @@ import { loadGraphicsQuality, saveGraphicsQuality } from "../bridge/graphicsPref
 import { LANDMARKS, MAPS, killModeLabel, zoneLabel, type MapId, type PlayerView, type RoomView } from "@mystery/shared";
 import { useCallback, useEffect, useState } from "react";
 import { eventBus } from "../bridge/EventBus";
-import { isMuted, loadVolume } from "../game/SoundFx";
+import { isMuted, loadStepVolume, loadVolume } from "../game/SoundFx";
 import { useNow } from "./GameOverlays";
 import { copyText, inviteLink } from "../net/endpoint";
 import { ITEM_STEPS, STEP_NAMES, UI_STEPS, setUiScale } from "../bridge/uiScalePref";
@@ -204,6 +204,7 @@ function SettingsToggle({ compact = false }: { compact?: boolean }) {
   const [graphics, setGraphics] = useState(loadGraphicsQuality);
   const [muted, setMuted] = useState(isMuted);
   const [volume, setVolume] = useState(loadVolume);
+  const [stepVolume, setStepVolume] = useState(loadStepVolume);
   const [open, setOpen] = useState(false);
   const size = useUiScale();
   const percent = Math.round(volume * 100);
@@ -242,6 +243,25 @@ function SettingsToggle({ compact = false }: { compact?: boolean }) {
                 eventBus.emit("ui:volume", next);
               }}
               className="mt-2 w-full accent-sky-400 disabled:opacity-40"
+            />
+            <div className="mt-2 flex items-center justify-between text-[11px] font-bold text-slate-300">
+              <span>발소리 크기</span>
+              <span className="tabular-nums text-sky-300">{Math.round(stepVolume * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={10}
+              value={Math.round(stepVolume * 100)}
+              disabled={muted}
+              aria-label="발소리 크기"
+              onChange={(event) => {
+                const next = Number(event.target.value) / 100;
+                setStepVolume(next);
+                eventBus.emit("ui:stepVolume", next);
+              }}
+              className="mt-1 w-full accent-sky-400 disabled:opacity-40"
             />
             <label className="mt-2 flex cursor-pointer items-center gap-2 text-[11px] font-bold text-slate-300">
               <input

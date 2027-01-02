@@ -230,32 +230,32 @@ for i, pitch in enumerate((1.0, 0.93, 1.07), 1):
     save_loud(f"footstep_0{i}", footstep(f"footstep_0{i}", pitch), 0.16)
 
 
-def creak(r, sec, f0, f1):
-    """경첩 삐걱: 걸렸다 풀리는 짧은 충격이 나무를 울린다"""
-    n = int(SR * sec)
-    pulses = np.zeros(n)
-    pos = 0.0
-    while pos < n - 1:
-        k = pos / n
-        pulses[int(pos)] = r.uniform(0.5, 1) * np.sin(np.pi * k) ** 0.7
-        pos += SR / ((f0 + (f1 - f0) * k) * r.uniform(0.9, 1.1))
-    return sum(bp(pulses, c * 0.94, c * 1.06) * g for c, g in ((640, 1.0), (1180, 0.8), (2150, 0.45)))
-
-
-def door(name, sec, f0, f1, weight):
+def door_open(name, pitch):
+    """문 열림 (2027-01-02 다시 만듦): 손잡이 딸깍 + 문짝이 공기를 밀며 살짝 스치는 소리. 경첩 끼익은 괴물 소리처럼 들려 뺐다."""
     r = seeded(name)
-    latch = mix(ring([1450, 2600, 4100], 0.05, 0.009, r) * 0.5, at(ring([1150, 2300, 3600], 0.05, 0.012, r) * 0.7, 0.045, 0.1))
-    squeal = creak(r, sec, f0, f1)
-    squeal /= np.abs(squeal).max() + 1e-9
-    tt = t(0.3)
-    slam = np.sin(2 * np.pi * np.cumsum(68 / weight + 50 * np.exp(-tt / 0.015)) / SR) * env(len(tt), 0.002, 0.06)
-    slam += ring([180 / weight, 330 / weight, 560, 890], 0.3, 0.05, r) * 1.0 + lp(hiss(r, 0.3), 1400) * env(len(tt), 0.001, 0.025) * 0.9
-    total = 0.1 + sec + 0.4
-    return room(mix(at(latch, 0, total), at(squeal * 0.5, 0.07, total), at(slam * 1.3, 0.07 + sec, total), at(latch * 0.6, 0.1 + sec, total)), r, 0.4, 0.22, 2600)
+    click = mix(ring([1900 * pitch, 3200 * pitch, 4700 * pitch], 0.04, 0.006, r) * 0.6, hp(hiss(r, 0.01), 2500) * env(int(SR * 0.01), 0.0003, 0.002) * 0.5)
+    release = ring([1500 * pitch, 2700 * pitch], 0.04, 0.008, r) * 0.35
+    tt = t(0.32)
+    swoosh = bp(hiss(r, 0.32), 250, 1400) * np.sin(np.pi * tt / 0.32) ** 2 * 0.22
+    total = 0.5
+    return room(mix(at(click, 0, total), at(release, 0.06, total), at(swoosh, 0.05, total)), r, 0.25, 0.15, 3000)
 
 
-for i, args in enumerate(((0.42, 60, 130, 1.0), (0.5, 95, 50, 1.1), (0.6, 45, 105, 0.95), (0.36, 120, 75, 1.2)), 1):
-    save_loud(f"door_wood_0{i}", door(f"door_wood_0{i}", *args), 0.3)
+def door_close(name, pitch):
+    """문 닫힘: 나무 문짝이 문틀에 닿는 가벼운 '툭' + 걸쇠 '딸깍'"""
+    r = seeded(name)
+    tt = t(0.22)
+    knock = ring([150 * pitch, 290 * pitch, 470 * pitch, 760 * pitch], 0.22, 0.035, r) * 0.8
+    knock += lp(hiss(r, 0.22), 1200) * env(len(tt), 0.001, 0.015) * 0.6
+    latch = ring([2100 * pitch, 3500 * pitch, 5000 * pitch], 0.04, 0.005, r) * 0.45
+    total = 0.45
+    return room(mix(at(knock, 0, total), at(latch, 0.025, total)), r, 0.3, 0.18, 2600)
+
+
+for i, pitch in enumerate((1.0, 0.92), 1):
+    save_loud(f"door_wood_0{i}", door_open(f"door_wood_0{i}", pitch), 0.12)
+for i, pitch in enumerate((1.0, 0.9), 3):
+    save_loud(f"door_wood_0{i}", door_close(f"door_wood_0{i}", pitch), 0.14)
 
 
 def gun(name, heavy):

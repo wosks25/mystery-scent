@@ -72,7 +72,7 @@ test("살인 뒤 C 로 은신하면 옆 사람에게 안 보이고, 다시 누�
   const visible = (s: Awaited<ReturnType<Tester["state"]>>) => s.room!.players.some((p) => p.sessionId === killerId && p.inSight);
   await witness.until("은신 전에는 보임", visible);
 
-  await match.killer.sees(/은신하기 \[C\]/);
+  await match.killer.sees(/은신하기/);
   await match.killer.press("c");
   await match.killer.sees(/은신 중 \d+초/);
   await witness.until("은신하면 안 보임", (s) => !visible(s));

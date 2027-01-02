@@ -25,9 +25,11 @@ import {
   type FloorId,
   type MyBombMessage,
   type MyCamera,
+  type PlayerView,
   type RoomView,
   type VisionPoint,
   type Wall,
+  RUN_SPEED_MULT,
   SPRINT_SPEED_MULT,
 } from "@mystery/shared";
 import { GuideMarker } from "./GuideMarker";
@@ -145,6 +147,10 @@ export class MainScene extends Phaser.Scene {
   private frozenUntil = 0;
   /** 학생 전력 질주가 끝나는 시각 (performance.now 기준) */
   private sprintUntil = 0;
+  /** 휴대폰 [달리기] 버튼 */
+  private runToggle = false;
+  /** 서버에 마지막으로 알린 달리기 상태 */
+  private runSent = false;
   private unsubscribe: Array<() => void> = [];
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd?: {
@@ -183,6 +189,18 @@ export class MainScene extends Phaser.Scene {
       this.interactKey.on(Phaser.Input.Keyboard.Events.DOWN, () => {
         if (!this.chatFocused && this.lastNearbyKey) eventBus.emit("ui:interact", null);
       });
+      // Phaser 는 방향키·Space·Shift·WASD·E 를 창 전체에서 가로채(preventDefault) 채팅 칸에 띄어쓰기·글자가 안 들어간다.
+      // 글자 입력 칸에 있는 동안은 가로채기를 끈다.
+      const typing = (target: EventTarget | null) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+      const onFocusIn = (event: FocusEvent) => { if (typing(event.target)) keyboard.disableGlobalCapture(); };
+      const onFocusOut = (event: FocusEvent) => { if (typing(event.target)) keyboard.enableGlobalCapture(); };
+      document.addEventListener("focusin", onFocusIn);
+      document.addEventListener("focusout", onFocusOut);
+      this.unsubscribe.push(() => {
+        document.removeEventListener("focusin", onFocusIn);
+        document.removeEventListener("focusout", onFocusOut);
+      });
+      if (typing(document.activeElement)) keyboard.disableGlobalCapture();
     }
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
     this.fx = new SceneFx(this);
@@ -209,6 +227,7 @@ export class MainScene extends Phaser.Scene {
     this.unsubscribe.push(eventBus.on("clue", (message) => { if (!message.silent) this.sfx?.onCue("RESULT"); }));
     this.unsubscribe.push(eventBus.on("ui:muted", (muted) => this.sfx?.setMuted(muted)));
     this.unsubscribe.push(eventBus.on("ui:volume", (volume) => this.sfx?.setVolume(volume)));
+    this.unsubscribe.push(eventBus.on("ui:stepVolume", (volume) => this.sfx?.setStepVolume(volume)));
     this.unsubscribe.push(eventBus.on("ui:spectate", ({ targetId }) => { this.spectateId = targetId; }));
     this.unsubscribe.push(eventBus.on("identity", ({ isKiller }) => {
       this.isKiller = isKiller;
@@ -218,6 +237,7 @@ export class MainScene extends Phaser.Scene {
     }));
     this.unsubscribe.push(eventBus.on("frozen", ({ ms }) => { this.frozenUntil = performance.now() + ms; }));
     this.unsubscribe.push(eventBus.on("sprint", ({ ms }) => { this.sprintUntil = performance.now() + ms; }));
+    this.unsubscribe.push(eventBus.on("ui:runToggle", (on) => { this.runToggle = on; }));
     this.unsubscribe.push(eventBus.on("flashlight", ({ until }) => {
       this.flashlightUntil = until;
     }));
@@ -278,6 +298,11 @@ export class MainScene extends Phaser.Scene {
       }
     }
     this.publishAxis(x, y);
+    const runWanted = !this.chatFocused && (this.runToggle || Boolean(this.cursors.shift?.isDown));
+    if (runWanted !== this.runSent) {
+      this.runSent = runWanted;
+      eventBus.emit("ui:run", { on: runWanted });
+    }
     this.stepPrediction();
     this.updateFx();
   }
@@ -301,6 +326,11 @@ export class MainScene extends Phaser.Scene {
     });
   }
 
+  /** 달리기 키를 누르고 있고 스태미너가 남아 있으면 달린다 (서버도 같은 기준으로 검증) */
+  private canRun(me: PlayerView): boolean {
+    return this.runSent && me.isAlive && !me.exhausted && me.stamina > 0;
+  }
+
   /** 내 캐릭터를 입력 즉시 움직이고(예측), 시야도 예측 위치 기준으로 다시 그린다. */
   private stepPrediction() {
     // Phaser 의 delta 는 느린 프레임에서 잘려(smoothStep) 실제 경과 시간보다 작다.
@@ -316,10 +346,10 @@ export class MainScene extends Phaser.Scene {
       fast: me.profileReady && me.job === "STUDENT",
       killer: this.isKiller,
       blockers: this.predictedDoorBlockers(me),
-      boost: now < this.sprintUntil ? SPRINT_SPEED_MULT : 1,
+      boost: (now < this.sprintUntil ? SPRINT_SPEED_MULT : 1) * (this.canRun(me) ? RUN_SPEED_MULT : 1),
     });
     actor.place(this.prediction.x, this.prediction.y);
-    this.sfx?.steps("me", this.prediction.x, this.prediction.y, this.prediction.x, this.prediction.y, !me.isAlive, now < this.sprintUntil);
+    this.sfx?.steps("me", this.prediction.x, this.prediction.y, this.prediction.x, this.prediction.y, !me.isAlive, now < this.sprintUntil || this.canRun(me));
     this.sendPosition(now, me.warp);
     this.updateVision(this.predictedMe());
   }

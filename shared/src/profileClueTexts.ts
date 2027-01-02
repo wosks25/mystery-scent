@@ -110,7 +110,7 @@ export const JOB_GROUP: Record<string, JobGroup> = {
   STUDENT: "office",
 };
 export const JOB_GROUP_LABEL: Record<JobGroup, string> = {
-  care: "의료·생활군 (의사·의대생·주부·감식반)",
+  care: "의료·생활군 (의사·의대생·감식반)",
   field: "현장·제복군 (경찰·군인·탐정·정비공)",
   office: "사무·학업군 (회사원·기자·학생)",
 };

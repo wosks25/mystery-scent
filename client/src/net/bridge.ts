@@ -209,6 +209,8 @@ function bindRoom(next: Room): void {
   offs.push(eventBus.on("ui:trashTake", (payload) => next.send("trashTake", payload)));
   offs.push(eventBus.on("ui:useItem", (payload) => next.send("useItem", payload)));
   offs.push(eventBus.on("ui:inspectCorpse", (payload) => next.send("inspectCorpse", payload)));
+  offs.push(eventBus.on("ui:reportCorpse", (payload) => next.send("reportCorpse", payload)));
+  offs.push(eventBus.on("ui:run", (payload) => next.send("run", payload)));
   offs.push(eventBus.on("ui:talkNpc", (payload) => next.send("talkNpc", payload)));
   offs.push(eventBus.on("ui:cctv", (payload) => next.send("cctv", payload)));
   offs.push(eventBus.on("ui:jobSkill", () => next.send("jobSkill", {})));

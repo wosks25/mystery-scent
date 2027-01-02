@@ -95,6 +95,8 @@ export interface PlayerView {
   sprinting: boolean;
   /** 세탁 후 옷이 젖어 있음 (본인만 수신) */
   isWet: boolean;
+  stamina: number;
+  exhausted: boolean;
   /** 서버 강제 이동(스폰·계단·엘리베이터) 번호. 본인만 수신 */
   warp: number;
   farmingUntil: number;
@@ -363,7 +365,7 @@ export interface NoticeMessage {
 
 export const ARENA = { width: 1200, height: 800 } as const;
 export const PLAYER_SIZE = 32;
-export const BASE_SPEED = 180;
+export const BASE_SPEED = 160;
 export const STUDENT_SPEED_BONUS = 1.05;
 export const MAX_PLAYERS = 10;
 /** 시작 최소 인원. 기획은 4~6인이지만 2창 테스트를 위해 2명부터 허용 (1명이면 시민이 없어 즉시 종료됨) */

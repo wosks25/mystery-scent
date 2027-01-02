@@ -45,6 +45,8 @@ interface RawPlayer {
   stunned?: boolean;
   sprinting?: boolean;
   isWet?: boolean;
+  stamina?: number;
+  exhausted?: boolean;
   warp?: number;
   farmingUntil: number;
   isAlive: boolean;
@@ -324,6 +326,8 @@ export function toRoomView(state: RawState | undefined): RoomView {
       stunned: Boolean(player.stunned),
       sprinting: Boolean(player.sprinting),
       isWet: Boolean(player.isWet),
+      stamina: typeof player.stamina === "number" ? player.stamina : 100,
+      exhausted: Boolean(player.exhausted),
       warp: Number(player.warp ?? 0),
       farmingUntil: player.farmingUntil ?? 0,
       isAlive: player.isAlive,
