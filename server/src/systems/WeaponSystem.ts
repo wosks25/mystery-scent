@@ -19,8 +19,7 @@ import { killEntity, type KillTarget } from "./CorpseSystem";
 import { sightBlockers } from "./DoorSystem";
 import { makeSlot } from "./ItemSystem";
 import { canSnipe, evaluatePlayerKill, hasItem, meleeImmunity } from "./KillRuleSystem";
-import { cameraCapture } from "./CameraSystem";
-import type { Outbound, RoomContext, SoundAlert } from "./RoomContext";
+import type { RoomContext, SoundAlert } from "./RoomContext";
 
 export interface PendingPoison {
   targetType: "npc" | "player";
@@ -39,8 +38,6 @@ export interface WeaponActionResult {
   stealthOffer?: number;
   /** 총을 다 써서 비었을 때 (빈 총 '틱' 소리) */
   emptied?: boolean;
-  /** 감시카메라 등 특정 플레이어에게만 가는 메시지 */
-  out?: Outbound[];
 }
 
 const fail = (notice: string): WeaponActionResult => ({ notice, alerts: [] });
@@ -84,7 +81,7 @@ export function useMurderWeapon(args: {
     const delay = def.delaySec ?? 20;
     const bomb = plantTimeBomb(state, ctx.bombs, actor, now + delay * 1000);
     startCooldown();
-    return { notice: `${def.name}을(를) 설치했습니다. ${delay}초 후 방 안이 폭발합니다. (${FLOOR_LABEL[bomb.floor as FloorId]})`, alerts: [], out: cameraCapture(ctx, actor, `${def.name}을(를) 설치`, now) };
+    return { notice: `${def.name}을(를) 설치했습니다. ${delay}초 후 방 안이 폭발합니다. (${FLOOR_LABEL[bomb.floor as FloorId]})`, alerts: [] };
   }
   if (def.id === "dry_ice") {
     consumeSlot(actor, slotIndex);
@@ -109,8 +106,6 @@ export function useMurderWeapon(args: {
   if (target.kind === "player") {
     const rule = evaluatePlayerKill(state.playerKillMode as PlayerKillMode);
     if (!rule.ok) return fail(rule.reason);
-    // 군인은 폭탄(방 단위 폭발)을 빼고 어떤 살해에도 죽지 않는다
-    if (target.player.job === "SOLDIER") return fail("군인은 칼·총·독으로 살해할 수 없습니다. 폭탄으로만 죽습니다.");
     if (def.family === "BLADE" || def.family === "STRANGLE") {
       const guard = meleeImmunity(actor, target.player);
       if (!guard.ok) return fail(guard.reason);
@@ -130,6 +125,10 @@ export function useMurderWeapon(args: {
       if (!allowed.ok) return fail(allowed.reason);
       sniping = true;
     }
+  }
+  // 군인은 근접(meleeImmunity)과 가까운 총격에 면역. 저격·독·폭탄에는 죽는다
+  if (def.family === "FIREARM" && !sniping && target.kind === "player" && target.player.job === "SOLDIER") {
+    return fail("군인은 가까운 총격으로 살해할 수 없습니다. (독·저격·폭탄·드라이아이스만 가능)");
   }
   const silenced = def.family === "FIREARM" && hasItem(actor, "silencer");
   const depleted = consumeSlot(actor, slotIndex);
@@ -161,7 +160,6 @@ export function useMurderWeapon(args: {
     return {
       notice: `${target.name}에게 ${def.name}을(를) 주입했습니다. ${delaySec}초 뒤 발현됩니다.${vial}`,
       alerts: [],
-      out: cameraCapture(ctx, actor, `${target.name}에게 독을 주입`, now),
     };
   }
 
@@ -202,7 +200,6 @@ export function useMurderWeapon(args: {
     alerts,
     stealthOffer,
     emptied: def.family === "FIREARM" && depleted,
-    out: cameraCapture(ctx, actor, `${target.name}을(를) ${def.name}(으)로 살해`, now),
   };
 }
 

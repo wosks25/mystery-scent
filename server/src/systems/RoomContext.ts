@@ -63,8 +63,10 @@ export interface RoomContext {
   /** 학생 전력 질주 → 끝나는 시각 */
   sprintUntil: Map<string, number>;
   bracelets: Bracelet[];
-  /** 설치된 감시카메라 (서버 전용) */
+  /** 설치된 감시카메라 (서버 전용: 주인은 공유 상태에 넣지 않는다) */
   cameras: Camera[];
+  /** 감시카메라로 보는 중인 플레이어 → 카메라 id */
+  cameraViews: Map<string, string>;
 }
 
 export interface Bracelet {

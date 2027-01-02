@@ -37,6 +37,7 @@ export function makeGame(n: number) {
     sprintUntil: new Map(),
     bracelets: [],
     cameras: [],
+    cameraViews: new Map(),
   };
   for (let i = 0; i < n; i += 1) {
     const p = new PlayerState();

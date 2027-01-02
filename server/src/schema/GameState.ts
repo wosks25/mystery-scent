@@ -112,6 +112,15 @@ export const BombState = schema({
 export type BombState = SchemaType<typeof BombState>;
 
 /** 폭발로 그을린 방 (모두에게 공개: 폭발음은 원래 모두 듣는다). 판이 끝나면 지워진다. */
+/** 감시카메라의 깜빡이는 붉은 점 (시야 안이면 누구나 본다). 주인은 알려주지 않는다. */
+export const CameraLightState = schema({
+  id: t.string().default(""),
+  floor: t.string().default("FLOOR_1").view(),
+  x: t.number().default(0).view(),
+  y: t.number().default(0).view(),
+}, "CameraLightState");
+export type CameraLightState = SchemaType<typeof CameraLightState>;
+
 export const ScorchState = schema({
   id: t.string().default(""),
   floor: t.string().default("FLOOR_1"),
@@ -196,6 +205,7 @@ export const GameState = schema({
   trashBins: t.map(TrashBinState),
   corpses: t.map(CorpseState),
   bombs: t.map(BombState),
+  cameraLights: t.map(CameraLightState),
   doors: t.map(DoorState),
   scorches: t.map(ScorchState),
   colds: t.map(ColdState),

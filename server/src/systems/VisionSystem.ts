@@ -9,6 +9,7 @@ import {
 } from "@mystery/shared";
 import type { StateView } from "@colyseus/schema";
 import { OWNER_TAG, type PlayerState } from "../schema/GameState";
+import { viewedCamera } from "./CameraSystem";
 import { sightBlockers } from "./DoorSystem";
 import { isStealthed } from "./KillerSkillSystem";
 import type { RoomContext } from "./RoomContext";
@@ -38,6 +39,14 @@ export function visionRadius(ctx: RoomContext, me: PlayerState, now: number): nu
   return dark ? BLACKOUT_VISION_RADIUS : VISION_RADIUS;
 }
 
+/** 지금 보고 있는 눈의 자리. 감시카메라를 보는 중이면 카메라 자리 (정전이면 손전등·살인마와 상관없이 어둡다) */
+export function eyeOf(ctx: RoomContext, me: PlayerState, now: number): { floor: FloorId; x: number; y: number; radius: number } {
+  const camera = viewedCamera(ctx, me.sessionId);
+  if (!camera) return { floor: me.floor as FloorId, x: me.x, y: me.y, radius: visionRadius(ctx, me, now) };
+  const dark = ctx.state.blackout && BLACKOUT_FLOORS.includes(camera.floor);
+  return { floor: camera.floor, x: camera.x, y: camera.y, radius: dark ? BLACKOUT_VISION_RADIUS : VISION_RADIUS };
+}
+
 /**
  * 매 틱: 각 클라이언트가 볼 수 있는 엔티티만 StateView 에 남긴다.
  * 시야 밖 플레이어·NPC·폭탄의 위치, 쓰레기통 내용물은 아예 전송되지 않는다.
@@ -50,11 +59,12 @@ export function updateViews(ctx: RoomContext, views: Map<string, StateView>, now
     if (!me) continue;
     if (!view.hasTag(me, OWNER_TAG)) registerSelf(view, me);
     const omniscient = !me.isAlive || state.phase === "RESULT";
+    const eye = eyeOf(ctx, me, now);
     let poly: VisionPoint[] | null = null;
     if (!omniscient) {
-      poly = visibilityPolygon(me.floor as FloorId, me.x, me.y, visionRadius(ctx, me, now) + VISION_MARGIN, sightBlockers(state, me.floor));
+      poly = visibilityPolygon(eye.floor, eye.x, eye.y, eye.radius + VISION_MARGIN, sightBlockers(state, eye.floor));
     }
-    const sees = (floor: string, x: number, y: number) => omniscient || (floor === me.floor && pointInPolygon(poly!, x, y));
+    const sees = (floor: string, x: number, y: number) => omniscient || (floor === eye.floor && pointInPolygon(poly!, x, y));
 
     for (const other of state.players.values()) {
       if (other === me) continue;
@@ -68,6 +78,7 @@ export function updateViews(ctx: RoomContext, views: Map<string, StateView>, now
       if (!view.has(corpse) && sees(corpse.floor, corpse.x, corpse.y)) view.add(corpse);
     }
     for (const bomb of state.bombs.values()) setVisible(view, bomb, sees(bomb.floor, bomb.x, bomb.y));
+    for (const light of state.cameraLights.values()) setVisible(view, light, sees(light.floor, light.x, light.y));
     for (const bin of state.trashBins.values()) setVisible(view, bin, sees(bin.floor, bin.x, bin.y));
   }
 }

@@ -19,3 +19,8 @@ art_src/
 
 # 스프라이트 생성 플러그인(agent-sprite-forge) 작업 폴더: 생성 영상·중간 결과·비용 기록 (게임에 쓸 그림만 골라서 올린다)
 .forge/
+
+# wet-pixels(/pixel 스킬): 스킬 사본, 전용 Python 환경, 내보낸 결과물 (게임에 쓸 그림만 골라서 올린다)
+/.claude/skills/pixel/
+/.venv/
+/build/

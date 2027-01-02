@@ -21,7 +21,7 @@ function holdsFirearm(player: PlayerState): boolean {
 
 /**
  * 근접(날붙이·둔기·교살) 플레이어 살해 방어 규칙.
- * - 군인: 모든 직접 살해 면역 (폭탄·드라이아이스 같은 방 단위 살해로만 사망, WeaponSystem 에서 먼저 막음)
+ * - 군인: 근접 살해 면역 (가까운 총격 면역은 WeaponSystem. 독·저격·폭탄·드라이아이스로는 사망)
  * - 총기 소지자: 근접 플살 면역. 단 살인마가 군인이면 총기 소지자도 근접 살해 가능
  */
 export function meleeImmunity(actor: PlayerState, target: PlayerState): KillVerdict {

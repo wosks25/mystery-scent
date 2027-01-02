@@ -7,7 +7,7 @@ import { useFlashlight, useSurveillance } from "./FacilitySystem";
 import { useFrisk } from "./FriskSystem";
 import { consume, useOnBody, useOnCorpse } from "./InvestigationSystem";
 import { useBracelet } from "./BodyStateSystem";
-import { useCamera } from "./CameraSystem";
+import { placeCamera } from "./CameraSystem";
 import { useIce } from "./IceFuseSystem";
 import { toggleRaincoat } from "./ItemSystem";
 import { result, sfxOut, type ActionResult, type RoomContext } from "./RoomContext";
@@ -58,7 +58,6 @@ export function dispatchItemUse(args: {
     const out: ActionResult["out"] = [{ to: player.sessionId, type: "killCooldown", payload: { until } }];
     if (res.stealthOffer) out.push({ to: player.sessionId, type: "stealth", payload: { offerUntil: res.stealthOffer, stealthUntil: 0 } });
     if (res.emptied) out.push(sfxOut(player.sessionId, "EMPTY"));
-    if (res.out) out.push(...res.out);
     return { notice: res.notice, alerts: res.alerts, out };
   }
   if (def.id === "ice") return useIce(ctx, player, slot, now);
@@ -66,7 +65,7 @@ export function dispatchItemUse(args: {
   if (CORPSE_TOOLS.has(def.id)) return useOnCorpse(ctx, player, slot, targetType === "corpse" ? targetId : null, now);
   if (BODY_TOOLS.has(def.id)) return useOnBody(ctx, player, slot, targetType === "player" ? targetId : null, now);
   if (def.id === "frisk") return useFrisk(ctx, player, slot, targetType === "player" ? targetId : null, now);
-  if (def.id === "camera") return useCamera(ctx, player, slot);
+  if (def.id === "camera") return placeCamera(ctx, player, slot);
   if (def.id === "tape") return useTape(player, slot);
   if (def.id === "pepper_spray") return usePepper(ctx, player, slot, targetType === "player" ? targetId : null, now);
   if (def.id === "surveillance") return useSurveillance(ctx, player, slot, now);

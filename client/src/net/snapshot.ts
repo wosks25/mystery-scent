@@ -5,6 +5,7 @@ import {
   isMapId,
   isPlayerKillMode,
   type BombView,
+  type CameraLightView,
   type CorpseView,
   type DoorView,
   type FarmSpotView,
@@ -135,6 +136,7 @@ interface RawState {
   trashBins?: { forEach: (fn: (bin: RawTrashBin, id: string) => void) => void };
   corpses?: { forEach: (fn: (corpse: RawCorpse, id: string) => void) => void };
   bombs?: { forEach: (fn: (bomb: RawBomb, id: string) => void) => void };
+  cameraLights?: { forEach: (fn: (light: { id: string; floor: string; x: number; y: number }, id: string) => void) => void };
   doors?: { forEach: (fn: (door: { id: string; open: boolean }, id: string) => void) => void };
   colds?: { forEach: (fn: (cold: { id: string; floor: string; x: number; y: number; at: number }, id: string) => void) => void };
   scorches?: { forEach: (fn: (scorch: { id: string; floor: string; room: string; at: number }, id: string) => void) => void };
@@ -167,6 +169,7 @@ export const EMPTY_ROOM: RoomView = {
   trashBins: [],
   corpses: [],
   bombs: [],
+  cameraLights: [],
   doors: [],
   scorches: [],
   colds: [],
@@ -300,6 +303,11 @@ export function toRoomView(state: RawState | undefined): RoomView {
     });
   });
 
+  const cameraLights: CameraLightView[] = [];
+  state.cameraLights?.forEach((light, id) => {
+    cameraLights.push({ id: light.id || id, inSight: typeof light.x === "number", floor: asFloor(light.floor), x: light.x, y: light.y });
+  });
+
   state.players?.forEach((player, sessionId) => {
     players.push({
       sessionId: player.sessionId || sessionId,
@@ -356,6 +364,7 @@ export function toRoomView(state: RawState | undefined): RoomView {
     trashBins,
     corpses,
     bombs,
+    cameraLights,
     doors,
     scorches,
     colds,

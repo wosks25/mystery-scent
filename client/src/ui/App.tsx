@@ -5,6 +5,7 @@ import type {
   CoopRequestMessage,
   FriskResultMessage,
   IdentityMessage,
+  MyCamera,
   RoomView,
   SurveillanceMessage,
   TutorialMessage,
@@ -22,6 +23,7 @@ import { ItemInfoModal } from "./ItemInfoModal";
 import { PatchNotes } from "./PatchNotes";
 import { SpectateBar } from "./SpectateBar";
 import { BombWarning } from "./BombWarning";
+import { CameraOverlay, watchNextCamera } from "./CameraOverlay";
 import { CctvModal } from "./CctvModal";
 import { ManualModal } from "./ManualModal";
 import { TutorialDone, TutorialGuide } from "./TutorialGuide";
@@ -67,6 +69,10 @@ export function App() {
   const [itemInfoOpen, setItemInfoOpen] = useState(false);
   const [tutorial, setTutorial] = useState<TutorialMessage | null>(null);
   const [cctvOpen, setCctvOpen] = useState(false);
+  const [cameras, setCameras] = useState<MyCamera[]>([]);
+  const [viewing, setViewing] = useState<MyCamera | null>(null);
+  const camerasRef = useRef({ cameras, viewing });
+  camerasRef.current = { cameras, viewing };
   const closeCctv = useCallback(() => setCctvOpen(false), []);
   const [stealth, setStealth] = useState({ offerUntil: 0, stealthUntil: 0 });
   const stealthRef = useRef(stealth);
@@ -96,6 +102,8 @@ export function App() {
           setTrashBinId(null);
           setTravelOpen(false);
           setHasRemoteBomb(false);
+          setCameras([]);
+          setViewing(null);
           setClues([]);
         }
       }),
@@ -106,11 +114,15 @@ export function App() {
       eventBus.on("killCooldown", ({ until }) => setKillReadyAt(until)),
       eventBus.on("stealth", (data) => setStealth(data)),
       eventBus.on("myBomb", ({ bomb }) => setHasRemoteBomb(bomb !== null)),
+      eventBus.on("myCameras", (data) => setCameras(data.cameras)),
+      eventBus.on("cameraView", ({ camera }) => setViewing(camera)),
       eventBus.on("state", (next) => {
         setRoom(next.roomCode ? next : null);
         // 로비로 돌아오면 지난 판의 비밀 정보를 비운다.
         if (next.phase === "LOBBY" && phaseRef.current && phaseRef.current !== "LOBBY") {
           setIdentity(null);
+          setCameras([]);
+          setViewing(null);
           setClues([]);
           setFrisk(null);
           setCoop(null);
@@ -145,6 +157,7 @@ export function App() {
         else if (target.type === "trash") setTrashBinId(target.binId);
         else if (target.type === "corpse") eventBus.emit("ui:inspectCorpse", { corpseId: target.corpseId });
         else if (target.type === "npc") eventBus.emit("ui:talkNpc", { npcId: target.npcId });
+        else if (target.type === "camera") eventBus.emit("ui:takeCamera", { cameraId: target.cameraId });
         else if (target.type === "furniture") {
           const item = findFurniture(target.furnitureId);
           if (item && item.lines.length > 0) {
@@ -178,6 +191,14 @@ export function App() {
           event.preventDefault();
           eventBus.emit("ui:stealth", null);
         }
+        return;
+      }
+      if (event.code === "KeyZ" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
+        watchNextCamera(camerasRef.current.cameras, camerasRef.current.viewing);
+        return;
+      }
+      if (event.key === "Escape" && camerasRef.current.viewing) {
+        eventBus.emit("ui:cameraView", { cameraId: null });
         return;
       }
       if (event.key === "F7") {
@@ -290,6 +311,7 @@ export function App() {
             </div>
           )}
           {inRoom && tutorial && !tutorial.done && <TutorialGuide guide={tutorial} touch={touch} />}
+          {inRoom && me?.isAlive && room?.phase === "PLAYING" && <CameraOverlay cameras={cameras} viewing={viewing} touch={touch} />}
           {touch && inRoom && <TouchControls nearby={nearby} />}
           {inRoom && room && me && (
             <QuickBar room={room} me={me} identity={identity} selected={selected} hasRemoteBomb={hasRemoteBomb} killReadyAt={killReadyAt} touch={touch} onSwap={swapSlot} nearbyLabel={nearbyLabel} />

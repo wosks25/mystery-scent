@@ -1,5 +1,6 @@
 import type { GraphicsQuality } from "./graphicsPref";
 import type {
+  CameraViewMessage,
   CctvFeed,
   FootprintMessage,
   ChatMessage,
@@ -13,6 +14,7 @@ import type {
   KillCooldownMessage,
   StealthMessage,
   MyBombMessage,
+  MyCamerasMessage,
   NoticeMessage,
   PlayerKillMode,
   RoomView,
@@ -36,6 +38,7 @@ export type NearbyTarget =
   | { type: "trash"; binId: string; label: string }
   | { type: "corpse"; corpseId: string; label: string; hasBloodPuddle: boolean }
   | { type: "landmark"; kind: "deduction" | "laundry" | "fuse" | "breaker" | "sink" | "cctv"; label: string }
+  | { type: "camera"; cameraId: string; label: string }
   | { type: "furniture"; furnitureId: string; label: string }
   | { type: "npc"; npcId: string; label: string };
 
@@ -52,6 +55,13 @@ export interface BusEvents {
   chat: ChatMessage;
   notice: NoticeMessage;
   myBomb: MyBombMessage;
+  /** 내가 설치한 감시카메라 목록 */
+  myCameras: MyCamerasMessage;
+  /** 감시카메라 시점 시작·바꿈·끝(null) */
+  cameraView: CameraViewMessage;
+  /** 감시카메라 보기 (null 이면 내 시야로) */
+  "ui:cameraView": { cameraId: string | null };
+  "ui:takeCamera": { cameraId: string };
   clue: ClueMessage;
   friskResult: FriskResultMessage;
   coopRequest: CoopRequestMessage;

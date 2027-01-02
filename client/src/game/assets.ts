@@ -41,6 +41,9 @@ const PC_FURNITURE = new Set(["tree", "fountain"]);
 /** 벽 옆에 놓일 때 쓰는 옆모습이 있는 가구. 그림은 오른쪽 벽(90°) 기준이고 왼쪽 벽(270°)이면 뒤집는다 */
 export const HOUSE_SIDE = new Set(["sofa", "cabinet"]);
 
+/** tools/gen_explosion.py 가 만든 폭발 시트. origin 은 폭심(바닥에 닿는 점) */
+export const BOOM = { w: 210, h: 182, frames: 22, fps: 15, originX: 106 / 210, originY: 116 / 182 } as const;
+
 export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
   for (const key of TEXTURES) load.image(key, `assets/${PC_TILES.has(key) ? "pc/" : ""}${key}.png`);
   for (const kind of HOUSE_FURNITURE) load.image(`house_${kind}`, `assets/house/${kind}.png`);
@@ -49,6 +52,7 @@ export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
   // tools/gen_furniture.py 가 만든 가구 그림 (furn_<종류>.png)
   for (const kind of Object.keys(FURNITURE_KINDS)) load.image(`furn_${kind}`, PC_FURNITURE.has(kind) ? `assets/pc/${kind}.png` : `assets/furn_${kind}.png`);
   load.spritesheet("fx_fire", "assets/fx_fire.png", { frameWidth: 20, frameHeight: 28 });
+  load.spritesheet("fx_boom", "assets/fx_boom.png", { frameWidth: BOOM.w, frameHeight: BOOM.h });
   for (const sheet of CHAR_SHEETS) load.spritesheet(sheet, `assets/${sheet}.png`, { frameWidth: PEOPLE_FW, frameHeight: PEOPLE_FH });
   // 시체: 사람마다 눕힌 모습 1칸 (+ 물들일 옷)
   for (const sheet of ["people_corpse", "people_corpse_cloth"]) {
@@ -74,10 +78,11 @@ export function createAnimations(anims: Phaser.Animations.AnimationManager): voi
   }
 }
 
-/** 불길 깜빡임 애니메이션 */
+/** 불길 깜빡임(반복)과 폭발(한 번) 애니메이션 */
 export function createFireAnimation(anims: Phaser.Animations.AnimationManager): void {
   if (anims.exists("fx-fire")) return;
   anims.create({ key: "fx-fire", frames: [0, 1, 2, 1].map((frame) => ({ key: "fx_fire", frame })), frameRate: 10, repeat: -1 });
+  anims.create({ key: "fx-boom", frames: anims.generateFrameNumbers("fx_boom", { start: 0, end: BOOM.frames - 1 }), frameRate: BOOM.fps });
 }
 
 export function idleFrame(dir: Dir, look = 0): number {
@@ -128,7 +133,7 @@ export function roomTexture(room: Room): string {
 
 /** 도트 그림(캐릭터·시체·가구)은 확대해도 흐려지지 않게 가장 가까운 픽셀로 그린다 */
 export function applyPixelFilters(textures: Phaser.Textures.TextureManager): void {
-  const keys: string[] = [...CHAR_SHEETS, "people_corpse", "people_corpse_cloth", "house_elevator"];
+  const keys: string[] = [...CHAR_SHEETS, "people_corpse", "people_corpse_cloth", "house_elevator", "fx_boom"];
   for (const kind of HOUSE_FURNITURE) keys.push(`house_${kind}`);
   for (const kind of HOUSE_SIDE) keys.push(`house_${kind}_side`);
   keys.push(...PC_TILES, ...[...PC_FURNITURE].map((kind) => `furn_${kind}`));

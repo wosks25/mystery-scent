@@ -14,14 +14,14 @@ export const SNIPE_CHANCE_CORRIDOR = 0.5;
 export const SNIPE_CHANCE_OUTDOOR = 1 / 3;
 /**
  * 총기 명중률 = 직업·성별 기본 명중률 × 거리 보정.
- * 기본: 군인 저격·일반 90% / 경찰 저격 80%·일반 90% / 그 밖의 남성 일반 90%·저격 50% / 그 밖의 여성 10%.
+ * 기본: 군인 저격·일반 90% / 경찰 저격 80%·일반 90% / 그 밖의 남성 일반 90%·저격 50% / 그 밖의 여성 일반 70%·저격 30%.
  * 거리 보정: 사거리 끝(일반 340px, 저격 600px)에 가까울수록 최대 30%까지 깎인다.
  */
 export const GUN_DISTANCE_PENALTY = 0.3;
 export function gunBaseChance(job: string, female: boolean, sniping: boolean): number {
   if (job === "SOLDIER") return 0.9;
   if (job === "POLICE") return sniping ? 0.8 : 0.9;
-  if (female) return 0.1;
+  if (female) return sniping ? 0.3 : 0.7;
   return sniping ? 0.5 : 0.9;
 }
 export function gunHitChance(distance: number, job: string, female: boolean, sniping: boolean): number {
@@ -186,7 +186,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   grenade: { id: "grenade", name: "수류탄", category: "MURDER_WEAPON", family: "EXPLOSIVE", uses: 2, causesBleeding: true, delaySec: 5, sound: "EXPLOSION", desc: "방 안에만 설치 가능. 5초 뒤 방 전체가 폭발합니다(2회). ※ 아직 게임 안에서 얻을 수 없음." },
   acetylcholine: { id: "acetylcholine", name: "아세틸콜린", category: "MURDER_WEAPON", family: "POISON", uses: 1, causesBleeding: false, delaySec: 10, range: MELEE_RANGE, sound: "SILENT", desc: "근접 주입 10초 뒤 사망(1회). 다 쓰면 가방에 약병이 남습니다. ※ 아직 게임 안에서 얻을 수 없음." },
   revolver: { id: "revolver", name: "리볼버", category: "MURDER_WEAPON", family: "FIREARM", uses: 6, causesBleeding: true, range: RANGED_RANGE, sound: "GUNSHOT", desc: "원거리 즉시 살해(6회). 총성·피웅덩이. 다 쓰면 시체 옆에 버려집니다. ※ 아직 게임 안에서 얻을 수 없음." },
-  camera: { id: "camera", name: "감시카메라", category: "DEDUCTION_TOOL", uses: 1, desc: "지금 있는 자리에 몰래 설치합니다(최대 3개). 그 자리 시야 안에서 살인·독 주입·폭탄 설치가 일어나면 범인 이름이 찍혀 알려집니다." },
+  camera: { id: "camera", name: "감시카메라", category: "DEDUCTION_TOOL", uses: 1, desc: "지금 있는 자리에 설치합니다(최대 3개). 카메라는 나에게만 보이지만 2초마다 깜빡이는 붉은 점은 누구나 볼 수 있습니다. Z를 누르면 카메라 시야로 실시간으로 봅니다(보는 동안 못 움직임). 카메라 앞에서 E로 회수합니다." },
   coagulant: { id: "coagulant", name: "응고제", category: "DEDUCTION_TOOL", uses: 1, desc: "피가 나는 시체에 쓰면 피웅덩이가 멎어 다가가도 피가 묻지 않습니다. (돋보기·시체상태 단서는 그대로)" },
   tape: { id: "tape", name: "녹음테이프", category: "DEDUCTION_TOOL", uses: 1, desc: "쓰는 즉시 가짜 비명이 같은 층에 울립니다. 알리바이 만들기·시선 돌리기용." },
 };
@@ -207,7 +207,7 @@ export const JOB_START_ITEM: Record<string, ItemId> = {
   DOCTOR: "corpse_state",
   POLICE: "frisk",
   DETECTIVE: "magnifier",
-  MED_STUDENT: "magnifier",
+  MED_STUDENT: "corpse_state",
   REPORTER: "e_bracelet",
   OFFICE_WORKER: "e_bracelet",
   HOUSEWIFE: "raincoat",

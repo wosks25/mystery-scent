@@ -24,6 +24,7 @@ import {
   visibilityPolygon,
   type FloorId,
   type MyBombMessage,
+  type MyCamera,
   type RoomView,
   type VisionPoint,
   type Wall,
@@ -34,6 +35,7 @@ import { SoundCompass } from "./SoundCompass";
 import Phaser from "phaser";
 import { eventBus, type NearbyTarget, type SelectedActor } from "../bridge/EventBus";
 import { serverNow } from "../bridge/serverClock";
+import { CameraLayer } from "./CameraLayer";
 import { ActorSprite } from "./ActorSprite";
 import { LocalPrediction } from "./Prediction";
 import { SceneFx } from "./SceneFx";
@@ -64,6 +66,8 @@ const SETTLE_DELAY_MS = 500;
 const POS_SEND_MS = 50;
 /** 멈춘 뒤 서버가 덜 따라왔을 때 다시 보내는 간격 */
 const POS_RESEND_MS = 200;
+/** 카메라 보기를 누른 뒤 서버 답을 기다리는 최대 시간 */
+const CAMERA_WAIT_MS = 800;
 const PATROL_CLOTH = 0x3b82f6;
 
 /** 어둠 막은 걷는 동안 매 프레임 다시 칠하므로 절반 해상도(넓이 1/4)로 그려 2배로 늘린다 */
@@ -105,6 +109,10 @@ export class MainScene extends Phaser.Scene {
   private openDoors = new Set<string>();
   private readonly prediction = new LocalPrediction();
   private scorchLayer?: ScorchLayer;
+  /** 감시카메라: 붉은 점 · 내 카메라 · 카메라 시점 */
+  private cams?: CameraLayer;
+  /** 카메라 보기를 누르고 서버 답을 기다리는 동안 제자리에 멈춘다 (performance.now 기준) */
+  private camPendingUntil = 0;
   /** 폭탄이 설치된 방 경고 (안개 위에 그려 누구나 본다) */
   private bombRoomGfx?: Phaser.GameObjects.Graphics;
   private bombRoomLabels: Phaser.GameObjects.Text[] = [];
@@ -161,6 +169,7 @@ export class MainScene extends Phaser.Scene {
     applyPixelFilters(this.textures);
     createFireAnimation(this.anims);
     this.scorchLayer = new ScorchLayer(this);
+    this.cams = new CameraLayer(this);
     this.bombRoomGfx = this.add.graphics().setDepth(21);
     this.footprintGfx = this.add.graphics().setDepth(4);
     this.sfx = new SoundFx(this);
@@ -216,6 +225,20 @@ export class MainScene extends Phaser.Scene {
       this.myBomb = bomb;
       if (this.lastView) this.apply(this.lastView);
     }));
+    this.unsubscribe.push(eventBus.on("myCameras", ({ cameras }) => {
+      if (this.cams) this.cams.mine = cameras;
+      if (this.lastView) this.apply(this.lastView);
+    }));
+    this.unsubscribe.push(eventBus.on("ui:cameraView", ({ cameraId }) => {
+      if (cameraId) this.camPendingUntil = performance.now() + CAMERA_WAIT_MS;
+    }));
+    this.unsubscribe.push(eventBus.on("cameraView", ({ camera }) => {
+      if (!this.cams || (!camera && !this.cams.viewing)) return;
+      this.cams.watch(camera);
+      if (this.lastView) this.apply(this.lastView);
+      // 먼 거리를 미끄러지지 않고 바로 옮겨 본다
+      if (this.followed) this.cameras.main.centerOn(this.followed.x, this.followed.y);
+    }));
     this.unsubscribe.push(eventBus.on("ui:joystick", ({ x, y }) => {
       this.joyX = x;
       this.joyY = y;
@@ -238,11 +261,12 @@ export class MainScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     if (this.drawnFloor) this.compass?.draw(this.drawnFloor as FloorId);
     this.guide?.draw(this.drawnFloor);
+    this.cams?.draw();
     for (const actor of this.actors.values()) actor.step(delta);
     if (!this.cursors || !this.wasd) return;
     let x = 0;
     let y = 0;
-    if (!this.chatFocused) {
+    if (!this.chatFocused && !this.cams?.viewing && performance.now() >= this.camPendingUntil) {
       if (this.cursors.left.isDown || this.wasd.A.isDown) x -= 1;
       if (this.cursors.right.isDown || this.wasd.D.isDown) x += 1;
       if (this.cursors.up.isDown || this.wasd.W.isDown) y -= 1;
@@ -264,7 +288,7 @@ export class MainScene extends Phaser.Scene {
     const floor = this.drawnFloor as FloorId;
     const me = this.me;
     const now = serverNow();
-    const alive = Boolean(me && me.isAlive && this.prediction.floor === floor && !this.spectateId);
+    const alive = Boolean(me && me.isAlive && this.prediction.floor === floor && !this.spectateId && !this.cams?.viewing);
     const flashlight = alive && this.flashlightUntil > now;
     this.fx.update({
       floor,
@@ -272,7 +296,7 @@ export class MainScene extends Phaser.Scene {
       flashlight,
       angle: this.faceAngle,
       blackout: this.blackout && BLACKOUT_FLOORS.includes(floor),
-      dark: alive && this.blackout && BLACKOUT_FLOORS.includes(floor) && !this.isKiller && !flashlight,
+      dark: this.blackout && BLACKOUT_FLOORS.includes(floor) && (Boolean(this.cams?.viewing) || (alive && !this.isKiller && !flashlight)),
       stealth: alive && this.stealthUntil > now,
     });
   }
@@ -376,6 +400,8 @@ export class MainScene extends Phaser.Scene {
       this.isKiller = false;
       this.flashlightUntil = 0;
       this.knownCorpses.clear();
+      if (this.cams) this.cams.mine = [];
+      this.cams?.watch(null);
     }
     const serverMe = view.players.find((player) => player.sessionId === this.sessionId);
     this.me = serverMe;
@@ -389,7 +415,7 @@ export class MainScene extends Phaser.Scene {
       ? view.players.find((p) => p.sessionId === this.spectateId && p.isAlive)
       : undefined;
     if (!watched) this.spectateId = null;
-    const floor = watched?.floor ?? me?.floor ?? "FLOOR_1";
+    const floor = this.cams?.viewing?.floor ?? watched?.floor ?? me?.floor ?? "FLOOR_1";
     if (floor !== this.drawnFloor) this.drawFloor(floor);
     this.syncDoors(view, floor);
     this.updateVision(me);
@@ -400,20 +426,26 @@ export class MainScene extends Phaser.Scene {
     this.syncProps(view, floor);
     this.syncCorpses(view, floor);
     this.syncBombs(view, floor);
+    this.cams?.sync(view.cameraLights, floor, (x, y) => this.canSee(x, y));
     this.syncActors(view, floor);
-    this.syncNearby(view, me, this.sightWalls);
+    if (this.cams?.viewing) this.follow(this.cams.anchor);
+    // 카메라로 보는 동안에는 손이 닿는 물건이 없다
+    this.syncNearby(view, this.cams?.viewing ? undefined : me, this.sightWalls);
   }
 
   private updateVision(me: RoomView["players"][number] | undefined) {
     const limited = Boolean(me && me.isAlive);
     const now = serverNow();
     // 정전: 실내 1~4층만 어두워진다. 살인마는 영향 없음, 손전등 사용 중에도 정상 시야.
-    const dark = Boolean(me && this.blackout && BLACKOUT_FLOORS.includes(me.floor) && !this.isKiller && this.flashlightUntil <= now);
+    const camera = this.cams?.viewing;
+    // 감시카메라로 보는 중이면 카메라 자리에서 본다 (서버 VisionSystem.eyeOf 와 같은 규칙)
+    const eye = camera ?? me;
+    const dark = Boolean(eye && this.blackout && BLACKOUT_FLOORS.includes(eye.floor) && (camera || (!this.isKiller && this.flashlightUntil <= now)));
     const radius = dark ? BLACKOUT_VISION_RADIUS : VISION_RADIUS;
-    const key = me && limited ? `${me.floor}:${Math.round(me.x / 2)}:${Math.round(me.y / 2)}:${this.doorKey}:${radius}` : "free";
+    const key = eye && limited ? `${eye.floor}:${Math.round(eye.x / 2)}:${Math.round(eye.y / 2)}:${this.doorKey}:${radius}` : "free";
     if (key === this.visionKey) return;
     this.visionKey = key;
-    this.vision = me && limited ? visibilityPolygon(me.floor, me.x, me.y, radius, this.sightWalls) : null;
+    this.vision = eye && limited ? visibilityPolygon(eye.floor, eye.x, eye.y, radius, this.sightWalls) : null;
     const fog = this.fog;
     const shape = this.visionShape;
     if (!fog || !shape) return;
@@ -434,7 +466,7 @@ export class MainScene extends Phaser.Scene {
       shape.lineStyle(width, 0xffffff, alpha);
       shape.strokePath();
     }
-    this.revealFacingWalls(shape, me!.floor, me!.x, me!.y, radius);
+    this.revealFacingWalls(shape, eye!.floor, eye!.x, eye!.y, radius);
     fog.erase([shape]);
     fog.render();
   }
@@ -706,6 +738,8 @@ export class MainScene extends Phaser.Scene {
       if (!player.inSight || player.floor !== floor) continue;
       const mine = player.sessionId === this.sessionId;
       // 살아 있는 사람에게는 유령과 시야 밖 플레이어를 보여주지 않는다.
+      // 감시카메라로 보는 중이면 내 몸도 카메라에 잡힐 때만 보인다.
+      if (mine && this.cams?.viewing && !this.canSee(player.x, player.y)) continue;
       if (!mine && ((viewerAlive && !player.isAlive) || !this.canSee(player.x, player.y))) continue;
       seen.add(player.sessionId);
       const actor = this.actor(player.sessionId, player.x, player.y, hexColor(player.color), player.nickname, mine ? null : {
@@ -730,7 +764,7 @@ export class MainScene extends Phaser.Scene {
       actor.setSelected(this.selected?.type === "player" && this.selected.id === player.sessionId);
       const caption = player.profileReady ? `${player.nickname}\n${player.characterName}` : player.nickname;
       actor.setText(`${caption}${player.isAlive ? "" : "\n(유령)"}${player.connected ? "" : "\n(연결 끊김)"}`);
-      if (this.spectateId ? player.sessionId === this.spectateId : mine) this.follow(actor.container);
+      if (!this.cams?.viewing && (this.spectateId ? player.sessionId === this.spectateId : mine)) this.follow(actor.container);
     }
     for (const npc of view.npcs) {
       if (!npc.inSight || npc.floor !== floor || !npc.isAlive || !this.canSee(npc.x, npc.y)) continue;
@@ -767,7 +801,7 @@ export class MainScene extends Phaser.Scene {
   }
 
   private syncNearby(view: RoomView, me: RoomView["players"][number] | undefined, walls: Wall[]) {
-    const next = me ? findClosestInteractable(view, me, walls, this.isKiller) : null;
+    const next = me ? findClosestInteractable(view, me, walls, this.cams?.mine ?? [], this.isKiller) : null;
     const key = next
       ? next.type === "portal"
         ? `p:${next.portal.id}`
@@ -779,6 +813,8 @@ export class MainScene extends Phaser.Scene {
                 ? `l:${next.kind}:${next.label}`
                 : next.type === "furniture"
                   ? `u:${next.furnitureId}`
+                  : next.type === "camera"
+                    ? `m:${next.cameraId}`
                   : next.type === "npc"
                     ? `n:${next.npcId}`
                     : `c:${next.corpseId}`
@@ -819,7 +855,7 @@ export class MainScene extends Phaser.Scene {
   }
 }
 
-function findClosestInteractable(view: RoomView, me: RoomView["players"][number], walls: Wall[], isKiller = false): NearbyTarget | null {
+function findClosestInteractable(view: RoomView, me: RoomView["players"][number], walls: Wall[], cameras: MyCamera[], isKiller = false): NearbyTarget | null {
   let bestDist = Number.POSITIVE_INFINITY;
   let best: NearbyTarget | null = null;
 
@@ -857,6 +893,14 @@ function findClosestInteractable(view: RoomView, me: RoomView["players"][number]
     }
   }
   if (me.isAlive) {
+    for (const camera of cameras) {
+      if (camera.floor !== me.floor || !hasLineOfSight(me.floor, me.x, me.y, camera.x, camera.y, walls)) continue;
+      const d = Math.hypot(camera.x - me.x, camera.y - me.y);
+      if (d <= INTERACT_RADIUS && d < bestDist) {
+        bestDist = d;
+        best = { type: "camera", cameraId: camera.id, label: "감시카메라 회수" };
+      }
+    }
     for (const mark of LANDMARKS) {
       if (mark.floor !== me.floor) continue;
       const d = Math.hypot(mark.x - me.x, mark.y - me.y);

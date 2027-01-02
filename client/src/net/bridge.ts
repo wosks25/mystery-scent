@@ -1,5 +1,6 @@
 import {
   makeRoomCode,
+  type CameraViewMessage,
   type CctvFeed,
   type FootprintMessage,
   type ChatMessage,
@@ -13,6 +14,7 @@ import {
   type KillCooldownMessage,
   type StealthMessage,
   type MyBombMessage,
+  type MyCamerasMessage,
   type NoticeMessage,
   type SurveillanceMessage,
   type TutorialMessage,
@@ -183,6 +185,10 @@ function bindRoom(next: Room): void {
   offs.push(next.onMessage("identity", (message: IdentityMessage) => eventBus.emit("identity", message)));
   offs.push(next.onMessage("notice", (message: NoticeMessage) => eventBus.emit("notice", message)));
   offs.push(next.onMessage("myBomb", (message: MyBombMessage) => eventBus.emit("myBomb", message)));
+  offs.push(next.onMessage("myCameras", (message: MyCamerasMessage) => eventBus.emit("myCameras", message)));
+  offs.push(next.onMessage("cameraView", (message: CameraViewMessage) => eventBus.emit("cameraView", message)));
+  offs.push(eventBus.on("ui:cameraView", (payload) => next.send("cameraView", payload)));
+  offs.push(eventBus.on("ui:takeCamera", (payload) => next.send("takeCamera", payload)));
   offs.push(...watchLink(next));
   offs.push(eventBus.on("pos", (pos) => {
     // 끊긴 동안의 위치는 쌓아 두지 않는다 (돌아오면 서버 위치로 맞춘다)

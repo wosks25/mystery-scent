@@ -1,4 +1,5 @@
 import { myBombView } from "./BombSystem";
+import { myCamerasOut } from "./CameraSystem";
 import type { Outbound, RoomContext } from "./RoomContext";
 
 /** 연결이 끊긴 뒤 자리를 지켜 주는 시간(초). 이 안에 돌아오면 그대로 이어서 한다. */
@@ -31,7 +32,7 @@ export class Mailbox {
   }
 }
 
-/** 돌아온 사람에게 다시 알려 줄 개인 정보 (공유 상태에 없는 것: 역할·쿨타임·은신·내 폭탄) */
+/** 돌아온 사람에게 다시 알려 줄 개인 정보 (공유 상태에 없는 것: 역할·쿨타임·은신·내 폭탄·내 카메라) */
 export function privateSnapshot(ctx: RoomContext, id: string, now: number): Outbound[] {
   const out: Outbound[] = [];
   const add = (type: string, payload: unknown) => out.push({ to: id, type, payload });
@@ -42,6 +43,9 @@ export function privateSnapshot(ctx: RoomContext, id: string, now: number): Outb
   add("stealth", { offerUntil: ctx.stealthOffers.get(id) ?? 0, stealthUntil: ctx.stealthUntil.get(id) ?? 0 });
   add("flashlight", { until: ctx.flashlightUntil.get(id) ?? 0 });
   add("myBomb", myBombView(ctx.bombs, id));
+  out.push(myCamerasOut(ctx, id));
+  // 끊기면 카메라 보기는 끝난다 (GameRoom.onDrop)
+  add("cameraView", { camera: null });
   const frozen = (ctx.frozenUntil.get(id) ?? 0) - now;
   if (frozen > 0) add("frozen", { ms: frozen });
   return out;

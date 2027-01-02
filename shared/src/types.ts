@@ -207,6 +207,15 @@ export interface BombView {
   detonateAt: number;
 }
 
+/** 감시카메라의 깜빡이는 붉은 점 (주인은 알 수 없다) */
+export interface CameraLightView {
+  inSight: boolean;
+  id: string;
+  floor: FloorId;
+  x: number;
+  y: number;
+}
+
 export interface DoorView {
   id: string;
   open: boolean;
@@ -245,6 +254,7 @@ export interface RoomView {
   trashBins: TrashBinView[];
   corpses: CorpseView[];
   bombs: BombView[];
+  cameraLights: CameraLightView[];
   scorches: ScorchView[];
   colds: ColdView[];
   bombRooms: BombRoomView[];
@@ -260,6 +270,23 @@ export interface FootprintMessage {
 
 export interface MyBombMessage {
   bomb: { floor: FloorId; x: number; y: number } | null;
+}
+
+/** 내가 설치한 감시카메라 (설치자 본인에게만 전달) */
+export interface MyCamera {
+  id: string;
+  floor: FloorId;
+  x: number;
+  y: number;
+}
+
+export interface MyCamerasMessage {
+  cameras: MyCamera[];
+}
+
+/** 지금 보고 있는 감시카메라. null 이면 내 시야로 돌아온다. */
+export interface CameraViewMessage {
+  camera: MyCamera | null;
 }
 
 /** 추리 수첩에 자동 기록되는 조사 결과 */

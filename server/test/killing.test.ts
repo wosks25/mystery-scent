@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { CLOSE_SHOT_RANGE, gunBaseChance } from "@mystery/shared";
 import { plantDryIce, plantRemoteBomb, plantTimeBomb } from "../src/systems/BombSystem";
 import { killEntity } from "../src/systems/CorpseSystem";
 import { stepHazards } from "../src/systems/HazardSystem";
 import { useOnCorpse } from "../src/systems/InvestigationSystem";
 import { forfeitBlock } from "../src/systems/KillerSkillSystem";
+import { grantStartingItems } from "../src/systems/ItemSystem";
 import { useMurderWeapon } from "../src/systems/WeaponSystem";
 import { NOW, addNpc, give, insideRoom, makeGame } from "./helpers";
 
@@ -69,15 +71,46 @@ test("시민은 살해도구를 쓸 수 없다", () => {
   assert.equal(game.player(2).isAlive, true);
 });
 
-test("군인은 칼·총·독으로 죽지 않는다", () => {
-  for (const id of ["knife", "rifle", "cyanide"] as const) {
+test("군인은 근접·둔기·교살·가까운 총격으로 죽지 않는다", () => {
+  for (const id of ["knife", "baseball_bat", "rope", "pistol", "rifle"] as const) {
     const game = makeGame(4);
     game.player(1).job = "SOLDIER";
     const slot = give(game.player(0), id);
     useMurderWeapon({ ctx: game.ctx, actor: game.player(0), slotUid: slot.uid, targetType: "player", targetId: "p1", now: NOW, rng: () => 0 });
     assert.equal(game.player(1).isAlive, true, id);
-    assert.equal(game.ctx.poisons.size, 0, id);
+    assert.equal(game.player(0).inventory[0]?.usesLeft, slot.usesLeft, `${id} 횟수는 줄지 않는다`);
+    assert.equal(game.ctx.killCooldown.size, 0, id);
   }
+});
+
+test("군인도 독과 저격에는 죽는다", () => {
+  const poisoned = makeGame(4);
+  poisoned.player(1).job = "SOLDIER";
+  const dose = give(poisoned.player(0), "cyanide");
+  useMurderWeapon({ ctx: poisoned.ctx, actor: poisoned.player(0), slotUid: dose.uid, targetType: "player", targetId: "p1", now: NOW });
+  step(poisoned, NOW + 25_000);
+  assert.equal(poisoned.player(1).isAlive, false);
+
+  const sniped = makeGame(4);
+  sniped.player(0).job = "POLICE";
+  Object.assign(sniped.player(1), { job: "SOLDIER", x: sniped.player(0).x + CLOSE_SHOT_RANGE + 20 });
+  const rifle = give(sniped.player(0), "rifle");
+  const res = useMurderWeapon({ ctx: sniped.ctx, actor: sniped.player(0), slotUid: rifle.uid, targetType: "player", targetId: "p1", now: NOW, rng: () => 0 });
+  assert.match(res.notice, /저격 성공/);
+  assert.equal(sniped.player(1).isAlive, false);
+});
+
+test("여성의 기본 명중률은 일반 70%, 저격 30%다 (군인·경찰은 직업을 따른다)", () => {
+  assert.equal(gunBaseChance("OFFICE_WORKER", true, false), 0.7);
+  assert.equal(gunBaseChance("OFFICE_WORKER", true, true), 0.3);
+  assert.equal(gunBaseChance("POLICE", true, true), 0.8);
+});
+
+test("의대생은 시체상태를 들고 시작한다", () => {
+  const { player } = makeGame(1);
+  player(0).job = "MED_STUDENT";
+  grantStartingItems(player(0));
+  assert.equal(player(0).inventory[0]!.itemId, "corpse_state");
 });
 
 test("플레이어 살인 금지 방에서는 플레이어를 직접 죽일 수 없다", () => {

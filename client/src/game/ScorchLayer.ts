@@ -1,5 +1,6 @@
 import { FURNITURE, ZONES, type FloorId, type Room, type ScorchView, type Wall } from "@mystery/shared";
 import Phaser from "phaser";
+import { BOOM } from "./assets";
 
 /** 폭발 직후 불길이 타는 시간 */
 const FIRE_MS = 15000;
@@ -142,6 +143,11 @@ export class ScorchLayer {
         ease: "Cubic.easeOut",
         onComplete: () => flash.destroy(),
       });
+      // 도트 폭발: 섬광·조명(LightFx)·불꽃보다 위, 시야 어둠(20) 아래. 층이 바뀌면 nodes 와 함께 지워진다
+      const boom = scene.add.sprite(room.x + room.w / 2, room.y + room.h / 2, "fx_boom").setOrigin(BOOM.originX, BOOM.originY).setDepth(19.85);
+      boom.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => boom.destroy());
+      boom.play("fx-boom");
+      nodes.push(boom);
     }
 
     return { key, nodes, timers };

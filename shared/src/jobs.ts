@@ -70,7 +70,7 @@ export const JOBS: Record<JobId, JobDef> = {
     name: "군인",
     genders: ["MALE"],
     ageRange: [21, 35],
-    passive: "기관총·소총 기본 저격 가능. 칼·총·독 살해 면역(폭탄·드라이아이스로만 사망). 플레이어 살인 금지 방에서는 나오지 않음",
+    passive: "기관총·소총 기본 저격 가능. 근접·가까운 총격 살해 면역(독·저격·폭탄·드라이아이스로는 사망). 플레이어 살인 금지 방에서는 나오지 않음",
     color: "#84cc16",
   },
   FORENSIC: {

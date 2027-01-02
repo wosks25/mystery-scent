@@ -28,6 +28,7 @@ import { useBreaker, useFuse, useSink, useWasher } from "../systems/FacilitySyst
 import { stepBracelets, stepDrying } from "../systems/BodyStateSystem";
 import { freeColor, freeLobbySpot } from "../systems/LobbySystem";
 import { stepRadar } from "../systems/RadarSystem";
+import { busyWatching, clearCameras, forgetCameras, stepCameraViews, takeCamera, watchCamera } from "../systems/CameraSystem";
 import { startCctv, stepCctv, type CctvWatchers } from "../systems/CctvSystem";
 import { createFootprintLog, footprintsToSend, stepFootprints, type FootprintLog } from "../systems/FootprintSystem";
 import { isFrozen, stepPepper } from "../systems/PepperSystem";
@@ -145,6 +146,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       sprintUntil: new Map(),
       bracelets: [],
       cameras: [],
+      cameraViews: new Map(),
     };
     this.resetWorld();
 
@@ -178,6 +180,9 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.on("breaker", (c) => this.withPlayer(c, (p) => useBreaker(this.ctx, p)));
     this.on("sink", (c) => this.withPlayer(c, (p) => useSink(this.ctx, p)));
     this.on("give", (c, m: Msg) => this.withPlayer(c, (p) => giveItem(this.ctx, p, m?.targetId, m?.slotUid, Date.now())));
+    // 감시카메라: 회수 / { cameraId } 로 보기, { cameraId: null } 로 끄기
+    this.on("takeCamera", (c, m: Msg) => this.withPlayer(c, (p) => takeCamera(this.ctx, p, m?.cameraId)));
+    this.on("cameraView", (c, m: Msg) => this.withPlayer(c, (p) => watchCamera(this.ctx, p, m?.cameraId ?? null, this.rides.has(c.sessionId), Date.now())));
     // CCTV: { floor } 으로 보기 시작·층 바꾸기, { off: true } 로 끄기
     this.on("cctv", (c, m: Msg) => {
       const msg = m as { floor?: unknown; off?: unknown } | null;
@@ -229,6 +234,10 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.onMessage(type, (client: Client, message: unknown) => {
       const now = Date.now();
       if (this.limiter.allow(client.sessionId, type, now)) {
+        if (busyWatching(this.ctx, client.sessionId, type)) {
+          client.send("notice", { text: "감시카메라를 보는 중입니다. Z 나 [돌아가기]로 끈 뒤에 하세요." });
+          return;
+        }
         handler(client, message);
         return;
       }
@@ -273,6 +282,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.sockets.set(client.sessionId, new Mailbox());
     this.radarWatchers.delete(client.sessionId);
     this.cctvWatchers.delete(client.sessionId);
+    this.ctx.cameraViews.delete(client.sessionId);
     player.connected = false;
   }
 
@@ -323,6 +333,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.rides.delete(id);
     this.farmJobs.delete(id);
     forgetBombOwner(this.ctx.bombs, id);
+    forgetCameras(this.ctx, id);
     if (id !== this.hostId) return;
     const next = this.state.players.values().next().value as PlayerState | undefined;
     this.hostId = next?.sessionId ?? null;
@@ -371,6 +382,7 @@ export class GameRoom extends Room<{ state: GameState }> {
     stepSprint(ctx, now);
     for (const msg of footprintsToSend(ctx, this.footprints, now)) this.sockets.get(msg.to)?.send("footprints", msg.payload);
     for (const msg of stepCctv(ctx, this.cctvWatchers, now, this.cctvAt)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
+    for (const msg of stepCameraViews(ctx)) this.sockets.get(msg.to)?.send(msg.type, msg.payload);
     for (const msg of stepRadar(ctx, this.radarWatchers, now, this.radarAt)) this.sockets.get(msg.to)?.send("radar", { npcs: msg.npcs });
     checkWin(ctx, now);
     // 시야 계산(레이캐스트)은 비싸서 2틱(100ms)마다 한다. VISION_MARGIN 여유로 시야 가장자리 지연을 덮는다.
@@ -385,8 +397,8 @@ export class GameRoom extends Room<{ state: GameState }> {
     const player = this.state.players.get(client.sessionId);
     if (!player) return;
     const now = Date.now();
-    // 후추스프레이로 멈춘 동안은 위치를 받지 않는다 (이동 예산도 쌓이지 않게)
-    if (isFrozen(this.ctx, client.sessionId, now)) {
+    // 후추스프레이로 멈췄거나 감시카메라를 보는 동안은 위치를 받지 않는다 (이동 예산도 쌓이지 않게)
+    if (isFrozen(this.ctx, client.sessionId, now) || this.ctx.cameraViews.has(client.sessionId)) {
       this.moveBudgets.delete(client.sessionId);
       return;
     }
@@ -517,7 +529,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       p.sprinting = false;
     }
     ctx.bracelets.length = 0;
-    ctx.cameras.length = 0;
+    clearCameras(ctx);
     ctx.bombs.dryIce.length = 0;
     this.killerTimer?.clear();
     state.phaseEndsAt = 0;
@@ -552,7 +564,11 @@ export class GameRoom extends Room<{ state: GameState }> {
       player.profileReady = false;
       player.inventory.clear();
     }
-    for (const socket of this.sockets.values()) socket.send("myBomb", { bomb: null });
+    for (const socket of this.sockets.values()) {
+      socket.send("myBomb", { bomb: null });
+      socket.send("myCameras", { cameras: [] });
+      socket.send("cameraView", { camera: null });
+    }
     void this.unlock();
     this.sendSystem("로비로 돌아왔습니다. 방장이 다시 시작할 수 있습니다.");
   }

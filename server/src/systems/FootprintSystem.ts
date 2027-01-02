@@ -1,7 +1,7 @@
 import { isStealthed } from "./KillerSkillSystem";
 import { BLACKOUT_VISION_RADIUS, VISION_RADIUS, type FootprintMessage } from "@mystery/shared";
 import type { PlayerState } from "../schema/GameState";
-import { visionRadius } from "./VisionSystem";
+import { eyeOf } from "./VisionSystem";
 import type { RoomContext } from "./RoomContext";
 
 /**
@@ -85,15 +85,16 @@ export function footprintsToSend(ctx: RoomContext, log: FootprintLog, now: numbe
   if (ctx.state.phase !== "PLAYING" && ctx.state.phase !== "DEDUCTION") return [];
   const out: Array<{ to: string; payload: FootprintMessage }> = [];
   for (const viewer of ctx.state.players.values()) {
+    const eye = eyeOf(ctx, viewer, now);
     const forensic = viewer.job === "FORENSIC";
-    const range = viewer.isAlive ? Math.max(visionRadius(ctx, viewer, now), BLACKOUT_VISION_RADIUS) + 40 : VISION_RADIUS * 3;
+    const range = viewer.isAlive ? Math.max(eye.radius, BLACKOUT_VISION_RADIUS) + 40 : VISION_RADIUS * 3;
     const prints: FootprintMessage["prints"] = [];
     for (const pr of log.prints) {
-      if (pr.floor !== viewer.floor) continue;
+      if (pr.floor !== eye.floor) continue;
       const age = now - pr.at;
       const life = forensic ? PRINT_LIFE_MS.forensic : PRINT_LIFE_MS.normal;
       if (age > life) continue;
-      if (Math.hypot(pr.x - viewer.x, pr.y - viewer.y) > range) continue;
+      if (Math.hypot(pr.x - eye.x, pr.y - eye.y) > range) continue;
       prints.push([pr.x, pr.y, pr.kind, pr.angle, Math.round((age / life) * 100)]);
     }
     out.push({ to: viewer.sessionId, payload: { prints } });

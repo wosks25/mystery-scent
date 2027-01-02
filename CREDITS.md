@@ -23,6 +23,7 @@
 | `assets/floor_*` | 코드로 그림 | `tools/gen_assets.py` | ✅ |
 | `assets/furn_*` | 코드로 그림 | `tools/gen_furniture.py` | ✅ |
 | `assets/fx_*` | 코드로 그림 | `tools/gen_furniture.py` | ✅ |
+| `assets/fx_boom.png` | 코드로 그림 (wet-pixels 0.3.0 의 폭발 효과, 바탕은 Hugo Duprez 의 Sprite Fusion Pixel Art VFX. 둘 다 MIT) | `tools/gen_explosion.py` | ✅ |
 | `assets/prop_*` | 코드로 그림 | `tools/gen_assets.py` | ✅ |
 | `assets/mark_*` | 코드로 그림 | `tools/gen_assets.py` | ✅ |
 | `assets/wall.png` | 코드로 그림 | `tools/gen_assets.py` | ✅ |
