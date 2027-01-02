@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CLOSE_SHOT_RANGE, gunBaseChance } from "@mystery/shared";
+import { CLOSE_SHOT_RANGE, START_ITEM_COUNT, WEAPON_CLASS_ITEMS, gunBaseChance } from "@mystery/shared";
 import { plantDryIce, plantRemoteBomb, plantTimeBomb } from "../src/systems/BombSystem";
 import { clueFor, killEntity } from "../src/systems/CorpseSystem";
 import { stepHazards } from "../src/systems/HazardSystem";
@@ -111,6 +111,20 @@ test("의대생은 시체상태를 들고 시작한다", () => {
   player(0).job = "MED_STUDENT";
   grantStartingItems(player(0));
   assert.equal(player(0).inventory[0]!.itemId, "corpse_state");
+});
+
+test("살인마는 랜덤 도구 1칸 대신 근접 흉기 1개를 들고 시작한다", () => {
+  for (let i = 0; i < 30; i += 1) {
+    const { player } = makeGame(2);
+    player(0).job = "OFFICE_WORKER";
+    player(1).job = "OFFICE_WORKER";
+    grantStartingItems(player(0), START_ITEM_COUNT, true);
+    grantStartingItems(player(1), START_ITEM_COUNT, false);
+    assert.equal(player(0).inventory.length, START_ITEM_COUNT);
+    assert.equal(player(1).inventory.length, START_ITEM_COUNT);
+    // 직업 확정 아이템 다음 칸이 근접 흉기
+    assert.ok(WEAPON_CLASS_ITEMS.melee.includes(player(0).inventory[1]!.itemId as never));
+  }
 });
 
 test("플레이어 살인 금지 방에서는 플레이어를 직접 죽일 수 없다", () => {

@@ -1,5 +1,7 @@
 import {
+  ITEMS,
   MIN_PLAYERS,
+  bagLimit,
   MAPS,
   NPCS,
   isMapId,
@@ -39,7 +41,7 @@ import { stepWitness, talkToNpc, type WitnessLog } from "../systems/NpcWitnessSy
 import { passiveBodyCheck } from "../systems/InvestigationSystem";
 import { forfeitBlock, giveItem, stealItem, toggleStealth } from "../systems/KillerSkillSystem";
 import { replyCoop } from "../systems/FriskSystem";
-import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
+import { beginFarm, dropToTrash, grantStartingItems, initWorldItems, killerMeleeWeapon, makeSlot, stepFarming, takeFromTrash, type FarmJob } from "../systems/ItemSystem";
 import { applyClientPosition, warpPlayer, type MoveBudget } from "../systems/PositionSystem";
 import { registerSelf, updateViews } from "../systems/VisionSystem";
 import { NO_KILL_LIMIT_MS, callDeduction, castVote, checkWin, finish, killWinDeathsFor } from "../systems/PhaseSystem";
@@ -444,7 +446,11 @@ export class GameRoom extends Room<{ state: GameState }> {
     this.recentKillers = [{ sessionId: next.sessionId, nickname: next.nickname }, ...this.recentKillers].slice(0, 3);
     this.sockets.get(player.sessionId)?.send("identity", { isKiller: false });
     this.sockets.get(next.sessionId)?.send("identity", { isKiller: true });
-    this.sockets.get(next.sessionId)?.send("notice", { text: "살인마가 역할을 넘겼습니다. 이제 당신이 살인마입니다!" });
+    // 새 살인마도 근접 흉기 1개를 받는다 (가방에 자리가 있을 때)
+    const bonus = next.inventory.length < bagLimit(next.job, next.profileReady) ? killerMeleeWeapon() : null;
+    if (bonus) next.inventory.push(makeSlot(bonus));
+    const gift = bonus ? ` 가방에 ${ITEMS[bonus].name}이(가) 들어왔습니다.` : "";
+    this.sockets.get(next.sessionId)?.send("notice", { text: `살인마가 역할을 넘겼습니다. 이제 당신이 살인마입니다!${gift}` });
     return "살인마 역할을 포기했습니다. 이제 당신은 시민입니다. 다른 사람이 새 살인마가 되었습니다.";
   }
 
@@ -651,7 +657,7 @@ export class GameRoom extends Room<{ state: GameState }> {
       // 로비에서 돌아다니다 묻은 것은 단서가 되지 않게 지운다
       player.hasMud = false;
       player.hasDust = false;
-      grantStartingItems(player);
+      grantStartingItems(player, undefined, profile.isKiller);
     }
     // 기획 1-1: 도구 지급·프로필 배정 후 "잠시 뒤" 살인마를 정해 본인에게만 통보
     this.killerTimer = this.clock.setTimeout(() => {

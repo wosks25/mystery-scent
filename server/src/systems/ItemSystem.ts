@@ -197,7 +197,7 @@ export function toggleRaincoat(player: PlayerState, slotUid: string): string {
 }
 
 /** 게임 시작 시 랜덤 도구 지급. 살해도구는 1인당 최대 1개 (흉기 기본 지급 금지 원칙 보완) */
-export function grantStartingItems(player: PlayerState, count = START_ITEM_COUNT): void {
+export function grantStartingItems(player: PlayerState, count = START_ITEM_COUNT, killer = false): void {
   const pool = shuffle([...START_ITEM_POOL]);
   let weapons = 0;
   // 직업 확정 아이템을 먼저 지급 (살해도구면 무기 1개 제한에 포함)
@@ -206,6 +206,8 @@ export function grantStartingItems(player: PlayerState, count = START_ITEM_COUNT
     player.inventory.push(makeSlot(fixed));
     if (ITEMS[fixed].category === "MURDER_WEAPON") weapons += 1;
   }
+  // 살인마: 랜덤 도구 1칸 대신 근접 살해도구 1개 (무기 1개 제한과는 따로 센다)
+  if (killer) player.inventory.push(makeSlot(killerMeleeWeapon()));
   for (const id of pool) {
     if (player.inventory.length >= count) break;
     if (ITEMS[id].category === "MURDER_WEAPON") {
@@ -217,6 +219,11 @@ export function grantStartingItems(player: PlayerState, count = START_ITEM_COUNT
     }
     player.inventory.push(makeSlot(id));
   }
+}
+
+/** 살인마 시작 근접 흉기 (식칼·단도·야구방망이·파이프·밧줄·넥타이 중 하나) */
+export function killerMeleeWeapon(): ItemId {
+  return pickWeapon("melee", [], true);
 }
 
 function shuffle<T>(list: T[]): T[] {
